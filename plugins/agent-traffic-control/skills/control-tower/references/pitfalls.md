@@ -141,3 +141,15 @@ A batch added two data rounds and ran only the tests beside them. A guard elsewh
 repository requires every round to be loaded or explicitly excused, and it went red on main
 after the landing. Searching the tests for the registry's name before queueing would have found
 that guard.
+
+## The laptop nobody was using (lesson 27)
+
+Work was queued and the laptop was free: no device run, no review agent, no batch build. The
+coordinator was waiting for events rather than looking for empty slots, and the owner had to ask
+whether the laptop was running any test. In the same session a remote test runner held its whole
+queue, three requests, for about 4 hours. The coordinator had told it "if batch A or batch B lands
+first, I will send a corrected commit", both batches landed, and no message followed. The runner had
+posted a status reply, but the coordinator's watcher matched only result posts, so the reply
+never showed. The coordinator called the runner silent and asked the owner where else to run the
+tests. Checking for idle capacity on every wake, and re-reading what was promised before blaming a
+peer, catches both.
