@@ -10,7 +10,7 @@ description: |
   change without evidence, or to dismiss them without evidence; (3) you can't `git checkout main`
   because you're in a worktree where main is checked out elsewhere, or you have uncommitted work.
 author: Claude Code
-version: 1.0.0
+version: 1.0.1
 date: 2026-06-06
 disable-model-invocation: true
 ---

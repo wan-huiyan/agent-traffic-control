@@ -94,22 +94,34 @@ Step 4 meets the same neighbours it was made against.
 
 ### Step 4 — Replay the old batch's resolutions instead of redoing them
 
-For a file that conflicts, the old batch already contains a resolution of the
-same member against an older main. Three-way merge that resolved file onto the
-new main's version, using the old main as the common base:
+The old batch already holds a resolved copy of every file its members touched,
+made against the older main. You can three-way merge that copy onto your new
+branch, using the old main as the common base, so the hunks main never touched
+come across as they were:
 
 ```bash
 f=<conflicted file>
-git show <old main>:"$f"      > /tmp/base     # what the old batch was built on
-git show origin/main:"$f"     > /tmp/new-main # what main is now
+git show <old main>:"$f"       > /tmp/base      # what the old batch was built on
+git show HEAD:"$f"             > /tmp/current   # new main plus the members merged so far
 git show <old batch head>:"$f" > /tmp/old-batch # the old batch's resolved file
-git merge-file -p /tmp/new-main /tmp/base /tmp/old-batch > "$f"; echo "conflicts=$?"
+git merge-file -p /tmp/current /tmp/base /tmp/old-batch > "$f"; echo "conflicts=$?"
 ```
 
-The exit status is the number of conflicts left. A zero means the old
-resolution applied cleanly on top of what main changed. Anything left over is a
-place where main and the batch both touched the same lines since the old base;
-usually a count.
+The exit status is the number of conflicts left. Zero means the old resolution
+applied cleanly on top of what main changed. Anything left over is a place where
+main and the batch both touched the same lines since the old base; usually a
+count.
+
+**Replay a file only at the merge of the LAST member that touches it.** The old
+batch's copy carries every member's changes to that file, not only the member
+you are merging now. Replayed earlier, it drags a later member's lines into the
+wrong merge commit. At an earlier member's merge, resolve that file with the
+member's own side, and let the replay at the last member bring in the rest.
+
+This is the same per-file three-way merge that merging main into the old batch
+would do. What it buys is scope: one file and one member at a time, with the
+hunks that do not overlap kept as they were, instead of 46 files of mixed
+history at once.
 
 ### Step 5 — Re-derive every counted figure from the code, never by adding diffs
 

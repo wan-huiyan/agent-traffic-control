@@ -66,9 +66,12 @@ failures and read the first issue of each. Sort the failures into two piles:
   wrong label, a wrong state.
 
 ```bash
-# generic shape: pull each failing test's first failure line out of the log
-grep -nE 'error:|failed|Failure' <test log> | awk '!seen[$0]++' | head -50
+# a rough locator: every failure line in the log, with its line number
+grep -nE 'error:|failed|Failure' <test log>
 ```
+
+Count the tests you sorted and check it equals the failure total the run
+reported; a pile that is short of the total means a failure you have not read.
 
 ### Step 2 — A before-launch failure is not the change
 

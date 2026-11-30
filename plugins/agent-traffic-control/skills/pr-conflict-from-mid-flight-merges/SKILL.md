@@ -10,7 +10,7 @@ description: |
   reset to the origin tip, rebase and force push with lease. Special case: a stated test count
   both sides added. Not for generated output.
 author: Claude Code
-version: 1.1.2
+version: 1.1.3
 date: 2026-04-27
 ---
 # PR Conflict from Mid-Flight Merges
