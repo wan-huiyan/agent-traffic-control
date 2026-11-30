@@ -3,8 +3,8 @@ name: control-tower
 listing_tier: short
 description: Use when a session is told it is the coordinator of a pull request queue, a shared test machine, a shared laptop and peer agent sessions. Covers batching, duplicate test jobs, the census before a ready flip, turn-taking.
 author: Claude Code
-version: 1.2.0
-date: 2026-11-26
+version: 1.3.0
+date: 2026-11-30
 ---
 # Control tower: running the queue as the coordinator
 
@@ -27,6 +27,11 @@ Related skills, linked rather than repeated here:
 - `pr-conflict-from-mid-flight-merges` for a pull request that went stale while it sat open.
 - `stacked-pr-review-per-base-diff-and-attach` for reviewing a stack of dependent pull requests.
 - `merge-queue-thrash-stop-inflow-and-open-prs-as-drafts` for a queue where nothing lands and nothing is red.
+- `remote-queue-quiet-check-what-you-promised-it` for a peer or remote runner that has gone quiet: check what you promised it first.
+- `stale-batch-rebuild-from-members-not-merge-main` for a batch that went stale after a big landing on main.
+- `test-pass-tied-to-a-tree-survives-a-clean-main-merge` for deciding whether a moved main costs a new test run.
+- `agent-replace-edit-silently-deletes-neighbouring-blocks` for checking a builder agent's edit to a large shared file.
+- `ui-test-fails-in-setup-before-launch-is-not-a-regression` for a block of device test failures in a batch's run.
 
 Each lesson below is the rule, then why, then how to check it. The war stories behind them are in [references/pitfalls.md](references/pitfalls.md).
 
@@ -307,6 +312,20 @@ head -c 1024 <page.html> | grep -i 'charset="\?utf-8'
 ```
 
 A `file://` link can also show another worktree's copy rather than main's: see `multi-worktree-file-url-stale-content`.
+
+### 27. Each time you wake, look for idle capacity and fill it
+
+**Rule.** Every time you wake (a notification, a timer, a message), check whether anything that could be running is idle while work waits. If no device or simulator run is going on the laptop, no front-of-queue review is running, and work is queued, start the next piece yourself: a device test slot, a review of the batch at the front, or the build of the next batch. Do not wait to be asked. If a peer or remote runner you depend on is the idle one, check what you last promised it before you call it stalled (`remote-queue-quiet-check-what-you-promised-it`).
+
+**Why.** A coordinator that only reacts to events leaves slots empty between them. In one session the owner had to ask "is this laptop running any test?" while work was queued and nothing was running. In the same session a remote runner sat idle for about 4 hours because the coordinator never sent a go-ahead it had promised.
+
+**How to check.** On each wake, answer three questions from the machine and your own task list, not from memory:
+
+- Is a device or simulator run going? `pgrep -fl "<device test runner>"`, reading each hit (lesson 11).
+- Is a review or a batch build running? Read your own list of running agents and background tasks.
+- Is anything queued? The census (lesson 7) and the test queue file.
+
+If nothing is running and work is waiting, the next action is yours. Name what you started in the turn's status tally (lesson 14).
 
 ## Agents and their reports
 

@@ -10,7 +10,7 @@ description: |
   change without evidence, or to dismiss them without evidence; (3) you can't `git checkout main`
   because you're in a worktree where main is checked out elsewhere, or you have uncommitted work.
 author: Claude Code
-version: 1.0.0
+version: 1.0.1
 date: 2026-06-06
 disable-model-invocation: true
 ---
@@ -87,4 +87,7 @@ zero regression risk.
   Record the exit status of the baseline run, not just its log, and re-run it if there
   is none. [`leg-guard`](../../hooks/leg-guard/) prevents the collision that causes it
   by refusing to start a leg while a peer's is running.
+- **Read each failure's first message before the comparison.** A UI or device test that failed in
+  its own setup, before the app launched, says nothing about your change at all. Fix the run first,
+  then compare. See `ui-test-fails-in-setup-before-launch-is-not-a-regression`.
 - See also: `superpowers:using-git-worktrees` (worktree mechanics), `concurrent-session-checkout-clobbers-shared-worktree`.

@@ -10,7 +10,7 @@ description: |
   reset to the origin tip, rebase and force push with lease. Special case: a stated test count
   both sides added. Not for generated output.
 author: Claude Code
-version: 1.1.2
+version: 1.1.3
 date: 2026-04-27
 ---
 # PR Conflict from Mid-Flight Merges
@@ -228,6 +228,8 @@ with Read when one of these matches what you are looking at.
 - [`gha-pr-merge-ref-shows-upstream-changes`](../gha-pr-merge-ref-shows-upstream-changes/SKILL.md) — CI fails on a file you never changed because it tested the merge ref, not your branch
 - [`git-diff-2dot-vs-3dot-merge-safety`](../git-diff-2dot-vs-3dot-merge-safety/SKILL.md) — a false "this PR deletes files on main" alarm from using two-dot instead of three-dot diff
 - [`check-a-stale-branch-is-not-undoing-newer-main-work`](../check-a-stale-branch-is-not-undoing-newer-main-work/SKILL.md) — a PR from an old branch point silently reverts files that landed on main afterwards, or `git diff main...<branch>` reports dozens of upstream files because the local `main` ref is stale
+- [`stale-batch-rebuild-from-members-not-merge-main`](../stale-batch-rebuild-from-members-not-merge-main/SKILL.md) — the stale branch is a BATCH of several member pull requests and merging main into it conflicts in dozens of files: rebuild it from the members on current main, replaying the old resolutions and re-deriving counted pins from the code
+- [`test-pass-tied-to-a-tree-survives-a-clean-main-merge`](../test-pass-tied-to-a-tree-survives-a-clean-main-merge/SKILL.md) — before you resolve anything, ask whether the merge of main is clean: a clean merge can keep a recorded test pass, a resolved conflict (even by a tool) cannot
 
 Two more about the churn itself rather than the conflict it produces. Reach for these
 when the PRs are `BEHIND` rather than `DIRTY` — there is nothing to resolve and nothing
