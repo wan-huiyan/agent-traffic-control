@@ -3,8 +3,8 @@ name: control-tower
 listing_tier: short
 description: Use when a session is told it is the coordinator of a pull request queue, a shared test machine, a shared laptop and peer agent sessions. Covers batching, duplicate test jobs, the census before a ready flip, turn-taking.
 author: Claude Code
-version: 1.3.0
-date: 2026-11-30
+version: 1.4.0
+date: 2026-12-01
 ---
 # Control tower: running the queue as the coordinator
 
@@ -82,6 +82,36 @@ A loop that opened the queue file once may never see an in-place edit. Read `run
 **Why.** One submit printed an ID that never appeared in the machine's job list. Everyone waited for a result that could never arrive.
 
 **How to check.** Ask the machine about that exact ID (use your tool's status or list command) and look for the ID in its output. If it is not there within a minute, resubmit once and say so.
+
+### 30. Keep cloud-synced files off a gate's critical path
+
+**Rule.** A gate that must run before paid or shared work, such as a daily spend limit, must never need to open a file that a cloud-sync service may have evicted to the cloud. Decide from file metadata (`stat`: exists, size, modification time) wherever the question allows it. Read file contents only when the metadata cannot settle the question. A stored copy that stands in for slow files must not be keyed on the inode alone.
+
+**Why.** A spend check read a ledger file from every old worktree, including worktrees in a folder that a cloud-sync service manages. Many of those files had been evicted to the cloud, and each read blocked for minutes while the service downloaded it. A stored copy was meant to stand in for them, but it matched each file by inode. The sync service gives a re-downloaded file a new inode even when its bytes are unchanged, so on the first of the month every copy record stopped matching. Every paid run then refused for about an hour while a download loop refreshed the copy, and the same thing would happen at the start of every month.
+
+**How to check.** Ask what the gate actually needs to know. For a per-month spend ledger, a file last modified before the month began cannot hold a row for that month, so its modification time answers the question with no read. Before you trust the rule, run it against the real folder using metadata only, and count how many files would still need a read. On macOS an evicted file carries the `SF_DATALESS` flag:
+
+```bash
+stat -f '%Sf %m %N' <file>   # "dataless" in the flags means a read will block on a download
+```
+
+Wrap every `stat` and read of that folder in a timeout, and treat a timeout as "unknown", never as "absent".
+
+### 32. Relay another family's supplementary test request only after checking its pins yourself
+
+**Rule.** When a peer from another agent family asks you to put a small check on the shared test machine, read its pins back yourself before you relay them. Check that the branch resolves to the stated commit and tree, that the commit contains current main, and that the target file's hash is the one stated. Label the job "supplementary, not a pass", and fit it in without reordering the jobs already promised.
+
+**Why.** The relay turns the peer's words into machine time that you answer for. A one-file check that goes ahead of a landing batch, or that is later read as a pass, costs more than it saves.
+
+**How to check.**
+
+```bash
+git fetch origin refs/heads/<their branch> && git rev-parse FETCH_HEAD 'FETCH_HEAD^{tree}'
+git merge-base --is-ancestor origin/main FETCH_HEAD && echo "contains main"
+git show FETCH_HEAD:<target file> | shasum -a 256
+```
+
+All three must match what the peer stated. Then tell the peer the request number, and relay the result to it when it arrives.
 
 ## Building a batch
 
@@ -327,6 +357,29 @@ A `file://` link can also show another worktree's copy rather than main's: see `
 
 If nothing is running and work is waiting, the next action is yours. Name what you started in the turn's status tally (lesson 14).
 
+### 28. When an agent finishes, sweep up its wait loops
+
+**Rule.** When a subagent reports that it has finished, check whether any of its background shell loops are still running. A loop still waiting hours after its agent finished is almost always stuck. Before you stop one, confirm that the real job it waits on is gone. Then stop it by process ID (lesson 16). In briefs, tell agents to wait on a process ID (`kill -0 <pid>` in the loop condition) or on a marker file that the job itself writes, never on a name search or on a log line.
+
+**Why.** Two kinds of loop never end. One searches for the job by name with `pgrep -f`, and the name is also in the loop's own command line, so the loop finds itself (`waiter-pgrep-matches-its-own-command-line`). In one session nine such loops ran for 20 hours after the real test had finished. The other waits for a line in a log file that the job no longer writes, because the run was later split into several parts with their own logs. Both kinds hold no resources, but they keep the agent shown as "running", and the owner has to ask whether it is stuck.
+
+**How to check.** List long-running shells and read what each one waits for. Then look for the real job with a pattern that cannot match a shell:
+
+```bash
+ps -axo pid,etime,command | grep '/bin/zsh -c' | grep -E 'pgrep -f|until|while'   # candidates and their age
+ps -axo pid,etime,command | grep -E '[p]ython.*<job script>' | grep -v 'zsh -c'    # the real job, if any
+```
+
+If the second command prints nothing, the loops are waiting on nothing.
+
+### 29. When the owner waives a resource guard, record it, set a substitute floor and tell the other side
+
+**Rule.** If the owner relaxes a condition that guards turns on the shared laptop (for example "the laptop must be on mains power"), write down their exact words and the time. Replace the condition with a stated floor, for example "battery at least 30%, or mains power", rather than dropping it. Tell the other agent family before its next window opens. Its own scripts may still check the old condition. Ask it to rebuild them as fresh successor jobs with the new entry floor and a runtime stop rule, rather than editing jobs it has already prepared.
+
+**Why.** A dropped condition with no floor lets a long native job drain the battery halfway through. Changing only your own admission check is not enough: in one session the other family's three prepared jobs each re-checked mains power inside their own scripts, at entry and every few seconds during the run. They would have refused on battery however the coordinator admitted them.
+
+**How to check.** Your readiness check prints the floor it applied (for example `battery=88%`) when it reports that the laptop is ready. The note to the other family quotes the owner's words, names the entry floor and the runtime stop rule, and lists the jobs they cover. Before you admit each rebuilt job, check its pinned hashes again.
+
 ## Agents and their reports
 
 ### 13. Say the model tier and the agent count before any fan-out
@@ -379,3 +432,23 @@ Then check that the diff touches no production switch.
 ```bash
 git diff <before> <after> --name-only | grep -Ev '(^|/)(tests?|test_[^/]*|[^/]*_test\.[a-z]+)(/|$)'   # empty, or every line explained
 ```
+
+### 31. Give every agent its own scratch file names
+
+**Rule.** When several agents share one scratch folder, every brief says: "Write temporary files under a name or folder unique to you." The coordinator follows the same rule.
+
+**Why.** Two agents both wrote a pull request body to `body.md` in the shared scratch folder. One agent's `gh pr edit --body-file body.md` then put the other agent's text on its own pull request. Nothing failed, so nobody noticed until the agent read the body back.
+
+**How to check.** After any edit made from a file, read the result back from the forge and compare it with what you meant to write:
+
+```bash
+gh pr view <n> --json body --jq .body | head -5
+```
+
+### 33. If an agent's run is refused, let the agent re-queue it
+
+**Rule.** When the shared runner refuses a subagent's job (for example "another run is in progress"), do not start the run again yourself. Ask the agent, or wait for its next report. Most agents already have a wait loop that re-queues the run when the slot frees.
+
+**Why.** A coordinator restarted a refused device test run by hand. The agent had already re-queued its own, so two copies competed for one slot and one had to be stopped.
+
+**How to check.** Before you start a run on an agent's behalf, look at that agent's background tasks. If one is waiting for the same slot, leave it alone. Its loop ends when the slot frees, and that wakes the agent.

@@ -153,3 +153,20 @@ posted a status reply, but the coordinator's watcher matched only result posts, 
 never showed. The coordinator called the runner silent and asked the owner where else to run the
 tests. Checking for idle capacity on every wake, and re-reading what was promised before blaming a
 peer, catches both.
+
+## The nine loops that waited on themselves (lesson 28)
+
+A subagent building a batch started several background loops, each meant to wait until one test script had finished. Each loop searched for the script by name, and the name was part of every loop's own command line, so each loop kept finding itself and the others. The real test had ended long before. The loops ran for about 20 hours and showed as "running" until the owner asked whether the task was stuck. In another session a loop waited for an exit line in one log file, but the run had been split into four parts, each writing its own log, so that line never came.
+
+## Mains power, waived (lesson 29)
+
+The owner said the laptop's battery was enough for the other family's next native run. The coordinator removed the mains-power condition from its own admission check, with a 30% battery floor, and told the other family. The other family then read its prepared jobs and found that each one checked mains power itself, at entry and every few seconds while running. Admitting them would have changed nothing. The fix was fresh successor jobs with the battery rule built in.
+
+## The month that started with an hour of downloads (lesson 30)
+
+On the first day of a month, every paid cloud run refused before it started. The spend check needed each old worktree's ledger for the new month, and the stored copy that stood in for the slow, cloud-synced ones no longer matched, because the sync service had given every re-downloaded file a new inode. Refreshing the copy meant downloading evicted files one at a time, each taking minutes. A metadata-only rule (a file last modified before the month began holds no rows for it) would have answered without opening anything.
+
+## The pull request body from another agent (lesson 31)
+
+Two agents in one session wrote their pull request bodies to the same file name in a shared scratch folder. One overwrote the other between writing the file and running `gh pr edit`, so a pull request about a spend ledger carried a body about a device test wrapper. The agent caught it only because it read the body back afterwards.
+
