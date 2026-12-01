@@ -3,7 +3,7 @@ name: control-tower
 listing_tier: short
 description: Use when a session is told it is the coordinator of a pull request queue, a shared test machine, a shared laptop and peer agent sessions. Covers batching, duplicate test jobs, the census before a ready flip, turn-taking.
 author: Claude Code
-version: 1.4.0
+version: 1.5.0
 date: 2026-12-01
 ---
 # Control tower: running the queue as the coordinator
@@ -269,6 +269,22 @@ git rebase --onto origin/main <old base head> <follow-up branch>   # carries ove
 
 See `stacked-pr-review-per-base-diff-and-attach` for reviewing the stack while it is still stacked, and `pr-conflict-from-mid-flight-merges` for working out which commits are already on main under a different sha.
 
+### 34. After a batch lands, close its members, and let a hook do it
+
+**Rule.** When a batch pull request is squash-merged, close every member pull request it carried, in the same sitting. Close a member only after checking that its current head is inside the batch's final head, that the batch's tree is exactly the commit that landed on main, and that nobody pushed to the member after the batch merged. Delete the member's branch only if your own agent family owns it. Because people forget this step, run it from a hook: after any merge or landing command, and at session start, sweep recently merged batches and close the members that pass all three checks. The hook never blocks, fails closed, and logs one line per decision.
+
+**Why.** A squash merge puts the batch's content on main, but none of the members' own commits reach main, so the forge leaves every member open (often as a draft). The queue then shows pull requests that are already live in production. A worktree clean-up that removes worktrees only once all their pull requests are merged or closed never removes the members' worktrees either. In one session five members of a production batch sat open after its deploy until the owner asked whether they had been cleaned up.
+
+**How to check.** For each member:
+
+```bash
+git merge-base --is-ancestor <member head> <batch head> && echo "member is inside the batch"
+git diff --quiet '<batch head>^{tree}' '<squash commit>^{tree}' && echo "the batch tree is what landed"
+gh pr close <member> --comment "Landed inside batch #<batch>, squash commit <sha> on main."
+```
+
+If the first or second check fails, or the member gained commits after the batch merged, leave it open and say why: that work did not land.
+
 ## The shared laptop
 
 ### 9. Take turns on the laptop, in writing
@@ -380,6 +396,14 @@ If the second command prints nothing, the loops are waiting on nothing.
 
 **How to check.** Your readiness check prints the floor it applied (for example `battery=88%`) when it reports that the laptop is ready. The note to the other family quotes the owner's words, names the entry floor and the runtime stop rule, and lists the jobs they cover. Before you admit each rebuilt job, check its pinned hashes again.
 
+### 35. Take the shared slot only when the run is ready to start
+
+**Rule.** When an agent asks for a shared slot (a device simulator, the one test machine, a native window), its build must already be committed and ready to run. If it still has code to write, it asks after that code is done. Say this in every brief that may need a slot, and when an agent says "I'll write the code first, then run", hand the slot to the next job in the queue meanwhile.
+
+**Why.** A slot is held from the moment the lock file is written. In one session an agent took the device slot and then spent 15 minutes writing a late change before its 90-minute run started. Two other jobs waited behind an idle slot.
+
+**How to check.** Before you send "go", ask the agent for the commit its run will build, and confirm that commit exists on its branch.
+
 ## Agents and their reports
 
 ### 13. Say the model tier and the agent count before any fan-out
@@ -452,3 +476,19 @@ gh pr view <n> --json body --jq .body | head -5
 **Why.** A coordinator restarted a refused device test run by hand. The agent had already re-queued its own, so two copies competed for one slot and one had to be stopped.
 
 **How to check.** Before you start a run on an agent's behalf, look at that agent's background tasks. If one is waiting for the same slot, leave it alone. Its loop ends when the slot frees, and that wakes the agent.
+
+### 36. Look at every screen size against the owner's pick before showing it
+
+**Rule.** When the owner chose a design option ("the name sits on the grass"), check each photo, on every screen size you were sent, against those exact words before you pass the photos on. A green test run does not show that the pick was met. Tests check that things render and fit, not that a design choice reads the way the owner meant it. Show the photos that are right, and send the rest back with the exact place where they differ.
+
+**Why.** In one session a layout fix passed all its interface tests on a small phone and a large one. On the small phone the label sat on the grass, as the owner had chosen. On the large phone the same label sat on a pale band above the grass. Only looking at the photo showed it.
+
+**How to check.** Write the owner's choice as one sentence. For each photo, say yes or no to that sentence, and name the photo and the spot when it is no.
+
+### 37. A scope cut can take other controls with it
+
+**Rule.** When you tell an agent to hide or remove a feature, ask it to list every control that lives on the screens being hidden, and say which of them must stay reachable. Do this before the change is built.
+
+**Why.** An owner asked to hide an import option from a third-party service, because the service no longer allowed it, while keeping export to that service. The import picker held the app's only "disconnect" button, and export used the same stored connection. Hiding the picker would have left users who connected for export with no way to disconnect inside the app. The builder noticed only because it was rewording the privacy page. The fix put a small disconnect button where the export connection is shown.
+
+**How to check.** For each hidden screen, list its buttons and links, and for each one, name where it remains reachable after the change, or confirm that it is no longer needed.
