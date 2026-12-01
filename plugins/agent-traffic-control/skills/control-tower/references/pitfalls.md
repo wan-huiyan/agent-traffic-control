@@ -170,3 +170,19 @@ On the first day of a month, every paid cloud run refused before it started. The
 
 Two agents in one session wrote their pull request bodies to the same file name in a shared scratch folder. One overwrote the other between writing the file and running `gh pr edit`, so a pull request about a spend ledger carried a body about a device test wrapper. The agent caught it only because it read the body back afterwards.
 
+## Five members still open after their batch shipped (lesson 34)
+
+A production batch carrying five pull requests was squash-merged, deployed and recorded. An hour later the owner asked whether its members had been closed. They had not. All five were still open drafts, and their worktrees were still on disk, because the worktree clean-up only removes a worktree once its pull requests are closed. Each member's head was checked as an ancestor of the batch head, the batch tree was checked against main's commit, and only then were the members closed. A hook now does the same check after every landing.
+
+## The slot held while code was written (lesson 35)
+
+An agent was given the device test slot for a 90-minute run. It took the lock and then reported it would first spend 15 minutes adding a late change, so the build would include it. The queue behind it waited on an idle slot. Briefs now say: ask for the slot when the commit you will build exists.
+
+## Tests passed, the pick did not (lesson 36)
+
+The owner picked "name on the grass" for a header. The builder's run passed on both phone sizes and sent photos. On the small phone the name sat on the grass. On the large phone it sat on a pale band with an empty strip above the grass line. The coordinator caught it by reading the large-phone photo against the owner's words, and sent it back before the owner had to.
+
+## Hiding import hid disconnect (lesson 37)
+
+Import from a third-party service was hidden on the owner's word, while export stayed. The only in-app "disconnect" lived on the import picker, and export used the same stored connection. Asked which case applied, the builder confirmed that export shared the connection, so a disconnect button was added to the export sheet, shown only while connected.
+
