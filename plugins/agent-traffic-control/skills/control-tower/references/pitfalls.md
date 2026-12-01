@@ -186,3 +186,14 @@ The owner picked "name on the grass" for a header. The builder's run passed on b
 
 Import from a third-party service was hidden on the owner's word, while export stayed. The only in-app "disconnect" lived on the import picker, and export used the same stored connection. Asked which case applied, the builder confirmed that export shared the connection, so a disconnect button was added to the export sheet, shown only while connected.
 
+## The records batch that cost a three-hour run (lesson 38)
+
+A small records batch was ready, the queue looked quiet, and the coordinator landed it. The front batch had been on the slow remote machine for a couple of hours. Both edited the shared tracker file and a policy page, so the front batch conflicted, the conflict was settled by hand, and the finished run no longer counted for the new tree. It was run again from the start.
+
+## The pull request that was "landing" (lesson 39)
+
+A pull request had auto-merge armed and the coordinator described it as landing. Its run had failed earlier, so the merge never fired and nothing said so. The fix was then pushed to the ready pull request, which began a second paid full run. Afterwards the coordinator turned such pull requests back into drafts before pushing and kept a waiter that also stops on red.
+
+## The front batch on a silent queue (lesson 27, extended)
+
+The slow remote machine posted nothing on the front batch for hours while the coordinator worked on other things. Asking its status and starting the cheap cloud runner in parallel would have given a result much sooner.
