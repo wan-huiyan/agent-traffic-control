@@ -3,7 +3,7 @@ name: control-tower
 listing_tier: short
 description: Use when a session is told it is the coordinator of a pull request queue, a shared test machine, a shared laptop and peer agent sessions. Covers batching, duplicate test jobs, the census before a ready flip, turn-taking.
 author: Claude Code
-version: 1.5.0
+version: 1.6.0
 date: 2026-12-01
 ---
 # Control tower: running the queue as the coordinator
@@ -285,6 +285,50 @@ gh pr close <member> --comment "Landed inside batch #<batch>, squash commit <sha
 
 If the first or second check fails, or the member gained commits after the batch merged, leave it open and say why: that work did not land.
 
+### 38. Land nothing while another batch's test run is in flight
+
+**Rule.** While any batch has a test run in flight on the shared machine, land nothing that changes a file that batch touches. When every batch edits one shared file (a tracker, a changelog, a policy page), that means nothing lands at all. Other ready work either waits its turn or is folded into the in-flight batch before its run starts. Before each landing, trial-merge the candidate against main and compare its files with the files of every in-flight batch. An armed auto-merge on another pull request is also a landing: disarm it while a front batch runs. Enforce the rule with a pre-tool hook that keeps a registry of in-flight runs (a run is registered automatically when it is requested, and removed when its result is read) and blocks merge commands whose files overlap. The hook's only way past is a skip that needs a written reason.
+
+**Why.** A pass recorded for one tree carries across a clean merge of main, but a conflict settled by hand ends that chain, and the pass no longer counts. In one session the coordinator landed a small records batch while the front batch had a 2-3 hour run on the slow remote machine. Both touched the same shared tracker file and a policy page, so the front batch hit merge conflicts, had them settled by hand, and its run was wasted and had to be redone.
+
+**How to check.** For each candidate, before you merge:
+
+```bash
+git merge-tree --write-tree --name-only origin/main <candidate head>; echo "exit=$?"
+comm -12 <(git diff --name-only origin/main...<candidate head> | sort) <(git diff --name-only origin/main...<in-flight batch head> | sort)
+gh pr list --state open --json number,autoMergeRequest --jq '.[] | select(.autoMergeRequest != null) | .number'   # armed auto-merges to disarm
+```
+
+Any file printed by the second command, with a run in flight, means the candidate waits. See also `test-pass-tied-to-a-tree-survives-a-clean-main-merge`.
+
+### 39. A failed run on a pull request with auto-merge armed goes unnoticed
+
+**Rule.** After arming auto-merge, keep a waiter that stops and reports on a red check as well as on a merge, or read the run's conclusion every time you look at the queue. Before you push a fix to a ready pull request, turn it back into a draft, so the fix does not start another paid full run. Check the fix on the free machine first, then mark it ready once.
+
+**Why.** Auto-merge only fires on green. When a run fails, it never fires, nothing pings anyone, and the pull request just sits there. In one session the coordinator believed a pull request was "landing" while its run had failed long before. A push to a ready pull request also starts a new full run, so each fix pushed straight to it was paid for.
+
+**How to check.**
+
+```bash
+gh pr checks <n>    # a red or cancelled line on an auto-merge-armed pull request needs action now
+gh pr view <n> --json isDraft,autoMergeRequest,statusCheckRollup --jq '{isDraft,armed:(.autoMergeRequest!=null),conclusions:[.statusCheckRollup[].conclusion]}'
+gh pr ready <n> --undo   # before pushing the fix
+```
+
+### 40. Schedule the flip-time checks when the batch is built, not at the flip
+
+**Rule.** When you build a batch, and again after every new head (a conflict settled by hand, or a fix), list every check the ready flip will demand: tests that CI deliberately skips on pull requests, and any per-tree prerequisite. Put them in the first remote test request for that exact commit, not in a later one. Enforce it where the request is written: a pre-tool hook reads the request body, works out from the commit's changed paths whether the slow files are owed, and refuses a request that leaves them out. Its only way past is a skip that needs a written reason. Give the slow files top priority in the remote queue, since everything else waits on them.
+
+**Why.** A guard at the flip finds the gap after the waiting is already spent. In one session a batch reached its ready flip after hours of remote test runs, and a pre-flip guard refused it: two slow end-to-end test files, which CI's pull-request run skips on purpose, had never run on the batch's final tree. The house rule already said to start them when the batch is built, but nobody had. The batch lost hours more waiting for them, and it was the second time.
+
+**How to check.** Before sending a test request for a head:
+
+```bash
+git diff --name-only origin/main...<head>   # do these paths owe the slow files? if so, name them in this request
+```
+
+Then read the request body back and confirm each owed file is named in it.
+
 ## The shared laptop
 
 ### 9. Take turns on the laptop, in writing
@@ -364,6 +408,8 @@ A `file://` link can also show another worktree's copy rather than main's: see `
 **Rule.** Every time you wake (a notification, a timer, a message), check whether anything that could be running is idle while work waits. If no device or simulator run is going on the laptop, no front-of-queue review is running, and work is queued, start the next piece yourself: a device test slot, a review of the batch at the front, or the build of the next batch. Do not wait to be asked. If a peer or remote runner you depend on is the idle one, check what you last promised it before you call it stalled (`remote-queue-quiet-check-what-you-promised-it`).
 
 **Why.** A coordinator that only reacts to events leaves slots empty between them. In one session the owner had to ask "is this laptop running any test?" while work was queued and nothing was running. In the same session a remote runner sat idle for about 4 hours because the coordinator never sent a go-ahead it had promised.
+
+A remote runner that simply never answers is a second case. If it has posted nothing on the front batch's request after about 2 hours, ask for its status and start the cheap cloud runner on the same batch in parallel; whichever passes first counts. Do not let the front batch sit on a quiet queue while you do other work. Re-check the front batch's mergeability (lesson 38) every time anything else lands.
 
 **How to check.** On each wake, answer three questions from the machine and your own task list, not from memory:
 
