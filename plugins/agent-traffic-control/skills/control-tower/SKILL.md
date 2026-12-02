@@ -315,6 +315,20 @@ gh pr view <n> --json isDraft,autoMergeRequest,statusCheckRollup --jq '{isDraft,
 gh pr ready <n> --undo   # before pushing the fix
 ```
 
+### 40. Schedule the flip-time checks when the batch is built, not at the flip
+
+**Rule.** When you build a batch, and again after every new head (a conflict settled by hand, or a fix), list every check the ready flip will demand: tests that CI deliberately skips on pull requests, and any per-tree prerequisite. Put them in the first remote test request for that exact commit, not in a later one. Enforce it where the request is written: a pre-tool hook reads the request body, works out from the commit's changed paths whether the slow files are owed, and refuses a request that leaves them out. Its only way past is a skip that needs a written reason. Give the slow files top priority in the remote queue, since everything else waits on them.
+
+**Why.** A guard at the flip finds the gap after the waiting is already spent. In one session a batch reached its ready flip after hours of remote test runs, and a pre-flip guard refused it: two slow end-to-end test files, which CI's pull-request run skips on purpose, had never run on the batch's final tree. The house rule already said to start them when the batch is built, but nobody had. The batch lost hours more waiting for them, and it was the second time.
+
+**How to check.** Before sending a test request for a head:
+
+```bash
+git diff --name-only origin/main...<head>   # do these paths owe the slow files? if so, name them in this request
+```
+
+Then read the request body back and confirm each owed file is named in it.
+
 ## The shared laptop
 
 ### 9. Take turns on the laptop, in writing

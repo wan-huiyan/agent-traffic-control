@@ -197,3 +197,7 @@ A pull request had auto-merge armed and the coordinator described it as landing.
 ## The front batch on a silent queue (lesson 27, extended)
 
 The slow remote machine posted nothing on the front batch for hours while the coordinator worked on other things. Asking its status and starting the cheap cloud runner in parallel would have given a result much sooner.
+
+## The batch that waited twice for two slow files (lesson 40)
+
+A batch had passed hours of remote test runs and was ready to flip. A guard at the flip refused it: two slow end-to-end test files, skipped by CI's pull-request run by design, had never run on its final tree. They were queued then, and the batch waited again. The rule to start them at build time already existed, and the same thing had happened once before. Afterwards a hook refused any test request whose commit owed those files and did not name them.
