@@ -201,3 +201,11 @@ The slow remote machine posted nothing on the front batch for hours while the co
 ## The batch that waited twice for two slow files (lesson 40)
 
 A batch had passed hours of remote test runs and was ready to flip. A guard at the flip refused it: two slow end-to-end test files, skipped by CI's pull-request run by design, had never run on its final tree. They were queued then, and the batch waited again. The rule to start them at build time already existed, and the same thing had happened once before. Afterwards a hook refused any test request whose commit owed those files and did not name them.
+
+## The census that came last (lesson 7)
+
+A coordinator built an app batch, had it reviewed and sent its two test sets to the slow remote machine, all without writing a census. Hours later the pre-flip guard refused the ready flip until a census existed. The coordinator took one then, and recorded 94 other open pull requests as "out", most of them because joining would have thrown away the batch's test pass. The owner asked whether the census should not have come before the batch was assembled and sent to test. It should: at the flip the answer to "could this have joined?" is always "not any more". The census now comes first, while members are chosen, and the flip-time census is a refresh.
+
+## The cloud run that deleted its own results (lesson 41)
+
+A session ran a long timing measurement on a cheap spot machine with a 12-hour limit, inside a spend cap the owner had approved. The run was slower than planned, about 30 minutes per pair. A watcher on the laptop was meant to copy results off at the halfway point, but a shell bug meant it never fired, and nobody checked that a copy had ever arrived. At the limit the machine deleted itself and its disk. 23 of 26 pairs had finished; none survived. The re-run used two machines with 24-hour limits, a copy every 10 minutes, and a read-back of the first copied file from each machine before trusting the schedule.
