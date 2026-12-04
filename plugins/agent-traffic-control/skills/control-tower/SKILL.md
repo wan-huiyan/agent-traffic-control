@@ -1,9 +1,9 @@
 ---
 name: control-tower
 listing_tier: short
-description: Use when a session is told it is the coordinator of a pull request queue, a shared test machine, a shared laptop and peer agent sessions. Covers batching, duplicate test jobs, the census before a ready flip, turn-taking.
+description: Use when a session is told it is the coordinator of a pull request queue, a shared test machine, a shared laptop and peer agent sessions. Covers batching, duplicate test jobs, the census when a batch is built, turn-taking.
 author: Claude Code
-version: 1.6.0
+version: 1.7.0
 date: 2026-12-01
 ---
 # Control tower: running the queue as the coordinator
@@ -113,6 +113,20 @@ git show FETCH_HEAD:<target file> | shasum -a 256
 
 All three must match what the peer stated. Then tell the peer the request number, and relay the result to it when it arrives.
 
+### 41. A self-deleting cloud machine keeps nothing: copy results off as they land
+
+**Rule.** When a measurement runs on a rented machine that deletes itself at a time limit (a spot or preemptible machine), copy every result off it as soon as it is written, on a schedule run by a machine you keep. Prove the copy works on the first result by reading the copied file back, before you trust the schedule. Give the machine a time limit with room to spare over the estimate, and split long runs across machines so no single one holds hours of unique results.
+
+**Why.** The time limit deletes the disk with the machine. Nothing on it survives, and a watcher that never fired looks exactly like a run that has nothing to copy yet. In one session an overnight cloud run reached its 12-hour limit and deleted itself with 23 of its 26 measurement pairs finished. The watcher meant to copy results off had a shell bug and had never fired, so every result was lost and the run had to be paid for again.
+
+**How to check.** After the first result should exist, list the copies on the kept machine and open one:
+
+```bash
+ls -l <local results folder>     # one file per finished unit, newest within the copy interval
+```
+
+Before the time limit, the number of local copies equals the number of units the machine reports finished.
+
 ## Building a batch
 
 ### 4. Probe each candidate against current main, not only against the other members
@@ -202,19 +216,19 @@ grep -rln "<registry name or folder name>" --include="*test*" .
 
 ## Landing
 
-### 7. Take a census before every ready flip
+### 7. Take the census when you build a batch, and refresh it at the flip
 
-**Rule.** Before you mark anything ready to land, list every open pull request. Record each one as "member" or "out: <reason>". "It conflicts" is not a reason. Name who resolves the conflict, where, and by when.
+**Rule.** List every open pull request while you are choosing a batch's members, before its review and before its first test request. Record each one as "member" or "out: <reason>". "It conflicts" is not a reason. Name who resolves the conflict, where, and by when. Then review and test. At the ready flip, take the census again: it is a refresh, and it should find nothing new.
 
-**Why.** Without a written census, pull requests quietly fall out of every batch and sit for days. A reason with no owner is a reason nobody acts on.
+**Why.** Without a written census, pull requests quietly fall out of every batch and sit for days. A reason with no owner is a reason nobody acts on. A census taken only at the flip comes too late to change anything: by then the batch has its review and a multi-hour test pass, so "joining would throw that pass away" becomes the reason for leaving every other pull request out. That reason is circular. In one session a batch was built, reviewed and tested with no census on record. The guard at the flip forced one, and 94 pull requests were left out, some of them finished work that could have ridden along. The owner asked why the census had not come first.
 
-**How to check.** The census has one line per open pull request:
+**How to check.** Before the first test request for a new batch, a census file for that batch exists and is younger than the batch's head. The census has one line per open pull request:
 
 ```bash
 gh pr list --state open --limit 500 --json number --jq length   # must equal the census line count
 ```
 
-Every "out" line names a person or session, a place (branch or worktree) and a time.
+Every "out" line names a person or session, a place (branch or worktree) and a time. No "out" line gives the batch's own test pass as its reason. Lesson 40 is the same idea for the checks the flip will demand.
 
 ### 8. A front-of-queue review by a fresh agent, on the tree that would land
 
