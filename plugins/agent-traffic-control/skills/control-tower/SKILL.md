@@ -127,6 +127,26 @@ ls -l <local results folder>     # one file per finished unit, newest within the
 
 Before the time limit, the number of local copies equals the number of units the machine reports finished.
 
+### 43. Know who operates the shared machine before you post a request for it
+
+**Rule.** Before asking for a change to a shared machine's setup (more parallel slots, a lower memory floor, a timeout fix), find out who actually acts on such requests. A results log or status thread is not a request channel unless someone reads it for requests. If nobody else operates the machine, you are the operator: make the change yourself, through its install and qualification steps, and record it.
+
+**Why.** In one session the coordinator posted change requests for the shared test machine on its results thread, addressed to "the machine's own session". The owner pointed out that no one else drove that machine: the coordinator was its only operator. The requests sat unread while the machine kept timing out.
+
+**How to check.** Ask the owner, or read the last month of the thread: has anyone other than you ever acted on a request there? If not, do it yourself.
+
+### 44. Read a failed remote job's log before you say what kind of failure it was
+
+**Rule.** Before reporting a failed job on the remote test machine as "a test red" or "infrastructure", open its log and look for the first test line. A job that never reached a test (setup timeout, clone killed, wrong exit code labelled as memory) is infrastructure; one with FAILED lines is a test failure. Count the two kinds separately, and fetch a sample before generalising about all of them.
+
+**Why.** In one session the coordinator first told the owner the failures were not test reds, then fetched two and found plain test failures, then found about a dozen more that were setup timeouts mislabelled as "interrupted / out of memory" (the history fetch ate most of a 12-minute setup limit). Each wrong summary had to be corrected.
+
+**How to check.**
+
+```bash
+grep -m1 -E "FAILED|ERROR |collected" <job>/test.log || echo "never reached a test: infrastructure"
+```
+
 ## Building a batch
 
 ### 4. Probe each candidate against current main, not only against the other members
@@ -213,6 +233,22 @@ grep -rln "<regenerated file name>" . --exclude-dir=.git   # candidates that rea
 ```bash
 grep -rln "<registry name or folder name>" --include="*test*" .
 ```
+
+### 45. Fold a pull request whose pass a merge would end into a batch already being tested
+
+**Rule.** When a pull request has a test pass but conflicts with main, and settling the conflict by hand would end that pass, do not re-test it alone. Add it to a batch of the same kind that is about to be tested (or being built), so the batch's single run covers it.
+
+**Why.** In one session a small server pull request finished its own remote legs and published its pass, but main had moved and the merge conflicted in a shared tracker file. Settling that by hand ends the pass, so landing it alone would have cost a second full set of legs. Folding it into the route batch being built cost nothing extra.
+
+**How to check.** `git merge-tree --write-tree origin/main <head>`: exit 1 with a conflict means the pass will not survive; look for an open batch of the same kind before queuing new legs.
+
+### 46. Tell a batch builder when a member's head is final
+
+**Rule.** When a member of a batch under construction is still changing (a wording fix, a fact-check record), batch your changes to it, push once, and send the builder one message with the final head and the words "no more changes are coming". If you must move it again, say which head supersedes which.
+
+**Why.** In one session the coordinator pushed three successive heads to one member (new code, then the owner's wording change, then a fact-check record) while the builder was merging it, sending three separate "merge this head" messages. Each could have restarted the builder's merges or its remote tests on a stale head.
+
+**How to check.** Before messaging the builder: `git ls-remote origin <member branch>` matches the head you name, and nothing else is queued for that member.
 
 ## Landing
 
@@ -478,6 +514,18 @@ If the second command prints nothing, the loops are waiting on nothing.
 
 **How to check.** Before you send "go", ask the agent for the commit its run will build, and confirm that commit exists on its branch.
 
+### 47. Check free disk during a long session, not only at the start: the OS can take tens of gigabytes
+
+**Rule.** Read free disk before every heavy local step (an app archive, a simulator run, a large clone), not only once. When it falls fast and none of your folders grew, check the operating system: a prepared OS update and its local snapshot can hold tens of gigabytes. Free only rebuildable caches you can prove are idle, and ask the owner before anything else.
+
+**Why.** In one session free disk on the shared laptop fell from 69 GiB to 3.5 GiB in 25 minutes during a release build, with no session's folders to blame: an OS update was preparing in the background. A full disk had caused two kernel panics days earlier. The owner chose to clear idle build caches; free space then read 177 GiB as the OS released its hold.
+
+**How to check.**
+
+```bash
+df -h <data volume>; tmutil listlocalsnapshots /; pgrep -lf softwareupdate
+```
+
 ## Agents and their reports
 
 ### 13. Say the model tier and the agent count before any fan-out
@@ -566,3 +614,11 @@ gh pr view <n> --json body --jq .body | head -5
 **Why.** An owner asked to hide an import option from a third-party service, because the service no longer allowed it, while keeping export to that service. The import picker held the app's only "disconnect" button, and export used the same stored connection. Hiding the picker would have left users who connected for export with no way to disconnect inside the app. The builder noticed only because it was rewording the privacy page. The fix put a small disconnect button where the export connection is shown.
 
 **How to check.** For each hidden screen, list its buttons and links, and for each one, name where it remains reachable after the change, or confirm that it is no longer needed.
+
+### 48. When an agent hands back with work still running, make sure it has stopped before you take over
+
+**Rule.** An agent that says "I cannot continue, please finish these steps" may still have background work that resumes it. Before doing its remaining steps yourself, either tell it explicitly to stop and wait for its confirmation, or tell it to finish them itself and do nothing. Never do side-effecting steps (a release, an upload, a store write) in parallel with it.
+
+**Why.** In one session a release agent handed back twice saying it could not survive the store's processing wait, asking for its last steps to be done by someone else. The coordinator set the release notes and attached the build to the tester group; a minute later the agent, resumed by its own watcher, did the same two steps again and rewrote the build record. It was harmless only because both steps were idempotent.
+
+**How to check.** Before taking over: is the agent's task still listed as running, or waiting on background work? If yes, message it first.
