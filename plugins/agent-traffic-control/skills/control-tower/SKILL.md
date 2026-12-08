@@ -3,8 +3,8 @@ name: control-tower
 listing_tier: short
 description: Use when a session is told it is the coordinator of a pull request queue, a shared test machine, a shared laptop and peer agent sessions. Covers batching, duplicate test jobs, the census when a batch is built, turn-taking.
 author: Claude Code
-version: 1.7.0
-date: 2026-12-01
+version: 1.8.0
+date: 2026-12-08
 ---
 # Control tower: running the queue as the coordinator
 
@@ -342,6 +342,20 @@ git diff --name-only origin/main...<head>   # do these paths owe the slow files?
 ```
 
 Then read the request body back and confirm each owed file is named in it.
+
+### 42. Before a paid full run, clear main's known reds and run every leg on the free machine
+
+**Rule.** Before you flip a pull request or batch onto CI's paid full run (one that runs every test leg, such as a batch touching the gating machinery), check two things. First, main has no known reds that run will hit: a batch that just landed with known failures, or a red from the latest scheduled run. If it has, land the batch that fixes them first, then merge main into yours. Second, run every leg the paid run will run (not only the legs your change normally owes) on the free test machine, on the exact head, and flip only when all of them are green. The paid run then only confirms.
+
+**Why.** A paid run whose red is already known, or findable for free, is money spent to learn nothing. In one session the coordinator flipped a machinery batch, which takes the full run, while main still carried four known documentation-test breaks from a batch that had landed an hour earlier; a fix for them was already in another batch. The first paid run failed on a rule the batch itself broke, which a free run of the tracker leg would have shown. The second paid run failed on the four known breaks plus one more of the batch's own. Both runs were avoidable, and the owner pointed out that there was no point paying for a run whose answer was already known.
+
+**How to check.** Before the flip:
+
+```bash
+gh run list --workflow <ci workflow> --branch main --limit 3 --json conclusion,event,createdAt   # any red on main the full run will meet?
+# list the legs the FULL run executes (not your change's usual legs), then submit each to the free machine on <head>
+# and flip only when every one of them is green
+```
 
 ## The shared laptop
 
