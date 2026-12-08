@@ -209,3 +209,7 @@ A coordinator built an app batch, had it reviewed and sent its two test sets to 
 ## The cloud run that deleted its own results (lesson 41)
 
 A session ran a long timing measurement on a cheap spot machine with a 12-hour limit, inside a spend cap the owner had approved. The run was slower than planned, about 30 minutes per pair. A watcher on the laptop was meant to copy results off at the halfway point, but a shell bug meant it never fired, and nobody checked that a copy had ever arrived. At the limit the machine deleted itself and its disk. 23 of 26 pairs had finished; none survived. The re-run used two machines with 24-hour limits, a copy every 10 minutes, and a read-back of the first copied file from each machine before trusting the schedule.
+
+## The paid run that learned what was already known (lesson 42)
+
+A coordinator flipped a batch of CI-machinery changes, which always takes CI's paid full run, an hour after another batch had landed with four known documentation-test breaks; their fix sat in a third batch not yet landed. The first paid run went red on the machinery batch's own broken rule (a free run of that leg would have caught it). After the fix, the second paid run went red on the four known breaks. The owner asked why pay for a run whose answer was already known. The coordinator landed the fixing batch first and from then on ran every leg the paid run executes on the free machine before any such flip.
