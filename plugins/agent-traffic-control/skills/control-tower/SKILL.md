@@ -393,6 +393,14 @@ gh run list --workflow <ci workflow> --branch main --limit 3 --json conclusion,e
 # and flip only when every one of them is green
 ```
 
+### 49. Catch rule breaks with a fast local lint before any test run, and never let a lint that did not run say "clean"
+
+**Rule.** Many tests only read files as text and assert a phrase, a list, a pin or a count. Run those rules, plus a compile check and a pinned linter for misspelt names, as one fast checker on the laptop before every push, and as an early step in CI so they still block. The checker prints one status line in one of three shapes: clean (it ran and scanned at least one file per rule), N findings, or SKIPPED with the reason. A missing tool, a wrong interpreter, a placeholder base revision or zero files scanned is SKIPPED with a non-zero exit, never clean. Docs only call the script; no copy of its logic lives in a fenced block. Move a test into the checker only after planting its defect and watching the new rule go red.
+
+**Why.** Measured over one month of a busy queue: about half of the failed CI runs (30 of 56) failed only on text-guard tests or a misspelt name, about 15 hours of paid runner time in the failing legs alone, and each was findable in seconds before the run. A realistic first phase of moved rules would have stopped 8 of those runs outright. Separately, a handoff skill's own lint step was dead on every install for weeks (a tool found by one hardcoded path, and a revision placeholder never substituted, so it scanned zero files) and reported "clean" every time.
+
+**How to check.** Run the checker and read its last line: it must name how many rules and files it scanned. Then break one rule on purpose in a scratch copy and confirm the line turns to a finding.
+
 ## The shared laptop
 
 ### 9. Take turns on the laptop, in writing
