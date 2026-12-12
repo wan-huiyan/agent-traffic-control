@@ -547,11 +547,16 @@ df -h <data volume>; tmutil listlocalsnapshots /; pgrep -lf softwareupdate
 
 ### 51. Check the list on a timer, and re-arm the timer in every new session
 
-**Rule.** Run a small script over the list every half hour. It should flag an entry with no owner or next step, one past its check time, and one that waits on nobody named. Act on each flag: do it, hand it over, or ask. Only real movement updates an entry; moving the check time is not movement. Cap the number of open goals so the list stays readable.
+**Rule.** Run a small script over the list every half hour. It should flag an entry with no owner or next step, one past its check time, and one that waits on nobody named. Act on each flag: do it, hand it over, or ask. Cap the number of open goals so the list stays readable. Four additions make it hard to slip quietly:
+
+- **Compare the forge with the list.** Every open pull request needs a goal, a next step and, if it waits, a named hold. Flag any without one, and any whose head has not changed for hours.
+- **Count postponements.** Only real movement updates an entry. A check time moved twice with the same next step is a flag of its own.
+- **Make "done" carry proof.** Refuse the state unless a note says what was read, against the goal's own "done when" line.
+- **Run it from the operating system's scheduler as well**, as a plain script with no model call. It then survives a closed session and an empty usage budget. It should remind on a change, stay quiet while nothing is new, and reach the owner only when something has been stuck for hours. A reminder in a file does not wake an agent, so keep the agent's own timer too.
 
 **Why.** A session timer dies with its session and nothing announces it. One project's goals board grew to about 100 KB, its timer stopped, and it was stale for weeks before anyone noticed.
 
-**How to check.** At the start of a session, list your scheduled jobs. If the goal check is not among them, arming it is your first action. If your tool has no timer, run the script between steps.
+**How to check.** Plant a late goal, an unlisted pull request and a twice-postponed goal in a copy of the list, and see all three flagged: a check that has only ever said "on track" has proved nothing. At the start of a session, list your scheduled jobs. If the goal check is not among them, arming it is your first action. If your tool has no timer, run the script between steps.
 
 ### 52. A step that is not moving is waiting on something named, or is a question already asked
 

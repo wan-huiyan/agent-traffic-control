@@ -62,6 +62,7 @@ them. Handovers went wrong the same few ways, repeatedly:
 - **Send the package as soon as it is usable**, then add dated sections at the end. A package waiting for its last note is lost if you are cut off.
 - **Get a written acceptance, then stop acting.** Messages cross: the successor may accept a plan for a step you have just done. Say which steps are already done ("already marked ready, do not repeat it"), and land, deploy or switch nothing afterwards.
 - **Move the timers too.** Scheduled checks and in-session loops end with you. Name each one, say it is now the successor's, and switch yours off. Restart any runner that must survive you as its own detached process, one copy only.
+- **Change the owner on every open item.** After one handover that had been accepted in writing, 15 goals still named a session that had stopped, and several drafts belonged to no goal. Read the list back and look for names of anyone who has gone.
 - **Carry refusals and open questions as they are.** If a guard refused a step, write "refused, needs the user's yes", not "still to do". Passing it on as an ordinary task routes around the guard (`guard-refuses-a-step-hand-it-to-the-person`).
 - **If someone else will check the successor, write them a separate page**: read only, what "finished" means for each item, how to prove each claim, what was not approved. The work handover does not answer those questions.
 
