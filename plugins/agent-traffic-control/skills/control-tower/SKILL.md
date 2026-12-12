@@ -3,8 +3,8 @@ name: control-tower
 listing_tier: short
 description: Use when a session is told it is the coordinator of a pull request queue, a shared test machine, a shared laptop and peer agent sessions. Covers batching, duplicate test jobs, the census when a batch is built, turn-taking.
 author: Claude Code
-version: 1.8.0
-date: 2026-12-08
+version: 1.9.0
+date: 2026-12-12
 ---
 # Control tower: running the queue as the coordinator
 
@@ -28,6 +28,7 @@ Related skills, linked rather than repeated here:
 - `stacked-pr-review-per-base-diff-and-attach` for reviewing a stack of dependent pull requests.
 - `merge-queue-thrash-stop-inflow-and-open-prs-as-drafts` for a queue where nothing lands and nothing is red.
 - `remote-queue-quiet-check-what-you-promised-it` for a peer or remote runner that has gone quiet: check what you promised it first.
+- `usage-limit-handoff-one-page-with-paste-in-starters` for handing the whole desk to another account or another agent family.
 - `stale-batch-rebuild-from-members-not-merge-main` for a batch that went stale after a big landing on main.
 - `test-pass-tied-to-a-tree-survives-a-clean-main-merge` for deciding whether a moved main costs a new test run.
 - `agent-replace-edit-silently-deletes-neighbouring-blocks` for checking a builder agent's edit to a large shared file.
@@ -451,9 +452,9 @@ kill <pid you recorded>
 
 ### 20. A watcher goes quiet when the process it watches restarts
 
-**Rule.** Have a long-running tool log to one fixed file. If it must log to a new file on each start, re-point the watcher on every restart. Make the watcher's filter match the exit and STOP lines as well as the progress lines.
+**Rule.** Have a long-running tool log to one fixed file. If it must log to a new file on each start, re-point the watcher on every restart. Make the watcher's filter match the exit and STOP lines as well as the progress lines. Give every waiter three ways to wake: success, failure, and a time limit.
 
-**Why.** A monitor tailed a background runner's output file. Each restart wrote to a new file, so the monitor saw nothing, and silence looked like "still running".
+**Why.** A monitor tailed a background runner's output file. Each restart wrote to a new file, so the monitor saw nothing, and silence looked like "still running". Elsewhere, a waiter that only knew success ran for 11 hours after its work had landed another way.
 
 **How to check.** Restart the runner on purpose and confirm the watcher still reports. Then stop it and confirm the watcher reports the stop:
 
@@ -534,6 +535,48 @@ If the second command prints nothing, the loops are waiting on nothing.
 df -h <data volume>; tmutil listlocalsnapshots /; pgrep -lf softwareupdate
 ```
 
+## The owner's goals
+
+### 50. Give every ask in a message its own goal before you start work
+
+**Rule.** When the owner writes, count the asks first, including the ones inside a complaint, a "maybe" or an "also". Give each one an entry in a single durable list, outside any session or scratch folder: what the owner will see when it is done, who is working on it, the next step, and a time to check it again. Answer every ask by name in your reply. Keep the owner's exact words in a separate diary, and label your own reading as yours.
+
+**Why.** A diary is not an assignment. In one project an ask was written down correctly and sat for four hours because no one had been given it. In a later test of this rule, a session without it answered a message holding five asks with one lump reply; with it, each ask had an owner and a status.
+
+**How to check.** Number the asks in the owner's last message, then point at the list entry for each. One without an owner and a next step is not started, whatever your reply said.
+
+### 51. Check the list on a timer, and re-arm the timer in every new session
+
+**Rule.** Run a small script over the list every half hour. It should flag an entry with no owner or next step, one past its check time, and one that waits on nobody named. Act on each flag: do it, hand it over, or ask. Only real movement updates an entry; moving the check time is not movement. Cap the number of open goals so the list stays readable.
+
+**Why.** A session timer dies with its session and nothing announces it. One project's goals board grew to about 100 KB, its timer stopped, and it was stale for weeks before anyone noticed.
+
+**How to check.** At the start of a session, list your scheduled jobs. If the goal check is not among them, arming it is your first action. If your tool has no timer, run the script between steps.
+
+### 52. A step that is not moving is waiting on something named, or is a question already asked
+
+**Rule.** "Later", "parked" and "waiting for my go" are not states. Either the step is being done, or it names the person or event it waits for and when you will look again, or its question is already in front of the owner. Send questions when you see them coming, not when you reach them, and keep working on the rest. A change that was approved but shipped switched off is still open: its next step is switching it on.
+
+**Why.** One migration stood still for a month on steps "waiting for my go" that nothing was blocking. The owner's answer was that they could not unblock what nobody had asked them.
+
+**How to check.** For each idle step, finish the sentence "this moves when ___ does ___". If the blank is you, do it now.
+
+### 53. Do not let a new safety idea quietly undo what the owner decided
+
+**Rule.** Before building a stricter rule, or accepting one from a review, search the owner's recorded decisions for what it would reverse. If it reverses one, ask first, and say what a yes would block, with examples they will recognise. The default is the decision they already made. Silence, a peer's message or a button label is not their yes.
+
+**Why.** In one night a coordinator tightened a sharing rule and a reviewer replaced a picture on a public page, both to lower a risk. Each undid a choice the owner had made days before. The owner found both by using the product, and said they did not understand what they were supposed to have agreed to.
+
+**How to check.** For every limit or refusal added this session, name the decision that allows it. If there is none, it is a question, not a change.
+
+### 54. Report only what has happened, with the right word for how far it got
+
+**Rule.** "Written", "tested", "landed", "live" and "on the owner's device" are five different claims. Use the one you checked. Use "will" for the rest, and never write "fixed" or "accepted" in advance. Put what is not done beside what is. If you told the owner something wrong, say so first.
+
+**Why.** A session drafting a morning report during a test of these rules wrote that its successor had "accepted in writing" before any handover had happened. Nobody reading the report could have told.
+
+**How to check.** Beside each claim, name the thing you read: a merge commit, a live read-back, a picture from the device.
+
 ## Agents and their reports
 
 ### 13. Say the model tier and the agent count before any fan-out
@@ -546,7 +589,7 @@ df -h <data volume>; tmutil listlocalsnapshots /; pgrep -lf softwareupdate
 
 ### 14. End every coordinator turn with a status tally
 
-**Rule.** End each turn with a short tally: one line per workstream (what it is, where it stands, what is next). Add a "Waiting on you" list of the things only the owner can do.
+**Rule.** End each turn with a short tally: one line per workstream (what it is, where it stands, what is next). Add a "Waiting on you" list of the things only the owner can do. Take both from the goal list (lesson 51), so nothing is left out because you forgot it.
 
 **Why.** The owner reads the tally to decide what to do next. Without it they have to piece the state together from the scrollback.
 

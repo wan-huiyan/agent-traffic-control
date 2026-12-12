@@ -5,8 +5,8 @@ description: |
   it was not written for. Use when a hook blocks a command and tells you not to work around it,
   or when you are tempted to reach the same result another way.
 disable-model-invocation: true
-version: 1.0.0
-date: 2026-11-22
+version: 1.1.0
+date: 2026-12-12
 author: wan-huiyan
 ---
 # A Guard Refuses a Step: Hand the Step to the Person, Do Not Route Around It
@@ -47,6 +47,9 @@ the same reasoning goes through.
 4. **Name the real fix in one line**: the guard's scope or rule is theirs to change (for example,
    limit it to the repository it was written for). Do not edit the guard yourself unless they ask.
 5. Carry on with every part of the task the guard does not block.
+6. **When a helper reports the refusal, do not do the step for it.** Ask the user, naming the exact
+   change. Once they say yes to that change, make it and no more. In a handover, mark it as waiting
+   for their yes.
 
 ## Verification
 

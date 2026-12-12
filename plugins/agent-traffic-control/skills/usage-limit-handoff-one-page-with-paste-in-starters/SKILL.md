@@ -5,8 +5,8 @@ description: |
   several live workstreams. Use when a limit warning appears, when the user says usage is low,
   or when you inherit work from a session that ran out.
 disable-model-invocation: true
-version: 1.0.0
-date: 2026-11-22
+version: 1.1.0
+date: 2026-12-12
 author: wan-huiyan
 ---
 # Running Out of Usage: Hand Over on One Page, With a Paste-In Line Per Workstream
@@ -56,6 +56,15 @@ them. Handovers went wrong the same few ways, repeatedly:
 6. **Last line: what to do first.** Usually "read this page to the bottom, then check the live
    section before starting anything".
 
+### With helpers still running
+
+- **Tell every helper first**, before you write your own page: commit and push now, even unfinished and marked so; write one short note (goal, what is proved and what is a guess, what is left, tests to run, traps); start nothing new. Your page then links their notes instead of retelling them.
+- **Send the package as soon as it is usable**, then add dated sections at the end. A package waiting for its last note is lost if you are cut off.
+- **Get a written acceptance, then stop acting.** Messages cross: the successor may accept a plan for a step you have just done. Say which steps are already done ("already marked ready, do not repeat it"), and land, deploy or switch nothing afterwards.
+- **Move the timers too.** Scheduled checks and in-session loops end with you. Name each one, say it is now the successor's, and switch yours off. Restart any runner that must survive you as its own detached process, one copy only.
+- **Carry refusals and open questions as they are.** If a guard refused a step, write "refused, needs the user's yes", not "still to do". Passing it on as an ordinary task routes around the guard (`guard-refuses-a-step-hand-it-to-the-person`).
+- **If someone else will check the successor, write them a separate page**: read only, what "finished" means for each item, how to prove each claim, what was not approved. The work handover does not answer those questions.
+
 When you are the one inheriting: read the whole page, re-measure the "live right now" section
 (processes, hold files, branch heads) before acting on it, and correct the page where it is wrong.
 
@@ -64,6 +73,7 @@ When you are the one inheriting: read the whole page, re-measure the "live right
 - A fresh session given only the page and one starter line can say what to do next without asking.
 - Every process in `ps` that belongs to the old work appears on the page.
 - The memory index has the one pointer line, and the page path in it exists.
+- The successor has accepted in writing, and every scheduled check has a new owner.
 
 ## Notes
 
