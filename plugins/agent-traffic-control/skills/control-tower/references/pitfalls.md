@@ -213,3 +213,9 @@ A session ran a long timing measurement on a cheap spot machine with a 12-hour l
 ## The paid run that learned what was already known (lesson 42)
 
 A coordinator flipped a batch of CI-machinery changes, which always takes CI's paid full run, an hour after another batch had landed with four known documentation-test breaks; their fix sat in a third batch not yet landed. The first paid run went red on the machinery batch's own broken rule (a free run of that leg would have caught it). After the fix, the second paid run went red on the four known breaks. The owner asked why pay for a run whose answer was already known. The coordinator landed the fixing batch first and from then on ran every leg the paid run executes on the free machine before any such flip.
+
+## The night every ask was written down and some still got lost (lessons 57 to 61)
+
+An owner went to bed leaving a coordinator a list of goals. Every ask was in the diary, word for word. One of them, the piece the owner cared about most, had no one working on it for four hours. Another feature, already approved, had landed switched off with a note to switch it on later. Two well-meant safety changes had undone choices the owner made days before, and the owner found out by opening the product. None of this showed in any test.
+
+What changed: one list with an owner, a next step and a check time for each ask; a script that flags the ones that stopped; and a rule that a stricter idea is a question when it reverses a decision. The rules were then tried on an invented bad night, once without them and once with them. Without them the approved feature stayed off and five asks got one reply. With them it was switched on and each ask was answered, but the draft report claimed a handover that had not happened yet. Lesson 61 comes from that.
