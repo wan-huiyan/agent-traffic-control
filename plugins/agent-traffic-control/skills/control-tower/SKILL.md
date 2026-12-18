@@ -3,8 +3,8 @@ name: control-tower
 listing_tier: short
 description: Use when a session is told it is the coordinator of a pull request queue, a shared test machine, a shared laptop and peer agent sessions. Covers batching, duplicate test jobs, the census when a batch is built, turn-taking.
 author: Claude Code
-version: 1.8.0
-date: 2026-12-08
+version: 1.9.0
+date: 2026-12-18
 ---
 # Control tower: running the queue as the coordinator
 
@@ -630,3 +630,59 @@ gh pr view <n> --json body --jq .body | head -5
 **Why.** In one session a release agent handed back twice saying it could not survive the store's processing wait, asking for its last steps to be done by someone else. The coordinator set the release notes and attached the build to the tester group; a minute later the agent, resumed by its own watcher, did the same two steps again and rewrote the build record. It was harmless only because both steps were idempotent.
 
 **How to check.** Before taking over: is the agent's task still listed as running, or waiting on background work? If yes, message it first.
+
+### 50. Start diagnosing a long run's failures while it is still running
+
+**Rule.** When a full test run takes hours and failures appear partway, hand them to a fix session at once. It reads the text logs as they grow, sorts each failure (a new break, already red on main, or a timing flake; see 22), and has fixes committed by the time the run ends. It waits for a free slot before running anything, and only reads the full result bundles once the run has finished.
+
+**Why.** In one session a store build's full run finished half its test groups with nine failures and about three hours still to go. The plan was to rerun each failure alone after the run ended, then fix. The owner asked whether starting now would save time. It did: the diagnosis needs only logs, so the fixes were ready when the run ended instead of starting then.
+
+**How to check.** When a long run reports its first failure, is a session already reading it? Its brief should name the log folder, the branch to fix on, and who merges.
+
+### 51. When the owner refines an answer, resend the newest one to everyone who got the old one
+
+**Rule.** The owner often answers in steps ("keep it 90 days", then "keep it forever", then "forever, but wipe the place and phone at 90 days"). Each time, send the latest answer to every peer that received an earlier one, quote it, and say which earlier answer it replaces. Before acting on a peer's reply, check that it was written after your latest message, not before.
+
+**Why.** In one session a retention rule changed three times in twenty minutes. The building peer's replies crossed the coordinator's messages twice. Once it rebuilt the change for the superseded answer and labelled the right step "do not run yet". It cost two extra rounds of messages and one push.
+
+**How to check.** For each peer working on the topic, its last message from you carries the newest answer. Its latest reply mentions that answer, not the one before.
+
+### 52. Before asking the owner to send a file again, look for the original
+
+**Rule.** If a file you need was deleted (for example a peer removed a private copy after use, as it should), search where the owner keeps such files before asking for it again. Briefs that tell a peer to delete private inputs should also say "never touch the original".
+
+**Why.** In one session a film session deleted the owner's run file after use, for privacy. The coordinator asked the owner to send it again. A look in her downloads folder found her own export of the same run from another app, with per-point times the first file lacked. The new film was better for it, and she didn't have to resend anything.
+
+**How to check.** Before any "please send X again", run one search of the usual folders for X by name and date, and say what you found.
+
+### 53. To ask whether a change is in a build, read the build's own branch
+
+**Rule.** A store or release build is often a local branch that was never pushed. Check the commit or file content on the exact ref the build uses (`git merge-base --is-ancestor <sha> <build-ref>`, or `git show <build-ref>:<file>`). Never let `|| echo "not there"` turn a missing ref into an answer.
+
+**Why.** In one session a peer reported that a design change "is on none of the build's branches" and asked for it to be added urgently. The build branches were local, so the peer had checked `origin/...` names that did not exist, and its fallback printed "not there". The change had been in the build since its base commit.
+
+**How to check.** The check names the ref and prints a commit or a file line, not a fallback message.
+
+### 54. The question's wording is not the owner's words
+
+**Rule.** When you record or relay an owner's answer, quote only what she typed or tapped. A question's wording and an option's label were written by whoever built the question. Say so: "her answer 'Yes, build it', to the question 'Build A and hand it to whoever publishes?'". Never fold the question's words into her quote.
+
+**Why.** In one session a coordinator cited "hand it to whoever publishes the Shelf" as the owner's words when they were the asking session's. The asking session corrected it. A later reader would have taken a step she never stated as her instruction.
+
+**How to check.** Every quote of the owner in a ruling or a message can be found in her own typed text or tapped answer.
+
+### 55. An approved change to a built artefact goes into the build's sources, never into the artefact
+
+**Rule.** When the owner approves a corrected item in a store the build rebuilds every day (a route shelf, an index, a generated page), do not hand-edit the stored item. Add the approved change as a source the build reads, so the next build makes the new item with everything recomputed. Hold the old item in the same build. If the store's ids are hashes of the content, an in-place edit leaves an id that does not match its own content.
+
+**Why.** In one session the owner approved a repaired route line. The coordinator asked for it to replace the served route "in place", the way an earlier restore had been described. The publishing session refused, rightly. The shelf id is a hash of the line, every stored warning and score belonged to the old line, and the next morning's build would have put the old line back. The earlier restore had in fact written nothing. A small "owner-approved edits" source in the build was the lasting fix.
+
+**How to check.** After the change, rebuild from sources with no hand edits (a dry run). The new item is present, the old one is held, and nothing else changed.
+
+### 56. Questions to the owner go on a card or a page, never only in chat
+
+**Rule.** Every question that needs the owner's answer goes on a question card (short, a picture if it is visual, your pick first) or on her answers page. Pass this rule to every peer, because a peer's chat is a place she rarely reads. Before writing any time in a message, read the clock.
+
+**Why.** In one session a peer asked the owner which of three repaired lines to publish in its own chat text. She missed it for over an hour and said: "next time prompt me a card or record your question in a page. i would easily miss your question". The same session also wrote invented times into the owner's record of answers several times, which had to be corrected for her and three peers.
+
+**How to check.** Search your last few messages for question marks addressed to the owner that are not on a card or page. Each time you write in a record was read from the clock in the same step.
