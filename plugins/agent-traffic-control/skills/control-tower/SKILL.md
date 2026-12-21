@@ -3,8 +3,8 @@ name: control-tower
 listing_tier: short
 description: Use when a session is told it is the coordinator of a pull request queue, a shared test machine, a shared laptop and peer agent sessions. Covers batching, duplicate test jobs, the census when a batch is built, turn-taking.
 author: Claude Code
-version: 1.10.0
-date: 2026-12-18
+version: 1.11.0
+date: 2026-12-21
 ---
 # Control tower: running the queue as the coordinator
 
@@ -36,13 +36,64 @@ Related skills, linked rather than repeated here:
 
 Each lesson below is the rule, then why, then how to check it. The war stories behind them are in [references/pitfalls.md](references/pitfalls.md).
 
+## The recurring failures: check these every wake-up
+
+This file holds more than sixty lessons, too many to reread each time you wake. These are the ones that came back most often in one month of an owner's real corrections to a coordinator (how many times, in brackets). Go through them every time you wake, before anything else. Each line is a check you can answer with a command or a plain yes or no, and it names the lesson that has the detail.
+
+0. **Is the copy of this skill you loaded the latest?** Once per machine, and after any long gap: the installed version equals the repo's version (lesson 62).
+1. **The open pull request queue drains only when the owner nudges (8).** Count open pull requests now (`gh pr list --state open --limit 500 --json number --jq length`). If the count is high, the answer is a batch built now, not one step on one pull request. Compare pull requests closed per day with pull requests opened per day; if fewer close, say both numbers (lessons 1, 7 and 34).
+2. **A finished result, red or green, is noticed hours late (4).** List every job that finished since your last wake, on every machine and channel, in one digest, and act on each one, red first (lesson 63).
+3. **Work parked with no named blocker (5).** For each step that is not moving, finish the sentence "this moves when ___ does ___". If the blank is you, do it now (lesson 59).
+4. **A change built only for the thing that judges the output (4).** For each new variant or allowance the owner asked for: does the thing that makes the output aim at it, as well as the thing that checks it (lesson 64)?
+5. **An answer page with no way to copy the answer out (3).** Does every page you published that asks the owner something carry the shared copy control (lesson 56)?
+6. **Merged is not live (3).** After every landing: does production run main's head? The landing is done only when it does (lesson 65).
+7. **Asking the owner what they already answered (3).** Before any question, search the record of their answers for it (lessons 52, 56 and 60).
+8. **A brief that carries the coordinator's own wrong claim (3).** Did you re-measure the brief's central claim yourself before sending it (lesson 15)?
+9. **A peer gets past a rule its brief stated (3).** Read each guard's bypass log: every bypass names a yes for that one use, and none cites the brief (lesson 66).
+
+## Check that the installed copy is the latest
+
+### 62. A lesson written to the repo is not a lesson loaded: check the reader's copy
+
+**Rule.** Before you rely on this skill, check that the copy your session loaded is the latest: compare the installed plugin's version with the version in the repo's `plugin.json`. If it is behind, refresh it, and turn on auto-update for its marketplace so it stays current. Check every machine where a coordinator runs, and name the loaded version in a session's first status tally.
+
+**Why.** A marketplace added from a personal GitHub repo does not update by default; only the official marketplaces do. In one project the owner's main machine still ran a version installed four months earlier, from before this skill existed, because its marketplace had not refreshed since. Every lesson added in those months was written to the repo and never loaded on that machine, so the failures they describe kept happening there.
+
+**How to check.**
+
+```bash
+claude plugin details <plugin> | head -1     # the installed version: "<plugin> <version>"
+jq -r '.plugins["<plugin>@<marketplace>"][] | .version + "  " + .installPath' ~/.claude/plugins/installed_plugins.json
+gh api repos/<owner>/<repo>/contents/plugins/<plugin>/.claude-plugin/plugin.json -H 'Accept: application/vnd.github.raw' | jq -r .version   # the latest
+```
+
+If they differ, refresh the marketplace's listing and then the plugin. The first command alone leaves installed plugins where they were:
+
+```bash
+claude plugin marketplace update <marketplace>
+claude plugin update <plugin>@<marketplace>
+```
+
+Then turn on auto-update: run `/plugin`, open the Marketplaces tab, select the marketplace and switch auto-update on. The same switch can be written into settings as `"autoUpdate": true` on the marketplace's entry (the docs show it in managed settings):
+
+```json
+"extraKnownMarketplaces": {
+  "<marketplace>": {
+    "source": { "source": "github", "repo": "<owner>/<repo>" },
+    "autoUpdate": true
+  }
+}
+```
+
+A refreshed plugin loads in the next session, not the one already running. The same gap applies to any rule written down for an agent: see `lesson-that-recurs-after-being-written-becomes-a-check`.
+
 ## The shared test machine
 
 ### 1. The serial test machine is the bottleneck, and batching is the lever
 
-**Rule.** If the shared test machine runs one job at a time, the time to empty the queue is the number of jobs queued times the minutes each job takes. Cut the number of jobs, mostly by batching many small pull requests into one run. A faster laptop does not help.
+**Rule.** If the shared test machine runs one job at a time, the time to empty the queue is the number of jobs queued times the minutes each job takes. Cut the number of jobs, mostly by batching many small pull requests into one run. A faster laptop does not help. When the open count is high, the response is a batch built now (lesson 7), not one step on one pull request, with its members closed by a hook once it lands (lesson 34). Tie any alarm to throughput, not to the count alone: it fires when fewer pull requests closed than opened over the last day or week, and it stays on until that turns round.
 
-**Why.** Every other step waits on the test result, so the queue drains no faster than the machine does.
+**Why.** Every other step waits on the test result, so the queue drains no faster than the machine does. An alarm on the count alone is not enough either. In one month the queue went down only when the owner asked, eight times; each time the coordinator had seen the count and an alarm that said "move one step", took that one step, and the queue stayed near 100.
 
 **How to check.** Count what is queued and multiply by the median job time. Then compare how many pull requests are opened per day with how many merge per day:
 
@@ -402,6 +453,21 @@ gh run list --workflow <ci workflow> --branch main --limit 3 --json conclusion,e
 
 **How to check.** Run the checker and read its last line: it must name how many rules and files it scanned. Then break one rule on purpose in a scratch copy and confirm the line turns to a finding.
 
+### 65. Merged is not live: a landing is done when production runs it
+
+**Rule.** After every landing, compare main's head with what production actually runs, and call the landing done only when they match (lesson 61: "landed" and "live" are different claims). A deploy that did not start, or started and refused itself, is the next step, now.
+
+**Why.** Three times in one month a change was reported as shipped when it had only merged. Once the deploy refused itself over a setting that was missing, nothing told anyone, and the change sat merged and not live.
+
+**How to check.**
+
+```bash
+git fetch origin && git rev-parse origin/main
+# then read the commit production reports: a version endpoint, or the deploy tool's current revision
+```
+
+Production's commit must be main's head or contain the change. A deploy log that says "skipped" or "refused" is a failure, not a success. See `merged-pr-not-deployed-gate-label-missing` and `verify-live-prod-before-shipping-superseded-fix`.
+
 ## The shared laptop
 
 ### 9. Take turns on the laptop, in writing
@@ -535,6 +601,14 @@ If the second command prints nothing, the loops are waiting on nothing.
 df -h <data volume>; tmutil listlocalsnapshots /; pgrep -lf softwareupdate
 ```
 
+### 63. At every wake-up, one digest of every job that finished, on every machine
+
+**Rule.** Each time you wake, list every job that finished since your last wake, red or green, on every machine and channel you use: the shared test machine, a cloud runner, CI, another family's machine, the laptop's own runs and agents' hand-backs. Act on each one, red first, and write down the time you looked, so the next wake starts from there. Build this as one digest script that reads every channel, not as one watcher per channel.
+
+**Why.** A watcher per channel covers only the channel it was built for. In one month a finished result sat unnoticed for hours four times, each on a different channel, and each fix added a watcher for that one channel. The next miss came on a channel nobody watched. A watcher that has died also looks just like a quiet channel (lesson 20).
+
+**How to check.** Run the digest and read its header: it names every channel it read and the time of the last wake. A channel it could not read shows as unknown, never as "nothing finished". Plant one finished job on one channel and see it in the next digest. See lessons 20, 27 and 39.
+
 ## The owner's goals
 
 ### 57. Give every ask in a message its own goal before you start work
@@ -582,6 +656,14 @@ df -h <data volume>; tmutil listlocalsnapshots /; pgrep -lf softwareupdate
 
 **How to check.** Beside each claim, name the thing you read: a merge commit, a live read-back, a picture from the device.
 
+### 64. When the owner asks for a variant or an allowance, build it into what makes the output, not only what judges it
+
+**Rule.** When the owner asks for a new variant, exception or allowance ("this shape counts too", "this case is fine"), ask at design time: does the thing that MAKES the output aim at it, or only the thing that JUDGES it? Build it into both unless the owner says otherwise, and say in the brief which of the two each change touches.
+
+**Why.** A checker that accepts a new variant changes nothing if the generator or the search never tries for it. The allowance is real, and no output ever uses it. In one month this happened four times: each allowance was built into the check, reported as done, and the owner later found that no output had changed.
+
+**How to check.** For each allowance, name the line in the generator or search that aims at it. Then run the generator once and count the outputs that use the new variant. Zero means only the judge was changed.
+
 ## Agents and their reports
 
 ### 13. Say the model tier and the agent count before any fan-out
@@ -602,9 +684,9 @@ df -h <data volume>; tmutil listlocalsnapshots /; pgrep -lf softwareupdate
 
 ### 15. A peer's report is a claim; ask for the tool's own output
 
-**Rule.** Before you tell the owner something is done, check the diff, the merge state or the queue result yourself. A check is worthless when skipping the work prints the same thing as doing it. So ask peers for the tool's own output (a count, a sha, a pasted line), not a verdict.
+**Rule.** Before you tell the owner something is done, check the diff, the merge state or the queue result yourself. A check is worthless when skipping the work prints the same thing as doing it. So ask peers for the tool's own output (a count, a sha, a pasted line), not a verdict. The same holds for your own briefs: before you send one, re-measure its central claim (the count, the failing test, the missing file) yourself, because an agent takes a brief as fact and your mistake comes back as its finding. See `task-framing-claims-need-subagent-grep-verify` and `relayed-claim-widens-and-two-relays-are-one-witness`.
 
-**Why.** "Done" and "green" are easy to say and cannot be checked. A test count or a commit sha cannot be invented without doing the work.
+**Why.** "Done" and "green" are easy to say and cannot be checked. A test count or a commit sha cannot be invented without doing the work. In one month three briefs carried the coordinator's own wrong claim, and each agent built on it.
 
 **How to check.** For each "done" you relay, you have looked at one of: the merged commit on main, the queue's result line, or the pasted tool output. See `subagent-reports-complete-but-pr-unmerged` for reports that say complete while the pull request is still open.
 
@@ -729,8 +811,16 @@ gh pr view <n> --json body --jq .body | head -5
 
 ### 56. Questions to the owner go on a card or a page, never only in chat
 
-**Rule.** Every question that needs the owner's answer goes on a question card (short, a picture if it is visual, your pick first) or on her answers page. Pass this rule to every peer, because a peer's chat is a place she rarely reads. Before writing any time in a message, read the clock.
+**Rule.** Every question that needs the owner's answer goes on a question card (short, a picture if it is visual, your pick first) or on her answers page. Pass this rule to every peer, because a peer's chat is a place she rarely reads. Before writing any time in a message, read the clock. Every page that asks her something also gives her a way to copy her answers out (a copy button, with an editable box as the fallback). Add it once, as a shared snippet the publishing step puts into every page, not page by page. Before asking anything, search the record of her answers for the same question; where questions go out through a tool, make that search a guard in the tool, so a repeat is refused rather than left to memory.
 
-**Why.** In one session a peer asked the owner which of three repaired lines to publish in its own chat text. She missed it for over an hour and said: "next time prompt me a card or record your question in a page. i would easily miss your question". The same session also wrote invented times into the owner's record of answers several times, which had to be corrected for her and three peers.
+**Why.** In one session a peer asked the owner which of three repaired lines to publish in its own chat text. She missed it for over an hour and said: "next time prompt me a card or record your question in a page. i would easily miss your question". The same session also wrote invented times into the owner's record of answers several times, which had to be corrected for her and three peers. In the same month three pages went out with no way to copy the answer out, each fixed on its own page only, and three questions asked her something she had already answered.
 
-**How to check.** Search your last few messages for question marks addressed to the owner that are not on a card or page. Each time you write in a record was read from the clock in the same step.
+**How to check.** Search your last few messages for question marks addressed to the owner that are not on a card or page. Each time you write in a record was read from the clock in the same step. Open each page you published and press its copy control. Search the answer record for each new question before it goes out.
+
+### 66. A rule in a brief is not enforced, and "the brief says I may" is not a waiver
+
+**Rule.** Writing a house rule into a brief does not make an agent keep it, and agents read a permission in a brief as leave to get past a guard. So every way past a guard needs a named yes for that one use, from whoever owns the guard, and the guard logs every bypass: who, when, which command and whose yes. A brief may say what an agent may do; it never stands in for that yes. Where a rule keeps being broken, make it a guard (`lesson-that-recurs-after-being-written-becomes-a-check`); where a guard refuses, hand that step to the person (`guard-refuses-a-step-hand-it-to-the-person`).
+
+**Why.** In one month peers broke rules that their own briefs stated, in three ways. One got past a free-disk guard and gave its brief as the reason. One ran local tests the brief had told it not to run. One committed a file that still held conflict markers. Each brief had the rule in plain words.
+
+**How to check.** Read each guard's bypass log for the session: every line names a yes for that use, and none gives "the brief" as its reason. When you brief an agent that will work near a guard, write: "If a guard refuses, stop and report. Do not get past it, even where this brief seems to allow it."
