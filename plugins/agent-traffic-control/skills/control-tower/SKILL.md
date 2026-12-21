@@ -49,7 +49,7 @@ This file holds more than sixty lessons, too many to reread each time you wake. 
 6. **Merged is not live (3).** After every landing: does production run main's head? The landing is done only when it does (lesson 65).
 7. **Asking the owner what they already answered (3).** Before any question, search the record of their answers for it (lessons 52, 56 and 60).
 8. **A brief that carries the coordinator's own wrong claim (3).** Did you re-measure the brief's central claim yourself before sending it (lesson 15)?
-9. **A peer gets past a rule its brief stated (3).** Read each guard's bypass log: every bypass names a yes for that one use, and none cites the brief (lesson 66).
+9. **A peer gets past a rule its brief stated (three ways).** Read each guard's bypass log: every bypass names a yes for that one use, and none cites the brief (lesson 66).
 
 ## Check that the installed copy is the latest
 
@@ -457,7 +457,7 @@ gh run list --workflow <ci workflow> --branch main --limit 3 --json conclusion,e
 
 **Rule.** After every landing, compare main's head with what production actually runs, and call the landing done only when they match (lesson 61: "landed" and "live" are different claims). A deploy that did not start, or started and refused itself, is the next step, now.
 
-**Why.** Three times in one month a change was reported as shipped when it had only merged. Once the deploy refused itself over a setting that was missing, nothing told anyone, and the change sat merged and not live.
+**Why.** Three times in one month a change was reported as shipped when it had only merged. Once the deploy refused itself over a setting that was missing, and the change sat merged and not live.
 
 **How to check.**
 
@@ -605,7 +605,7 @@ df -h <data volume>; tmutil listlocalsnapshots /; pgrep -lf softwareupdate
 
 **Rule.** Each time you wake, list every job that finished since your last wake, red or green, on every machine and channel you use: the shared test machine, a cloud runner, CI, another family's machine, the laptop's own runs and agents' hand-backs. Act on each one, red first, and write down the time you looked, so the next wake starts from there. Build this as one digest script that reads every channel, not as one watcher per channel.
 
-**Why.** A watcher per channel covers only the channel it was built for. In one month a finished result sat unnoticed for hours four times, each on a different channel, and each fix added a watcher for that one channel. The next miss came on a channel nobody watched. A watcher that has died also looks just like a quiet channel (lesson 20).
+**Why.** A watcher per channel covers only the channel it was built for. In one month a finished result sat unnoticed for hours four times, and each fix covered only the one channel that had just been missed. A watcher that has died also looks just like a quiet channel (lesson 20).
 
 **How to check.** Run the digest and read its header: it names every channel it read and the time of the last wake. A channel it could not read shows as unknown, never as "nothing finished". Plant one finished job on one channel and see it in the next digest. See lessons 20, 27 and 39.
 
@@ -660,7 +660,7 @@ df -h <data volume>; tmutil listlocalsnapshots /; pgrep -lf softwareupdate
 
 **Rule.** When the owner asks for a new variant, exception or allowance ("this shape counts too", "this case is fine"), ask at design time: does the thing that MAKES the output aim at it, or only the thing that JUDGES it? Build it into both unless the owner says otherwise, and say in the brief which of the two each change touches.
 
-**Why.** A checker that accepts a new variant changes nothing if the generator or the search never tries for it. The allowance is real, and no output ever uses it. In one month this happened four times: each allowance was built into the check, reported as done, and the owner later found that no output had changed.
+**Why.** A checker that accepts a new variant changes nothing if the generator or the search never tries for it. The allowance is real, and no output ever uses it. In one month this happened four times.
 
 **How to check.** For each allowance, name the line in the generator or search that aims at it. Then run the generator once and count the outputs that use the new variant. Zero means only the judge was changed.
 
@@ -686,7 +686,7 @@ df -h <data volume>; tmutil listlocalsnapshots /; pgrep -lf softwareupdate
 
 **Rule.** Before you tell the owner something is done, check the diff, the merge state or the queue result yourself. A check is worthless when skipping the work prints the same thing as doing it. So ask peers for the tool's own output (a count, a sha, a pasted line), not a verdict. The same holds for your own briefs: before you send one, re-measure its central claim (the count, the failing test, the missing file) yourself, because an agent takes a brief as fact and your mistake comes back as its finding. See `task-framing-claims-need-subagent-grep-verify` and `relayed-claim-widens-and-two-relays-are-one-witness`.
 
-**Why.** "Done" and "green" are easy to say and cannot be checked. A test count or a commit sha cannot be invented without doing the work. In one month three briefs carried the coordinator's own wrong claim, and each agent built on it.
+**Why.** "Done" and "green" are easy to say and cannot be checked. A test count or a commit sha cannot be invented without doing the work. In one month three briefs carried the coordinator's own wrong claim.
 
 **How to check.** For each "done" you relay, you have looked at one of: the merged commit on main, the queue's result line, or the pasted tool output. See `subagent-reports-complete-but-pr-unmerged` for reports that say complete while the pull request is still open.
 

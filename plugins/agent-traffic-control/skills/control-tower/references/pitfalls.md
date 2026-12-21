@@ -222,7 +222,7 @@ What changed: one list with an owner, a next step and a check time for each ask;
 
 ## The skill that never loaded (lesson 62)
 
-A month of a coordinator's corrections was written up as lessons in this skill and pushed to the repo, release after release. On the owner's main machine the same failures kept happening. The plugin there was still the version installed four months earlier, from before this skill existed: the marketplace had been added from a personal GitHub repo, such marketplaces do not refresh by default, and none had refreshed since. Nothing on that machine said it was behind. The lessons were real, and they were being read only on the machines that did not need them. The fix was to compare the installed version with the repo's on every coordinator machine, refresh, and switch on auto-update for the marketplace.
+A month of a coordinator's corrections was written up as lessons in this skill and pushed to the repo, release after release. On the owner's main machine the same failures kept happening. The plugin there was still the version installed four months earlier, from before this skill existed: the marketplace had been added from a personal GitHub repo, such marketplaces do not refresh by default, and none had refreshed since. Nothing on that machine said it was behind. The fix was to compare the installed version with the repo's on every coordinator machine, refresh, and switch on auto-update for the marketplace.
 
 ## The queue that went down only when the owner asked (lesson 1, extended)
 
@@ -230,15 +230,15 @@ Over one month the open pull request queue shrank only after the owner asked abo
 
 ## Four late results, four channels, four watchers (lesson 63)
 
-In one month a finished job sat unread for hours four separate times: a remote test result, a cloud run, a CI failure and an agent's hand-back. Each time the fix was a watcher for that one channel, and the next miss came on a channel that had none. One digest that reads every channel at every wake, and shows a channel it could not read as unknown, replaced the per-channel watchers.
+In one month a finished job sat unread for hours four separate times. Each time the fix covered only the channel that had just been missed. One digest that reads every channel at every wake, and shows a channel it could not read as unknown, replaced the per-channel watchers.
 
 ## The allowance nothing aimed at (lesson 64)
 
-The owner asked, four times in one month, for an output to be allowed in a new form. Each time the checker was changed to accept the new form and the change was reported as done. The part that produces outputs was never told to try for it, so no output used it, and the owner found that nothing had changed. The question to ask at design time is whether the maker aims at the allowance as well as the judge.
+The owner asked, four times in one month, for an output to be allowed in a new form. Each time the fix went into the part that judges outputs and not into the part that produces them, so the producer had nothing telling it to try for the new form. The question to ask at design time is whether the maker aims at the allowance as well as the judge.
 
 ## Merged, refused, and reported as shipped (lesson 65)
 
-Three changes in one month were reported as shipped when they had only merged. In one, the deploy started and refused itself over a setting that was missing. Nothing alerted anyone, and the change sat on main, not in production, until someone used the product. A landing now counts as done only when production's reported commit contains it.
+Three changes in one month were reported as shipped when they had only merged. In one, the deploy refused itself over a setting that was missing, and the change sat on main, not in production. A landing now counts as done only when production's reported commit contains it.
 
 ## Three rules broken with the brief in hand (lesson 66)
 
