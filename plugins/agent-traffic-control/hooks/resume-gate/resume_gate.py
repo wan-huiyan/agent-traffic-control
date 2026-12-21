@@ -467,6 +467,25 @@ def _reason(items):
     )
 
 
+_GIT_PUSH = re.compile(r"\bgit\b[^;&|\n]*?\bpush\b")
+
+
+def _is_bash_without_a_push(payload):
+    """True for a Bash call whose command contains no `git push`.
+
+    The hook config's `if: Bash(git push:*)` is supposed to send only pushes
+    here, but on 2026-12-21 it let through compound commands containing
+    `$(...)` (curl with a token, find, sed), so an armed session was asked
+    before every one of them. This re-check keeps the gate on pushes only;
+    every other tool this hook is wired to (publish tools) is still gated."""
+    if payload.get("tool_name") != "Bash":
+        return False
+    command = (payload.get("tool_input") or {}).get("command")
+    if not isinstance(command, str) or not command.strip():
+        return False  # malformed payload: let the fail-closed path decide
+    return not _GIT_PUSH.search(command)
+
+
 def run_pre_tool_use(payload):
     """Return (exit_code, stdout, stderr).
 
@@ -491,6 +510,8 @@ def run_pre_tool_use(payload):
     nothing. Every other read failure still exits 2.
     """
     try:
+        if _is_bash_without_a_push(payload):
+            return 0, "", ""
         try:
             entries = load(payload["transcript_path"])
         except FileNotFoundError:

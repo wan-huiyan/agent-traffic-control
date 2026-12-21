@@ -395,3 +395,50 @@ def test_main_routes_pre_tool_use_mode_to_run_pre_tool_use(monkeypatch, capsys):
     code = rg.main()
     assert code == 0
     assert capsys.readouterr().out == "PRE-TOOL-USE-SENTINEL"
+
+
+ARMED_COMMANDS_THAT_ARE_NOT_PUSHES = [
+    # Seen asking on 2026-12-21: every one carries a command substitution,
+    # which the harness's `if: Bash(git push:*)` condition did not filter out.
+    'T=$(gcloud auth print-access-token); curl -s "https://example.test/x" -H "Authorization: Bearer $T"',
+    "cd repo; git status -sb | head -3; F=$(find . -name x.py | head -1); sed -n 1,5p $F",
+    "git log --oneline -1",
+    "echo 'not a push'",
+]
+PUSH_COMMANDS = [
+    "git push origin HEAD",
+    "git -C /some/repo push -u origin feat/x",
+    "git -c credential.helper= push https://github.com/o/r.git main",
+    "cd repo && git push",
+    "X=$(git rev-parse HEAD); git push origin $X:main",
+]
+
+
+def _armed(tmp_path):
+    marked = tmp_path / "armed.jsonl"
+    marked.write_text(json.dumps({"type": "user", "content": rg.encode_mark(["Build page 2"])}) + "\n", encoding="utf-8")
+    return str(marked)
+
+
+@pytest.mark.parametrize("command", ARMED_COMMANDS_THAT_ARE_NOT_PUSHES)
+def test_pre_tool_use_never_asks_on_a_bash_command_that_does_not_push(tmp_path, command):
+    """The gate guards pushes. The hook config's `if:` is meant to filter
+    Bash calls down to `git push`, but it let compound commands with `$(...)`
+    through, so an armed session was asked about curl, ls and sed. The
+    script re-checks the command itself."""
+    code, out, err = rg.run_pre_tool_use({"transcript_path": _armed(tmp_path), "tool_name": "Bash",
+                                          "tool_input": {"command": command}})
+    assert (code, out.strip()) == (0, "")
+
+
+@pytest.mark.parametrize("command", PUSH_COMMANDS)
+def test_pre_tool_use_still_asks_on_every_form_of_git_push(tmp_path, command):
+    code, out, err = rg.run_pre_tool_use({"transcript_path": _armed(tmp_path), "tool_name": "Bash",
+                                          "tool_input": {"command": command}})
+    assert json.loads(out)["hookSpecificOutput"]["permissionDecision"] == "ask"
+
+
+def test_pre_tool_use_still_asks_on_non_bash_publish_tools(tmp_path):
+    code, out, err = rg.run_pre_tool_use({"transcript_path": _armed(tmp_path), "tool_name": "Artifact",
+                                          "tool_input": {"file_path": "x.html"}})
+    assert json.loads(out)["hookSpecificOutput"]["permissionDecision"] == "ask"
