@@ -2,85 +2,69 @@
 name: gh-issue-claim-coordination
 listing_tier: short
 description: |
-  Before writing code for a GitHub issue when another session might take the same one, claim it
-  with BOTH an assignee and a `wip` label so a sibling sees it and skips. Trigger on "pick up
-  issue #N", "work through the open issues", "is anyone on this?". Not for filing or reviewing.
+  Before writing code for a GitHub issue another session might take, claim it with an assignee,
+  a `wip` label and this session's id, so a sibling stops, even on the same login. Trigger on
+  "pick up issue #N", "work through the open issues", "is anyone on this?". Not for filing.
 ---
-# GitHub issue claim coordination (assignee + label)
+# GitHub issue claim coordination (assignee + label + session id)
 
 When multiple Claude Code sessions (or human + agent) work the same repo in parallel, two sessions can independently pick up the same issue, do parallel implementations, and collide at PR time — burning hours of duplicated work and forcing one branch to be rebased or abandoned.
 
 **Default agent behaviour is silent.** An agent dispatched to "work on the bug-tagged issues" does not automatically check whether another session is already on issue #N. There's no built-in coordination unless this skill (or equivalent) runs at pickup.
 
-This skill installs a 60-second protocol — preflight check, atomic claim, stale-claim sweep, release on completion — using two GitHub-native primitives so the claim is visible everywhere (issue list UI, `gh issue list`, dashboards, sibling sessions).
+This skill gives you a short protocol: claim, stale-claim sweep, release. The claim is visible everywhere (issue list, `gh issue list`, sibling sessions) and names the one session that holds it.
 
-## Why both `assignee` AND a `wip` label?
+## Why three marks: assignee, `wip` label, session id
 
-They cost ~0 to set together and cover different failure modes:
-
-- **`assignees`** is GitHub's canonical "who's on this" primitive. `gh issue list --assignee ""` cleanly enumerates unclaimed work; agents tend to surface assignees in their own context without prompting.
-- **A `wip` label** is far more visible in the GitHub issue list UI (a coloured chip next to the title) and lets you find every active claim with one query: `gh issue list --label wip`. It also survives the case where someone reassigns the issue without thinking about coordination.
-
-Belt and suspenders. If the assignee gets dropped on a bulk edit, the label still flags it; if the label gets dropped, the assignee still says it.
+- **`assignees`** is GitHub's own "who is on this". `gh issue list --search no:assignee` lists unclaimed work.
+- **A `wip` label** is easy to see in the issue list, and `gh issue list --label wip` finds every live claim.
+- **A session id, in a comment** is the only mark that tells two sessions apart when both sign in as the same
+  account. Without it, the second session reads "assigned to me, has `wip`" as its own claim and starts the
+  same work.
 
 ## Pickup protocol
 
-### Step 0: Ensure the `wip` label exists (idempotent — runs every time)
-
-Don't carry "did I do the setup yet?" state. The label create is cheap and noisy on success only the first time; on subsequent runs it just exits non-zero with "already exists", which `|| true` swallows. Bake it into every pickup so a fresh repo or a teammate's repo just works.
+Run the script in this skill's folder. The folder is the "Base directory for this skill" shown when the skill loads.
 
 ```bash
-gh label create wip \
-  --description "Claimed by an active session — do not start parallel work" \
-  --color FBCA04 \
-  || true
+python3 "<this skill's folder>/scripts/claim.py" claim 123
 ```
 
-If this fails with a permissions error (rare; happens on repos where your account can't manage labels), fall back to assignee-only claim and tell the user.
+| Exit | It prints | You do |
+|---|---|---|
+| 0 | `CLAIMED: ...` | Start. The same line appears when this session resumes its own claim. |
+| 3 | `STOP: ...` | Do not start. Tell the user who holds it and let them choose. |
+| 2 | why it could not tell | Do not start. Fix the cause (no `gh` login, no network, no session id) and run it again. |
 
-### Step 1: Preflight (single command, returns JSON)
+The script creates the `wip` label if it is missing, reads the issue, and stops if the issue is closed,
+assigned to someone else, held by another session, or labelled `wip` with no session named. Otherwise it
+posts a comment that starts `<!-- atc-claim: SESSION_ID -->`, **reads the comments again**, and goes on only
+if its claim is the first one since the last release. That second read is what stops two sessions that both
+saw the issue as free. The loser leaves the assignee and label alone, because on a shared login they are the
+winner's.
 
-Before writing any code for an issue:
+**The session id** is `$CLAIM_SESSION_ID`, else `$CLAUDE_CODE_SESSION_ID`, which Claude Code sets in its
+shell. With neither, the script refuses. Do not make a new id per call: the next call would not recognise its
+own claim. **Subagents may see their parent's id**, so if several subagents pick up issues, give each one its
+own `CLAIM_SESSION_ID`.
 
-```bash
-ISSUE=123  # the issue you're about to start
+**Without the script** (no Python), do the same steps by hand: read `assignees`, `labels` and `comments`;
+post the marker comment; read the comments again; then `gh issue edit 123 --add-assignee @me --add-label wip`.
 
-gh issue view "$ISSUE" \
-  --json number,state,assignees,labels,updatedAt \
-  --jq '{number, state, assignees: [.assignees[].login], labels: [.labels[].name], updatedAt}'
-```
+### Surfacing a collision
 
-Read the result against this decision table:
+On exit 3 **do not proceed**. Say something like:
 
-| State + assignees + labels                                         | Action                                                                                                                                              |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `OPEN`, `assignees: []`, no `wip` label                            | **Free — claim it.** Proceed to claim step.                                                                                                         |
-| `OPEN`, assigned to you, has `wip` label                           | **Yours — resume.** No re-claim needed.                                                                                                             |
-| `OPEN`, assigned to someone else, OR `wip` label set by another    | **STOP.** Surface to user with assignee + `updatedAt`. Do not start parallel work.                                                                  |
-| `OPEN`, has `wip` but `updatedAt` > stale window with no linked PR | Likely abandoned — see [Stale-claim sweep](#stale-claim-sweep) before claiming.                                                                     |
-| `CLOSED`                                                           | Issue is done. Confirm scope with user before reopening; the merged PR's diff may already cover what you were going to build.                       |
+> Issue #123 is held by another session (claim comment from 2026-05-08T09:14Z). Do you want me to (a) wait,
+> (b) take a different issue, or (c) clear the claim because you know that session is gone?
 
-### Step 2: Claim (after preflight clears)
-
-```bash
-gh issue edit "$ISSUE" --add-assignee @me --add-label wip
-```
-
-These are independent edits — both should succeed (Step 0 already ensured the `wip` label exists). If only one succeeds because of a transient blip, retry the missing one before starting work. A half-claim is worse than no claim because it confuses future preflights.
-
-### Step 2 (alternative): Surface a collision
-
-When the preflight shows another session has the claim, **do not proceed**. Tell the user something like:
-
-> Issue #123 is currently claimed by `@other-session` (`wip` label, last touched 2h ago at 2026-05-08T09:14Z). Want me to (a) wait, (b) work on a different issue, or (c) override the claim because you know that session is dead?
-
-The user owns the override decision. They might know the other session crashed; they might not. Surfacing the timestamp + claimant lets them choose; do not unilaterally override.
+The user owns that decision. Do not clear a claim on your own.
 
 ## Stale-claim sweep
 
 Sessions crash, get cancelled, get forgotten. Without a sweep, a stale `wip` label can lock an issue forever.
 
-**Default rule:** a claim is stale if `updatedAt` is more than **24 hours** old AND no PR is linked. Adjust the window to your workflow (shorter for fast-moving repos, longer if multi-day issues are normal).
+**Default rule:** a claim is stale if `updatedAt` is more than **24 hours** old AND no PR is linked. Adjust the window to your workflow.
 
 Find candidates:
 
@@ -92,11 +76,14 @@ gh issue list --label wip --state open \
 
 (`86400` = 24 hours in seconds. Change to `43200` for 12h, `14400` for 4h, etc.)
 
-When you find a stale claim, **ask the user before clearing it** — the assignee may have paused intentionally (waiting on an external dep, debugging out of band, etc.). If cleared, drop both:
+When you find a stale claim, **ask the user before clearing it**: the session may have paused on purpose. If they say clear it:
 
 ```bash
-gh issue edit "$ISSUE" --remove-assignee <stale-assignee> --remove-label wip
+python3 "<this skill's folder>/scripts/claim.py" release 123 --force
 ```
+
+It releases whichever session holds the claim and drops `wip`. If the issue is assigned to another account,
+also run `gh issue edit 123 --remove-assignee <stale-assignee>`.
 
 ## The reverse claim: hands-off lists must cite ownership, never infer it
 
@@ -145,53 +132,45 @@ freeze the item indefinitely.
 
 ## Release on completion
 
-GitHub auto-handles the happy path: a merged PR with a closing keyword (`Closes #123` / `Fixes #123` / `Resolves #123`) closes the issue and the assignee becomes irrelevant. The `wip` label, however, is **not** auto-removed by PR merge — and a CLOSED issue still showing `wip` clutters `gh issue list --label wip` and confuses future stale-claim sweeps.
+A merged PR with a closing keyword (`Closes #123` / `Fixes #123` / `Resolves #123`) closes the issue. The
+`wip` label is **not** removed by the merge, and a closed issue still showing `wip` confuses the next sweep.
 
-After PR merge, drop the `wip` label:
+After the PR merges, release your claim:
 
 ```bash
-gh issue edit "$ISSUE" --remove-label wip
+python3 "<this skill's folder>/scripts/claim.py" release 123
 ```
 
-The assignee can stay (it's useful history of who shipped the fix). Only the label needs cleaning.
+It posts a release comment and removes `wip`. It refuses if another session holds the claim. The assignee
+stays as history.
 
 ### Partial-scope guardrail
 
 If your PR only addresses **part** of an issue (`Addresses Part 1.3 of #500` rather than `Closes #500`), keep the issue claimed:
 
-- Do **not** remove the `wip` label after merging the partial PR.
+- Do **not** release after merging the partial PR.
 - Do **not** remove yourself as assignee.
 - The claim continues until **all** in-scope parts ship.
 
-GitHub's closing-keyword parser is permissive enough to auto-close the parent issue on partial PRs if the wording drifts (e.g. `Closes Part 1 of #500` will close #500 wholesale). The defensive PR-body phrasing ("Addresses Part X of #N", no closing keyword anywhere near `#N`) is independent guidance — see the project memory file `feedback_pr_partial_close_phrasing.md` if you have one.
+GitHub's closing-keyword parser can auto-close the parent issue on a partial PR if the wording drifts (e.g. `Closes Part 1 of #500` will close #500 wholesale). Write "Addresses Part X of #N", with no closing keyword near `#N`.
 
 ## When NOT to use this skill
 
 - **Single-session work** with zero parallel risk. The 60-second protocol is overhead with no benefit.
 - **Filing new issues.** Claim happens at pickup, not creation.
 - **Just reading or commenting** on an issue. The claim signals "I'm about to write code for this," not "I'm thinking about this."
-- **Repos where your account can't be assigned** (rare; surfaces as a `gh issue edit` error). Fall back to label-only with a comment recording your session ID.
+- **Repos where your account can't be assigned** (rare; the script exits 2 on the `gh issue edit` step). The claim comment is already posted and still holds the issue.
 
 ## Quick reference
 
 ```bash
-# Pickup (Step 0: ensure label exists — idempotent, runs every time)
-ISSUE=123
-gh label create wip --color FBCA04 \
-  --description "Claimed by an active session — do not start parallel work" || true
+C="<this skill's folder>/scripts/claim.py"
+python3 "$C" claim 123             # 0 go ahead, 3 stop, 2 could not tell
+python3 "$C" release 123           # your own claim, after the merge
+python3 "$C" release 123 --force   # someone else's, only when the user says so
 
-gh issue view "$ISSUE" --json number,state,assignees,labels,updatedAt \
-  --jq '{number, state, assignees: [.assignees[].login], labels: [.labels[].name], updatedAt}'
-# (read decision table; if free:)
-gh issue edit "$ISSUE" --add-assignee @me --add-label wip
-
-# Stale sweep (24h window)
-gh issue list --label wip --state open \
-  --json number,title,assignees,updatedAt,url \
+gh issue list --label wip --state open --json number,title,assignees,updatedAt,url \
   --jq '.[] | select((now - (.updatedAt | fromdateiso8601)) > 86400)'
-
-# Release after merge (only the label; assignee can stay)
-gh issue edit "$ISSUE" --remove-label wip
 ```
 
 ## Sister skills / memory entries
