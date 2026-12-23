@@ -33,7 +33,8 @@
 #     across lines.
 #  3. Blocks a push carrying a candidate client/PII identifier.
 #  4. Blocks a push that leaves a reference-only skill unreachable, a relative
-#     cross-link dead, or a skill without exactly one README index row.
+#     cross-link dead, a skill without exactly one row in docs/SKILLS.md, or a
+#     symptom page that no longer matches the skills.
 #  5. Blocks a push that breaks the listing-budget tier policy.
 #  6. Reports a claimed version with no GitHub Release. This one DEGRADES rather
 #     than failing when `gh` is absent, unauthenticated or offline -- that is its
@@ -45,6 +46,7 @@
 #  8. The resume-gate and leg-guard hooks' test suites.
 #  9. Each hook's mutation check: breaks its guards in turn and fails if the suite
 #     does not notice.
+# 10. The issue-claim tests and the symptom-page and README tests (stdlib only).
 #
 # 8 AND 9 NEED pytest, AND 9 LIES WITHOUT IT. `mutation_check.py` scores a mutant
 # KILLED on a non-zero pytest exit code, and a missing pytest module also exits
@@ -97,3 +99,5 @@ else
     echo "          without pytest rather than an error. CI runs both." >&2
     echo "          To run them here: pip install pytest, or install uv." >&2
 fi
+python3 -m unittest discover -s "$ROOT/tests/claim"
+python3 -m unittest discover -s "$ROOT/tests/repo"

@@ -65,3 +65,11 @@ jobs:
 
       - name: leg-guard hook — mutation check
         run: python3 plugins/agent-traffic-control/hooks/leg-guard/tests/mutation_check.py
+
+      # The issue claim is a script two sessions trust not to both say yes, and the
+      # symptom page is the only route to most skills. Neither is covered above.
+      - name: Issue-claim tests (against a stand-in gh)
+        run: python3 -m unittest discover -s tests/claim
+
+      - name: Symptom-page, README link and hook-transcript tests
+        run: python3 -m unittest discover -s tests/repo
