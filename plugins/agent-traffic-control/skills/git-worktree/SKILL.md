@@ -11,6 +11,14 @@ description: |
 
 This skill provides a unified interface for managing Git worktrees across your development workflow. Whether you're reviewing PRs in isolation or working on features in parallel, this skill handles all the complexity.
 
+## Where this came from
+
+Adapted from the git-worktree skill in
+[EveryInc/compound-engineering-plugin](https://github.com/EveryInc/compound-engineering-plugin)
+(MIT, copyright (c) 2025 Every; full notice in [LICENSE](LICENSE)). The script and most of this
+page are theirs. Added here by Huiyan Wan: the shorter description, the block that finds the
+script after a plugin install, and the section on checking duplicate checkouts before deletion.
+
 ## What This Skill Does
 
 - **Create worktrees** from main branch with clear branch names
