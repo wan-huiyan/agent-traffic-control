@@ -48,7 +48,8 @@ winner's.
 
 **The session id** is `$CLAIM_SESSION_ID`, else `$CLAUDE_CODE_SESSION_ID`, which Claude Code sets in its
 shell. With neither, the script refuses. Do not make a new id per call: the next call would not recognise its
-own claim. **Subagents may see their parent's id**, so if several subagents pick up issues, give each one its
+own claim. `/clear` starts a new id, so after it an earlier claim reads as another session's.
+**Subagents may see their parent's id**, so if several subagents pick up issues, give each one its
 own `CLAIM_SESSION_ID`.
 
 **Without the script** (no Python), do the same steps by hand: read `assignees`, `labels` and `comments`;
@@ -58,7 +59,7 @@ post the marker comment; read the comments again; then `gh issue edit 123 --add-
 
 On exit 3 **do not proceed**. Say something like:
 
-> Issue #123 is held by another session (claim comment from 2026-05-08T09:14Z). Do you want me to (a) wait,
+> Issue #123 is held by another session (the id the script printed). Do you want me to (a) wait,
 > (b) take a different issue, or (c) clear the claim because you know that session is gone?
 
 The user owns that decision. Do not clear a claim on your own.

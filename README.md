@@ -39,14 +39,15 @@ git clone --depth 1 https://github.com/wan-huiyan/agent-traffic-control.git /tmp
 python3 /tmp/agent-traffic-control/plugins/agent-traffic-control/hooks/leg-guard/install.py
 ```
 
-**Then name your test folders**, or it does nothing: the built-in list is the author's own. In
-`~/.claude/settings.json`:
+**Then name your test folders**, or it may do nothing: the built-in list is the author's own. Use
+bare names with no slash, in `~/.claude/settings.json`:
 
 ```json
 { "env": { "LEG_GUARD_SUITES": "tests,e2e" } }
 ```
 
-It only sees `pytest` runs that name one of those folders (and a `gate_receipt.py run` script). Add the
+It only sees `pytest` runs that name one of those folders, a single file inside one included (and a
+`gate_receipt.py run` script). This setting has not been tried from a live Claude Code session. Add the
 comment `# DR_LEG_FORCE=1` to run anyway. If the hook itself fails, the command is allowed.
 Remove it with `install.py --uninstall`. More: [leg-guard](plugins/agent-traffic-control/hooks/leg-guard/README.md).
 

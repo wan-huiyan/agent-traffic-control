@@ -9,13 +9,18 @@ another session's is already running, and names the peer rather than guessing.
 
 ## Say which test folders are heavy
 
-The guard watches pytest runs that name one of these folders: `prototype`, `server`, `tracker`,
-`docs`, `stravart` (the author's own). **Yours are probably different, and until you say so the guard
-does nothing.** Set them once, comma-separated, in `~/.claude/settings.json`:
+The guard watches pytest runs that name a folder on its list. The built-in list is the author's own
+folder names. **Yours are probably different, and until you say so the guard may do nothing.** Set
+them once, comma-separated, in `~/.claude/settings.json`:
 
     { "env": { "LEG_GUARD_SUITES": "tests,e2e" } }
 
-Your list replaces the built-in one. A bare `pytest` with no folder named is not treated as heavy.
+Your list replaces the built-in one. Use bare names with no slash (`tests/` does not match
+`pytest tests/ -q`). Any argument containing the name as a word counts, so a single file inside
+`tests` is heavy too. A bare `pytest` with no folder named is not.
+
+Claude Code's documentation says `env` entries are written into its process environment, which hook
+commands inherit. The setting was tested by passing it to the hook directly, not from a live session.
 
 ## Why it exists
 

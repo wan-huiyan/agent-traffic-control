@@ -130,7 +130,7 @@ because the pull request is a draft and no suite has run on the code.
 
 - **The same fold bites `--watch --fail-fast`**, which exits the moment the by-design red
   appears — on a draft, that is immediately.
-- **This is the same shape as a waiter's process search matching its own command line**: the
+- **This is the same shape as a process search matching a shell that only mentions the words**: the
   instrument answers confidently about something adjacent to the question. See
   [`waiter-pgrep-matches-its-own-command-line`](../waiter-pgrep-matches-its-own-command-line/SKILL.md).
 - **A red context is not the only mis-read available on a pull request.** A conflicted PR
