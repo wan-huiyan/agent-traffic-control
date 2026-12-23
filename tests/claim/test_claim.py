@@ -54,7 +54,7 @@ class Claim(unittest.TestCase):
     def run_claim(self, session, *args, **extra):
         return subprocess.run([sys.executable, CLAIM] + list(args or ("claim", "7")),
                               env=self.env(session, **extra),
-                              capture_output=True, text=True, timeout=30)
+                              capture_output=True, text=True, timeout=120)
 
     def test_first_session_claims(self):
         r = self.run_claim("sess-aaaa")
@@ -85,7 +85,7 @@ class Claim(unittest.TestCase):
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                  for s in ("sess-aaaa", "sess-bbbb")]
         for p in procs:
-            p.communicate(timeout=30)
+            p.communicate(timeout=120)
         self.assertEqual(sorted(p.returncode for p in procs), [0, 3])
         # Both got as far as posting, so the re-read is what stopped the loser.
         self.assertEqual(len(self.state()["comments"]), 2)

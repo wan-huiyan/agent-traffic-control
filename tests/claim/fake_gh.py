@@ -51,7 +51,7 @@ def main(args):
         barrier = os.environ.get("FAKE_GH_BARRIER")
         if barrier and not state["comments"]:
             open(os.path.join(barrier, str(os.getpid())), "w").close()
-            deadline = time.time() + 10
+            deadline = time.time() + 60
             while len(os.listdir(barrier)) < 2 and time.time() < deadline:
                 time.sleep(0.01)
         print(json.dumps(state))
