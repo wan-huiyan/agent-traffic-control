@@ -7,6 +7,16 @@ another session's is already running, and names the peer rather than guessing.
     python3 install.py              # copy to ~/.claude/tools/leg-guard/, point settings.json at it
     python3 install.py --uninstall
 
+## Say which test folders are heavy
+
+The guard watches pytest runs that name one of these folders: `prototype`, `server`, `tracker`,
+`docs`, `stravart` (the author's own). **Yours are probably different, and until you say so the guard
+does nothing.** Set them once, comma-separated, in `~/.claude/settings.json`:
+
+    { "env": { "LEG_GUARD_SUITES": "tests,e2e" } }
+
+Your list replaces the built-in one. A bare `pytest` with no folder named is not treated as heavy.
+
 ## Why it exists
 
 `parallel-gate-legs-killed-for-memory-count-cannot-see-ram` has said *"test for
@@ -95,12 +105,12 @@ the hook silently and completely.
     python3 -m pytest tests/ -q
     python3 tests/mutation_check.py
 
-Fifty cases. The end-to-end ones run the hook on the interpreter `install.py`
+Fifty-two cases. The end-to-end ones run the hook on the interpreter `install.py`
 writes into settings.json (`/usr/bin/python3`, 3.9 on the machine this was
 written for), not on the one running pytest — they differed, and a hook that
 only worked on the newer one would have passed every test and crashed live,
 where a crash fails open and switches the guard off unnoticed. The mutation
-check breaks each of 23 guards in turn and fails if the suite does not notice.
+check breaks each of 25 guards in turn and fails if the suite does not notice.
 It rewrites `leg_guard.py` while it runs, which is one more reason the live hook
 runs from a copy.
 

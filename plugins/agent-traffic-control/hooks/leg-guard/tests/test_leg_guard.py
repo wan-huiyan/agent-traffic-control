@@ -48,6 +48,7 @@ def run(command, ps_rows, env=None):
     fake.write_text("#!/bin/sh\ncat <<'EOF'\n%sEOF\n" % body)
     fake.chmod(0o755)
     e = dict(os.environ)
+    e.pop("LEG_GUARD_SUITES", None)             # the tests use the built-in list
     e["PATH"] = d + ":" + e["PATH"]
     e.update(env or {})
     p = subprocess.run(
@@ -220,3 +221,22 @@ def test_the_marker_works_as_a_trailing_comment_not_only_as_a_prefix():
     assert code == 0, err
     code, err = run("cd /tmp/w && DR_LEG_FORCE=1 pytest server -q", [PEER_SERIAL])
     assert code == 0, err
+
+
+def test_your_own_suite_names_can_replace_the_built_in_ones():
+    # would catch: a guard that only ever fires on the author's folder names
+    peer = "45106 1     07:41 /usr/bin/python3 -m pytest e2e -q"
+    command = "python3 -m pytest e2e -q"
+    assert run(command, [peer], env={"LEG_GUARD_SUITES": ""})[0] == 0   # control
+    code, err = run(command, [peer], env={"LEG_GUARD_SUITES": "unit, e2e"})
+    assert code == 2, err
+    # it replaces the list, so a built-in name is no longer watched
+    built_in = ".venv/bin/python -m pytest prototype -q"
+    assert run(built_in, [PEER_SERIAL], env={"LEG_GUARD_SUITES": "e2e"})[0] == 0
+
+
+def test_a_suite_name_is_text_not_a_pattern():
+    # would catch: an unescaped name such as `.` watching every pytest run
+    peer = "45106 1     07:41 /usr/bin/python3 -m pytest other -q"
+    assert run("python3 -m pytest other -q", [peer],
+               env={"LEG_GUARD_SUITES": "o.her"})[0] == 0
