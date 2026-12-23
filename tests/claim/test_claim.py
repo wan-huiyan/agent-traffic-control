@@ -112,6 +112,27 @@ class Claim(unittest.TestCase):
             self.assertEqual(r.returncode, 2, "%s: %s" % (call, r.stdout + r.stderr))
             self.assertIn("do not start", r.stderr.lower())
 
+    def test_missing_gh_says_so_and_exits_2(self):
+        # would catch: a traceback with exit 1, which the exit table does not list
+        empty = os.path.join(self.tmp, "empty")
+        os.mkdir(empty)
+        for action in ("claim", "release"):
+            r = self.run_claim("sess-aaaa", action, "7", PATH=empty)
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+            self.assertIn("do not start", r.stderr.lower())
+
+    def test_wip_label_in_capitals_is_still_a_claim(self):
+        # GitHub label names ignore case, so a repo may already have `WIP`
+        self.write_state(assignees=["octo"], labels=["WIP"])
+        self.assertEqual(self.run_claim("sess-bbbb").returncode, 3)
+
+    def test_a_stopped_claim_creates_no_label(self):
+        log = os.path.join(self.tmp, "calls")
+        self.write_state(state="CLOSED")
+        self.run_claim("sess-aaaa", FAKE_GH_LOG=log)
+        with open(log) as fh:
+            self.assertNotIn("label create", fh.read())
+
     def test_no_session_id_refuses(self):
         r = self.run_claim(None)
         self.assertEqual(r.returncode, 2)

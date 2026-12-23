@@ -7,6 +7,7 @@ Environment:
   FAKE_GH_FAIL     name of a call that must fail: view, comment, edit or user
   FAKE_GH_BARRIER  folder; each view of an unclaimed issue waits there until two
                    sessions have read it, so both see it free before either writes
+  FAKE_GH_LOG      file that gets one line per call
 """
 import fcntl
 import json
@@ -39,6 +40,9 @@ def values(args, flag):
 
 def main(args):
     login = os.environ.get("FAKE_GH_LOGIN", "octo")
+    if os.environ.get("FAKE_GH_LOG"):
+        with open(os.environ["FAKE_GH_LOG"], "a") as fh:
+            fh.write(" ".join(args[:2]) + "\n")
     if args[:2] == ["label", "create"]:
         return
     if args[:2] == ["api", "user"]:

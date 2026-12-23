@@ -49,7 +49,7 @@ def view(issue):
         data = json.loads(out)
         return (data["state"],
                 [a["login"] for a in data["assignees"]],
-                [l["name"] for l in data["labels"]],
+                [l["name"].lower() for l in data["labels"]],
                 [c["body"] for c in data["comments"]])
     except (ValueError, KeyError, TypeError) as e:
         raise Unknown("gh issue view returned something unreadable: %r" % e)
@@ -79,9 +79,6 @@ def stop(issue, why):
 
 
 def claim(issue, me):
-    subprocess.run(("gh", "label", "create", "wip", "--color", "FBCA04", "--description",
-                    "Claimed by an active session - do not start parallel work"),
-                   capture_output=True)  # fails when the label exists; that is fine
     state, assignees, labels, comments = view(issue)
     if state != "OPEN":
         return stop(issue, "It is %s." % state)
@@ -104,6 +101,11 @@ def claim(issue, me):
             if held is None:
                 raise Unknown("the claim comment was posted but does not show up")
             return stop(issue, "Session %s claimed it first." % held)
+    try:
+        gh("label", "create", "wip", "--color", "FBCA04", "--description",
+           "Claimed by an active session - do not start parallel work")
+    except Unknown:
+        pass  # fails when the label exists; if it is really missing, the edit below fails
     gh("issue", "edit", issue, "--add-assignee", "@me", "--add-label", "wip")
     print("CLAIMED: issue #%s belongs to session %s. Go ahead." % (issue, me))
     return 0

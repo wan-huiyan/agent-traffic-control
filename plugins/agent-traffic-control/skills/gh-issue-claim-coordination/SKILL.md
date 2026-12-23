@@ -39,9 +39,8 @@ python3 "<this skill's folder>/scripts/claim.py" claim 123
 | 3 | `STOP: ...` | Do not start. Tell the user who holds it and let them choose. |
 | 2 | why it could not tell | Do not start. Fix the cause (no `gh` login, no network, no session id) and run it again. |
 
-The script creates the `wip` label if it is missing, reads the issue, and stops if the issue is closed,
-assigned to someone else, held by another session, or labelled `wip` with no session named. Otherwise it
-posts a comment that starts `<!-- atc-claim: SESSION_ID -->`, **reads the comments again**, and goes on only
+The script reads the issue, and stops if the issue is closed, assigned to someone else, held by another
+session, or labelled `wip` with no session named. Otherwise it creates the `wip` label if the repo lacks it, posts a comment that starts `<!-- atc-claim: SESSION_ID -->`, **reads the comments again**, and goes on only
 if its claim is the first one since the last release. That second read is what stops two sessions that both
 saw the issue as free. The loser leaves the assignee and label alone, because on a shared login they are the
 winner's.
