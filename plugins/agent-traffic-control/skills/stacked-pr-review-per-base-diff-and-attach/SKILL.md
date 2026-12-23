@@ -54,10 +54,10 @@ main:
 mkdir -p /tmp/stack-review
 for pr in 57 58 59; do
   # gh pr diff defaults to PR's declared base (the right thing)
-  gh pr diff $pr -R <org>/agentic-ai-workshop \
+  gh pr diff $pr -R <org>/<repo> \
     > /tmp/stack-review/pr${pr}-vs-its-base.diff
   # Also save the body so reviewers have author intent
-  gh pr view $pr -R <org>/agentic-ai-workshop --json body -q .body \
+  gh pr view $pr -R <org>/<repo> --json body -q .body \
     > /tmp/stack-review/pr${pr}-body.md
 done
 wc -l /tmp/stack-review/*.diff
