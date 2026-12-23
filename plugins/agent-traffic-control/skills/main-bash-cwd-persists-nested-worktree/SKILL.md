@@ -28,6 +28,9 @@ author: Claude Code
 version: 1.3.0
 date: 2026-11-22
 disable-model-invocation: true
+symptom_area: wt
+symptom: "`git worktree list` shows a worktree nested inside another worktree."
+first_step: "Pass an absolute path to `git worktree add`."
 ---
 
 # Main-agent Bash cwd persistence → nested worktrees at wrong path

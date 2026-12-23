@@ -18,6 +18,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-06-23
 disable-model-invocation: true
+symptom_area: wt
+symptom: "Read and grep disagree on line numbers, or a file you wrote never appears in the worktree's `git status`."
+first_step: "Your path is missing `.claude/worktrees/<name>/`; use the worktree's full path."
 ---
 
 # Read/Write/Edit with a base-repo path silently hits the stale base tree in a worktree session

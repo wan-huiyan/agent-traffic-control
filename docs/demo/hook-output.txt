@@ -1,0 +1,52 @@
+=== leg-guard (LEG_GUARD_SUITES=toy_suite)
+
+# Session A starts the suite, and it is still running:
+$ python3 -m pytest toy_suite -q &
+
+# Session B asks to run the same command. The hook answers:
+BLOCKED by leg-guard: 1 peer test leg(s) are already running on this machine.
+
+  85398   00:03     python -m pytest toy_suite -q
+
+Two suites at once make every session slower and every timing unquotable,
+and a leg killed under contention writes NO measurement -- it reads as a
+test failure to whoever finds it next. Wait for these to finish.
+
+If you genuinely must proceed, say so deliberately by putting this
+marker ANYWHERE in the command. The guard looks for the text, so it
+needs no shell export and works inside a `cd x && ...` chain, or as
+a trailing comment:
+
+  <your command>   # DR_LEG_FORCE=1
+
+Do NOT kill a peer's leg to clear the way: it destroys a measurement its
+owner will read as red.
+
+Free memory now: 240 MB (context only -- this guard counts
+processes and cannot see RAM).
+(hook exit code 2: Claude Code does not run the command)
+
+# After session A ends, the same request: exit code 0, allowed
+
+=== resume-gate
+
+# A session that was interrupted while subagents ran is resumed. The hook adds:
+This session is resuming after an interruption. The following subagent work was produced but never assessed by the session that started it:
+
+  - Fix three disclosure defects
+  - Review the readability commit
+
+Work that exists but has not been through review:
+  ?? half_done.py
+
+Re-verify each end to end before treating it as done, and before pushing, merging or deploying anything on this branch. A partial or unconsumed subagent report is not a finished result.
+See the agent-traffic-control:recover-killed-session-from-transcript-and-worktree skill.
+(one more line, the hook's own state mark, is left out)
+
+$ git status
+(the hook says nothing: exit code 0)
+
+$ git push origin feature/example-branch
+permissionDecision: ask
+reason: This session resumed after an interruption and has unreviewed subagent work outstanding: Fix three disclosure defects, Review the readability commit. Confirm each has been re-verified end to end before shipping.
+(Claude Code stops and waits for a person to approve the push)

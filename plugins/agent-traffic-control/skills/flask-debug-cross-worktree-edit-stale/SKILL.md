@@ -24,6 +24,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-05-08
 disable-model-invocation: true
+symptom_area: wt
+symptom: "You edited a template or view, but the local dev server still serves the old page."
+first_step: "The server runs from another worktree; merge your branch there or run the server from yours."
 ---
 
 # Flask debug edits cross-worktree stale

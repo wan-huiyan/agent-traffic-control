@@ -16,6 +16,9 @@ version: 1.0.0
 date: 2026-11-30
 author: wan-huiyan
 disable-model-invocation: true
+symptom_area: wait
+symptom: "A peer or remote runner has gone quiet."
+first_step: "Reread what you promised to send it before calling it stalled."
 ---
 # A Quiet Remote Queue: Check What You Promised It
 

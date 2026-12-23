@@ -24,6 +24,9 @@ version: 1.0.0
 date: 2026-09-17
 author: wan-huiyan
 disable-model-invocation: true
+symptom_area: claim
+symptom: "You are about to build something because a rule requires it, quoting the rule's title."
+first_step: "Read the rule's full record and the ledger on the default branch; `open` may mean built and waiting."
 ---
 
 # A rule cited by title proposes work the ledger says is already built

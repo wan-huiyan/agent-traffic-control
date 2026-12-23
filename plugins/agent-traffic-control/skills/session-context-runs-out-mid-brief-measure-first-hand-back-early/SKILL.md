@@ -21,6 +21,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-09-17
 disable-model-invocation: true
+symptom_area: sub
+symptom: "A dispatched session will run out of context before it finishes its brief."
+first_step: "Measure the unknown facts first and send them as you go."
 ---
 
 # A session that runs out mid-brief leaves its measurements, not its progress

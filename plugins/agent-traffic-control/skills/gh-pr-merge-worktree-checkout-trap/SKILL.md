@@ -30,6 +30,9 @@ author: Claude Code
 version: 1.5.0
 date: 2026-07-10
 disable-model-invocation: true
+symptom_area: pr
+symptom: "`fatal: 'main' is already used by worktree at` after `gh pr merge`."
+first_step: "Run `gh pr view <N> --json state,mergedAt`. The merge usually succeeded; only the local checkout failed."
 ---
 
 # `gh pr merge` Worktree-on-Main Checkout Trap

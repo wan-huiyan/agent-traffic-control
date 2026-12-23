@@ -19,6 +19,9 @@ version: 1.0.0
 date: 2026-09-17
 author: wan-huiyan
 disable-model-invocation: true
+symptom_area: other
+symptom: "You are about to repeat \"nothing does X\" from somebody's summary."
+first_step: "Read the original sentence; two people quoting one source are one witness."
 ---
 # A Relayed Claim Widens, and Two Relays Are One Witness
 

@@ -15,6 +15,9 @@ version: 1.0.0
 date: 2026-11-30
 author: wan-huiyan
 disable-model-invocation: true
+symptom_area: sub
+symptom: "An agent's diff deletes far more lines than planned, or a function you never mentioned is gone."
+first_step: "Compare the file's list of declarations before and after the edit; restore what disappeared."
 ---
 # An Agent's Replace Edit Can Silently Delete Neighbouring Blocks
 

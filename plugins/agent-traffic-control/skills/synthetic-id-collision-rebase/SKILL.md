@@ -20,6 +20,9 @@ author: Claude Code
 version: 1.1.2
 date: 2026-05-13
 disable-model-invocation: true
+symptom_area: git
+symptom: "A rebase conflicts because both branches took the same next number or id."
+first_step: "Renumber your entry; do not merge the two."
 ---
 
 # Synthetic ID Collision During Multi-Session PR Rebase

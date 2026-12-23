@@ -19,6 +19,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-06-01
 disable-model-invocation: true
+symptom_area: sub
+symptom: "An agent's file and line numbers do not match what you read, or it says a feature is missing that exists."
+first_step: "Give it the absolute worktree path and the commit it must see."
 ---
 
 # Read-subagent reads a stale worktree — pin the path AND verify HEAD

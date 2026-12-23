@@ -23,6 +23,9 @@ version: 1.0.0
 date: 2026-09-17
 author: wan-huiyan
 disable-model-invocation: true
+symptom_area: wait
+symptom: "A job is listed as succeeded but its log says a worker \"was terminated abruptly\"."
+first_step: "Read the job's own output; the out-of-memory killer can take a worker while the parent exits 0."
 ---
 # A Job Reports SUCCESS While Its Worker Was OOM-Killed
 

@@ -8,6 +8,9 @@ disable-model-invocation: true
 version: 1.0.0
 date: 2026-11-22
 author: wan-huiyan
+symptom_area: other
+symptom: "A mistake happens again although a note already says not to."
+first_step: "Turn the rule into a hook or CI check whose refusal message says what to do."
 ---
 # A Lesson That Recurs After Being Written Down Becomes an Automatic Check
 

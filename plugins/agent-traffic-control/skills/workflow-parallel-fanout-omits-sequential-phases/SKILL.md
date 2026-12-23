@@ -12,15 +12,17 @@ description: |
   the execution was a parallel fan-out with no agents reading each other; (3) a skill
   whose spec MANDATES sequential phases produced a result with those phases absent and
   it is NOT context-compression (that's the sister skill
-  multi-agent-skill-silent-phase-compression). Counter-intuitive root cause: the
-  Workflow/ultracode engine is a PARALLEL
-  fan-out engine (parallel()/pipeline(), agents never see each other) with no primitive
-  for sequential cross-talk — so "run it as a workflow" structurally omits debate, and
-  invoking a skill under ultracode-bias ≠ running the skill's protocol.
+  multi-agent-skill-silent-phase-compression). Root cause: workflow scripts are usually
+  written as parallel fan-outs (parallel()/pipeline()) where agents never read each other,
+  unless the script feeds one round's output into the next, so "run it as a workflow"
+  tends to drop debate, and invoking a skill under ultracode-bias ≠ running its protocol.
 author: Claude Code
 version: 1.0.1
 date: 2026-08-04
 disable-model-invocation: true
+symptom_area: wf
+symptom: "You asked for a debate and the run shows only review, verify and judge."
+first_step: "Feed one round's output into the next, or run the skill without workflow framing."
 ---
 
 # Running a sequential multi-agent process as a Workflow silently drops its sequential phases
@@ -49,11 +51,11 @@ The judge ends up doing alone the reconciliation the debate was supposed to surf
 
 ## Root cause
 
-The `Workflow` tool / ultracode is a **parallel fan-out engine**: `parallel()` and
-`pipeline()` run agents that **never see each other**. There is **no primitive for
-sequential cross-talk** (agents reading peers' outputs and responding across rounds). The
-tool's own canonical review recipe is literally **"find → adversarially verify → judge"** —
-debate is not in its vocabulary. Three consequences, by frequency (from a week-long audit
+A workflow script is usually written as a **parallel fan-out**: agents started by `parallel()`
+or `pipeline()` do not see each other. Sequential cross-talk is possible, because a script can
+await one round and put its results into the next round's prompts, but nothing does that for
+you. The common review recipe is **"find → adversarially verify → judge"**, with no debate in
+it. Three consequences, by frequency (from a week-long audit
 of `roundtable:agent-review-panel` usage across dozens of runs, where **nearly every run
 had no debate**):
 

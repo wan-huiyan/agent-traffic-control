@@ -25,6 +25,9 @@ author: Claude Code
 version: 1.1.0
 date: 2026-05-08
 disable-model-invocation: true
+symptom_area: wait
+symptom: "An agent that finished its work keeps sending short notifications while it waits for CI or a deploy."
+first_step: "Stop the agent and do the waiting yourself in one background command."
 ---
 
 # Subagent external-wait → orchestrator-takeover

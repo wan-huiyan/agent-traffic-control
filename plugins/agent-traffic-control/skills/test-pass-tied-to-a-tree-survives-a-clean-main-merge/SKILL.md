@@ -15,6 +15,9 @@ version: 1.0.0
 date: 2026-11-30
 author: wan-huiyan
 disable-model-invocation: true
+symptom_area: pr
+symptom: "`main` moved after a branch passed its tests and you are about to queue a second full run."
+first_step: "Probe with `git merge-tree`; if the merge is clean, the pass usually still counts."
 ---
 # A Pass Tied to a Tree Survives a Clean Merge of Main
 

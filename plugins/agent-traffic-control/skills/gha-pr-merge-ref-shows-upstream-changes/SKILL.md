@@ -22,6 +22,9 @@ author: Claude Code
 version: 1.0.1
 date: 2026-05-11
 disable-model-invocation: true
+symptom_area: pr
+symptom: "CI fails on a file you did not change, and the same commit passes locally."
+first_step: "CI tests your branch merged with current `main`; fetch and read what landed since you pushed."
 ---
 
 # GHA `pull_request` Event Uses Merge-Ref, Not Head-Ref

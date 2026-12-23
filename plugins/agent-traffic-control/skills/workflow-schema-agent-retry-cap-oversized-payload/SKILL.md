@@ -19,6 +19,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-07-07
 disable-model-invocation: true
+symptom_area: wf
+symptom: "`StructuredOutput retry cap (5) exceeded` and the agent's result is empty."
+first_step: "Recover the work from the agent's transcript and return smaller pieces."
 ---
 
 # Workflow schema agent hits the retry cap on an oversized output — recover its work from the transcript

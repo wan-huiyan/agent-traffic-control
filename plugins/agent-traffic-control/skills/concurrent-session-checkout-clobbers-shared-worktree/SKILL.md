@@ -17,6 +17,9 @@ author: Claude Code
 version: 1.2.0
 date: 2026-06-23
 disable-model-invocation: true
+symptom_area: wt
+symptom: "A file you just edited reverted, or `git branch --show-current` names a branch you never switched to."
+first_step: "Read `git reflog -5`, then move your work to its own worktree."
 ---
 
 # Concurrent session's `git checkout` clobbers your shared working directory

@@ -7,6 +7,9 @@ disable-model-invocation: true
 author: Claude Code
 version: 1.1.2
 date: 2026-11-25
+symptom_area: other
+symptom: "Entries vanish from a shared \"active items\" list that many producers write."
+first_step: "Write one marker per item instead of rewriting one list."
 ---
 # Shared mutable index → use a marker blob/row per item (not a read-modify-written list)
 
@@ -150,9 +153,10 @@ an 8-card cap. It also matched the codebase, which already stored `results_<meth
 - Marker bodies can stay empty (the key *is* the data). If you need a tiny bit of metadata, a few
   bytes in the body is fine — but resist re-creating a shared mutable structure inside it.
 
-## Reference-only siblings in this toolkit
+## Related skills in this toolkit
 
-These carry `disable-model-invocation: true`, so open them with Read when one matches.
+Most are hidden from the skill list (`disable-model-invocation: true`), so the Skill tool
+refuses them: open the file with Read when one matches what you are looking at.
 
 - [`peer-window-grant-copy-the-parser-and-stay-quiet-while-live`](../peer-window-grant-copy-the-parser-and-stay-quiet-while-live/SKILL.md): granting a peer agent a window on a shared host through a text mailbox its controller parses. Copy the parser's labels, and write nothing while the window is live.
 - [`running-job-queue-ignores-in-place-edits`](../running-job-queue-ignores-in-place-edits/SKILL.md): a loop reading a queue file through a held descriptor never sees a `sed -i` edit, and a rebuild that counts lines can drop a job.

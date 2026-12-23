@@ -5,6 +5,9 @@ author: Claude Code
 version: 1.3.0
 date: 2026-09-17
 disable-model-invocation: true
+symptom_area: sub
+symptom: "A fan-out costs far more than expected, or agents run on the parent's expensive model."
+first_step: "Name the model for every agent, bound its context and limit nested calls."
 ---
 # Fan-Out Cost Control
 

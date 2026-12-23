@@ -7,6 +7,9 @@ disable-model-invocation: true
 version: 1.1.0
 date: 2026-09-22
 author: wan-huiyan
+symptom_area: pr
+symptom: "A merged batch points at a file that is not on `main`, or a session redid work that was already ruled out on an unmerged branch."
+first_step: "List the paths the batch will really leave on the target branch; search unmerged branches too."
 ---
 # A Batch Member Can Cite a Path Only a Non-Member Adds
 

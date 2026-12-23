@@ -1,12 +1,15 @@
 ---
 name: pr-plan-bucket-triage-before-sizing
-listing_tier: name-led
 description: |
   Before writing detailed pull request plans against a codebase you have not audited, triage it by
   bucket so sizes rest on findings rather than assumptions.
 author: Claude Code
 version: 1.0.0
 date: 2026-05-15
+disable-model-invocation: true
+symptom_area: other
+symptom: "You are about to size pull requests for a codebase nobody has audited."
+first_step: "Spend one day on findings first, then plan."
 ---
 # Phase 0 Bucket Triage Before Writing PR Plans
 
@@ -276,11 +279,10 @@ emerged from the same evidence-first pattern.
   plan), `docs/triage/2026-05-15-<client-codename>-webapp-state.md` (findings) in
   the `<org>/the-causal-impact-repo` repo, branch `triage/<client-codename>-webapp-state`.
 
-## Reference-only siblings in this toolkit
+## Related skills in this toolkit
 
-These carry `disable-model-invocation: true`. They never appear in the skill
-listing and the Skill tool refuses them, so the only way in is to open the file
-with Read when one of these matches what you are looking at.
+Most are hidden from the skill list (`disable-model-invocation: true`), so the Skill tool
+refuses them: open the file with Read when one matches what you are looking at.
 
 - [`workflow-parallel-fanout-omits-sequential-phases`](../workflow-parallel-fanout-omits-sequential-phases/SKILL.md) — a sequential debate/consensus process silently vanished into a parallel fan-out
 - [`workflow-deterministic-compute-as-script-not-stall-prone-agent`](../workflow-deterministic-compute-as-script-not-stall-prone-agent/SKILL.md) — heavy deterministic compute stalls mid-stream in an agent turn — move it into a script

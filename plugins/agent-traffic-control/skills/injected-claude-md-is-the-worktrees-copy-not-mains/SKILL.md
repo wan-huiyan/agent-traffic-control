@@ -24,6 +24,9 @@ version: 1.1.0
 date: 2026-09-17
 author: wan-huiyan
 disable-model-invocation: true
+symptom_area: wt
+symptom: "You are about to say what CLAUDE.md requires, in a worktree created days ago."
+first_step: "Read it from the default branch: `git show origin/main:CLAUDE.md`."
 ---
 # The Injected CLAUDE.md Is Your Worktree's Copy, Not the Default Branch's
 

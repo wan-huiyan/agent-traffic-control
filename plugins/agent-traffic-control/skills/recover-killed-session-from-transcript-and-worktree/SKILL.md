@@ -7,6 +7,9 @@ description: |
 author: Claude Code
 version: 1.1.0
 date: 2026-08-10
+symptom_area: claim
+symptom: "A session crashed or was killed partway, leaving a worktree and no summary."
+first_step: "Read its worktree and transcript for the plan and cause, and check every \"done\" claim again."
 ---
 # Recover a killed Claude Code session from its transcript + worktree
 
@@ -107,11 +110,10 @@ clipped) — caught only by re-measuring fully. **Re-verify inherited fixes end-
   (transcript-location + extraction mechanics), `handoff-prompt-stale-user-hint-newer-state` (the
   related "newer state landed since the prompt" case).
 
-## Reference-only siblings in this toolkit
+## Related skills in this toolkit
 
-These carry `disable-model-invocation: true`. They never appear in the skill
-listing and the Skill tool refuses them, so the only way in is to open the file
-with Read when one of these matches what you are looking at.
+Most are hidden from the skill list (`disable-model-invocation: true`), so the Skill tool
+refuses them: open the file with Read when one matches what you are looking at.
 
 - [`session-handoff-detect-prior-orphan-pr`](../session-handoff-detect-prior-orphan-pr/SKILL.md) — a previous handoff run already left a branch, PR or worktree behind — find it before opening a duplicate
 - [`session-handoff-number-collision-with-unmerged-sibling`](../session-handoff-number-collision-with-unmerged-sibling/SKILL.md) — two sessions picked the same handoff number because each only sees what merged on its own branch

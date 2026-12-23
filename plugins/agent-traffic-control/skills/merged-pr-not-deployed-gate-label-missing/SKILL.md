@@ -26,6 +26,9 @@ author: Claude Code
 version: 1.2.1
 date: 2026-07-01
 disable-model-invocation: true
+symptom_area: deploy
+symptom: "The pull request merged with green CI, but the live service has not changed."
+first_step: "Look for a deploy run marked `skipped`: a label or path filter may have stopped it."
 ---
 
 # Merged PR Not Deployed — Gate Label / Path Filter Quietly Skipped the Workflow

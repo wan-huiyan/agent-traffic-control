@@ -21,6 +21,9 @@ author: Claude Code
 version: 1.1.0
 date: 2026-05-08
 disable-model-invocation: true
+symptom_area: sub
+symptom: "Agents froze on a billing or connection failure and you are about to start replacements."
+first_step: "Check each old agent's transcript modification time first; the originals can wake up."
 ---
 
 # Credit-stall mid-orchestration: revive-collision recovery

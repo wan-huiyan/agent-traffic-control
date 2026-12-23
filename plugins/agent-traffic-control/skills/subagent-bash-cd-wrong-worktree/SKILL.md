@@ -14,6 +14,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-05-05
 disable-model-invocation: true
+symptom_area: sub
+symptom: "An agent reports a commit id that is not on the target worktree's branch."
+first_step: "Each agent command starts in the launch folder; use `git -C <absolute path>`."
 ---
 
 # Subagent + bash `cd` + multi-worktree → commit lands on wrong branch

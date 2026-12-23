@@ -1,6 +1,5 @@
 ---
 name: factcheck-subagent-needs-complete-sources
-listing_tier: short
 description: |
   Writing the prompt for a verifier that will "fact check" or "verify" a document or report
   against sources: hand it complete originals, never your own partial dump. And a verdict back
@@ -8,6 +7,10 @@ description: |
 author: Claude Code
 version: 1.1.0
 date: 2026-06-25
+disable-model-invocation: true
+symptom_area: sub
+symptom: "A fact-check agent calls a claim \"unsupported\" or \"fabricated\"."
+first_step: "Check the passage is not missing from the sources you gave it; give complete originals."
 ---
 # Fact-check subagents need complete primary sources
 
@@ -124,11 +127,10 @@ verifier simply wasn't given.
   `parallel-rewrite-with-claims-inventory-factcheck` (fact-check a rewrite
   against source DATA, not a derived inventory).
 
-## Reference-only siblings in this toolkit
+## Related skills in this toolkit
 
-These carry `disable-model-invocation: true`. They never appear in the skill
-listing and the Skill tool refuses them, so the only way in is to open the file
-with Read when one of these matches what you are looking at.
+Most are hidden from the skill list (`disable-model-invocation: true`), so the Skill tool
+refuses them: open the file with Read when one matches what you are looking at.
 
 - [`task-framing-claims-need-subagent-grep-verify`](../task-framing-claims-need-subagent-grep-verify/SKILL.md) — a writing subagent needs permission to grep and correct the framing you handed it
 - [`design-subagent-with-plan-schema-executes-and-deploys-live-infra`](../design-subagent-with-plan-schema-executes-and-deploys-live-infra/SKILL.md) — an agent dispatched only to DECIDE went ahead and executed the plan against live infrastructure

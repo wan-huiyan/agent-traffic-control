@@ -23,6 +23,9 @@ author: Claude Code
 version: 1.0.1
 date: 2026-04-27
 disable-model-invocation: true
+symptom_area: wf
+symptom: "A review panel report looks complete, but the debate or blind-final rounds never ran."
+first_step: "Make each phase write its output to a file and check the files exist."
 ---
 
 # Multi-Agent Skill: Silent Phase Compression

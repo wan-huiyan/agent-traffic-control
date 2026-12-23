@@ -23,6 +23,9 @@ author: Claude Code
 version: 1.0.1
 date: 2026-08-04
 disable-model-invocation: true
+symptom_area: sub
+symptom: "Your brief tells an agent what the code does or lacks, and you have not checked."
+first_step: "Tell the agent to verify each claim with grep and mark what it corrected."
 ---
 
 # Task-framing claims need sub-agent grep-verify

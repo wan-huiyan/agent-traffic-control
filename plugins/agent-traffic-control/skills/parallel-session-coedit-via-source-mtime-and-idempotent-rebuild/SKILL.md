@@ -1,6 +1,5 @@
 ---
 name: parallel-session-coedit-via-source-mtime-and-idempotent-rebuild
-listing_tier: rich
 description: |
   Edit a shared deliverable while another live session or a colleague's agent is editing the same
   file right now — "don't delete each other's work", "only write when the other one is finished".
@@ -12,6 +11,10 @@ description: |
 author: Claude Code
 version: 1.2.0
 date: 2026-07-01
+disable-model-invocation: true
+symptom_area: claim
+symptom: "Another session is editing the same deliverable right now."
+first_step: "Edit the source files, not the built output, and stay out of the files whose modification times are moving."
 ---
 # Co-editing a section-assembled deliverable alongside a live parallel session
 

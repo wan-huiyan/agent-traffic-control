@@ -20,6 +20,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-05-07
 disable-model-invocation: true
+symptom_area: pr
+symptom: "A squash merge that listed several issues after one \"Closes\" closed only the first."
+first_step: "Write one closing keyword per issue; close the others by hand."
 ---
 
 # GitHub squash-merge auto-closes only one issue per PR

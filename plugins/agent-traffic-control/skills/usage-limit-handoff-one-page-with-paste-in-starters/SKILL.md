@@ -1,15 +1,20 @@
 ---
 name: usage-limit-handoff-one-page-with-paste-in-starters
+listing_tier: short
 description: |
-  Your account's usage limit is near and another account (or a fresh session) must pick up
-  several live workstreams. Use when a limit warning appears, when the user says usage is low,
-  or when you inherit work from a session that ran out.
-disable-model-invocation: true
+  A usage limit is near, or another account or a fresh session must take over several live workstreams: write one handover page with a paste-in starter for each.
 version: 1.1.0
 date: 2026-12-12
 author: wan-huiyan
+symptom_area: claim
+symptom: "A usage-limit warning while several workstreams are live."
+first_step: "Write one handover page now, with a paste-in start prompt for each stream."
 ---
 # Running Out of Usage: Hand Over on One Page, With a Paste-In Line Per Workstream
+
+## When to reach for this
+
+Your account's usage limit is near and another account (or a fresh session) must pick up several live workstreams. Use when a limit warning appears, when the user says usage is low, or when you inherit work from a session that ran out.
 
 ## Problem
 

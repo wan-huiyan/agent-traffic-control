@@ -28,6 +28,9 @@ author: Claude Code
 version: 1.1.0
 date: 2026-06-22
 disable-model-invocation: true
+symptom_area: pr
+symptom: "Two open pull requests do the same job and a note says which one should win."
+first_step: "Read both diffs before choosing."
 ---
 
 # Pre-Tiebreaker Delta Check on Scope-Overlapping Parallel PRs

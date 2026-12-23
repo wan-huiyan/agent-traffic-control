@@ -6,6 +6,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-05-19
 disable-model-invocation: true
+symptom_area: wt
+symptom: "A `file://` bookmark still shows the old page after the fix was merged."
+first_step: "Check the path: it points into another worktree's checkout."
 ---
 
 # Multi-worktree `file://` URL stale content

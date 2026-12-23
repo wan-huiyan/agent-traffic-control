@@ -16,6 +16,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-06-08
 disable-model-invocation: true
+symptom_area: wf
+symptom: "Workflow agents call `StructuredOutput` dozens of times with no fields, then die with a rate-limit error."
+first_step: "Count the empty calls in the transcripts, then rerun only those agents in small batches."
 ---
 
 # Workflow: schema agents empty-loop StructuredOutput under a rate-limit storm

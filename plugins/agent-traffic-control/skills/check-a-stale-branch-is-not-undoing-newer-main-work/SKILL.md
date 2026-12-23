@@ -1,21 +1,24 @@
 ---
 name: check-a-stale-branch-is-not-undoing-newer-main-work
+listing_tier: name-led
 description: |
-  A branch built on an out-of-date main is about to merge, or has merged, and may undo work
-  that landed since. Use when a green, conflict-free PR deletes files you never touched,
-  newer values or a whole redesign vanish after a sibling PR merged, rows of a shared ledger
-  (tracker, registry, CHANGELOG) disappear or revert, or when `git diff main...HEAD` or a
-  reviewer says your small PR touches dozens of files you did not change.
-disable-model-invocation: true
+  Before or after merging a branch cut from an old main: a small PR touches files you never changed, or merged work has vanished.
 version: 1.0.0
 date: 2026-11-22
 author: wan-huiyan
+symptom_area: git
+symptom: "A small pull request touches dozens of files you did not change, or work that already merged has vanished from `main`."
+first_step: "Fetch, then compare with three dots: `git diff --stat origin/main...HEAD`."
 ---
 # Check a Stale Branch Is Not Undoing Newer Main Work
 
 Merged from: pr-from-stale-branch-silently-reverts-newer-main-files,
 stale-base-pr-silently-reverts-upstream-content, stale-base-drops-rows-from-a-shared-ledger,
 worktree-stale-local-main-ref-inflates-pr-diff.
+
+## When to reach for this
+
+A branch built on an out-of-date main is about to merge, or has merged, and may undo work that landed since. Use when a green, conflict-free PR deletes files you never touched, newer values or a whole redesign vanish after a sibling PR merged, rows of a shared ledger (tracker, registry, CHANGELOG) disappear or revert, or when `git diff main...HEAD` or a reviewer says your small PR touches dozens of files you did not change.
 
 ## Problem
 

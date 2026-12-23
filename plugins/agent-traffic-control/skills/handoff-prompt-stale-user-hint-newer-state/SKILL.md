@@ -22,6 +22,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-05-10
 disable-model-invocation: true
+symptom_area: claim
+symptom: "The user says to run an older plan and adds that newer issues or pull requests have landed."
+first_step: "Read the current state of each one and ask before changing anything."
 ---
 
 # Stale handoff prompt: user hints newer state landed since authoring

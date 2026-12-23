@@ -19,6 +19,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-06-09
 disable-model-invocation: true
+symptom_area: deploy
+symptom: "A `workflow_run` deploy job trusts the triggering branch name `main`."
+first_step: "Also require a push event from your own repository; a fork can name its branch `main`."
 ---
 
 # `workflow_run` deploy gate: don't trust the ref *name* (fork-PR escalation)

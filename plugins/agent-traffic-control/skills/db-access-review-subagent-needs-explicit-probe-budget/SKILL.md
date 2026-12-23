@@ -1,6 +1,5 @@
 ---
 name: db-access-review-subagent-needs-explicit-probe-budget
-listing_tier: short
 description: |
   Dispatching a review or verification agent with live database, gcloud, psql or bash access: give
   it a tool call and time budget, plus the probes NOT to re-run. Also when it gives `API Error:
@@ -8,6 +7,10 @@ description: |
 author: Claude Code
 version: 1.1.0
 date: 2026-09-17
+disable-model-invocation: true
+symptom_area: sub
+symptom: "A review agent with database or shell access runs for 30 minutes or dies with `API Error: The socket connection was closed unexpectedly`."
+first_step: "Give it a tool-call and time budget and list the checks not to repeat."
 ---
 # A review subagent with live-DB access needs an explicit probe budget
 
@@ -82,11 +85,10 @@ returned in 28s / 4 tool calls.
 - See also: [[code-reviewer-subagent-no-bash-blocked-on-pr-diff]], [[finding-verification-live-bq-triple-probe]],
   [[subagent-external-wait-orchestrator-takeover]].
 
-## Reference-only siblings in this toolkit
+## Related skills in this toolkit
 
-These carry `disable-model-invocation: true`. They never appear in the skill
-listing and the Skill tool refuses them, so the only way in is to open the file
-with Read when one of these matches what you are looking at.
+Most are hidden from the skill list (`disable-model-invocation: true`), so the Skill tool
+refuses them: open the file with Read when one matches what you are looking at.
 
 - [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../parallel-impl-agent-dies-mid-stream-verify-working-tree/SKILL.md) — a dispatched agent died mid-stream leaving no output while the harness reported it completed
 - [`opus-ratelimit-fanout-retry-on-sonnet-throttled-waves`](../opus-ratelimit-fanout-retry-on-sonnet-throttled-waves/SKILL.md) — a large fan-out mass-fails with HTTP 429 / "temporarily limiting requests"

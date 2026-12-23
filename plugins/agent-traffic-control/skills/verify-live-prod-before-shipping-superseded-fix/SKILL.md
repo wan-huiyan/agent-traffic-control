@@ -1,28 +1,21 @@
 ---
 name: verify-live-prod-before-shipping-superseded-fix
+listing_tier: name-led
 description: |
-  A parallel Claude/work session shipped a DIFFERENT (often better) fix to the SAME live-prod
-  artifact for the SAME issue while you were mid-build — so your fully-implemented, validated,
-  reviewed fix is now REDUNDANT and must NOT be deployed over theirs. Use when: (1) you picked up a
-  "next session ships the scoped fix X" handoff/prompt and invested a full implementation, (2) the
-  target is a SHARED prod artifact (Dataform .sqlx, a serving feature table, a deploy config, a model
-  pointer) editable by multiple sessions, (3) the related issue is "still OPEN" but a sibling issue
-  mysteriously CLOSED, (4) the user/another session says "stand down — already fixed live", (5) you're
-  about to deploy and haven't re-checked the live state since you started. Core trap: a handoff/issue
-  reflects the world WHEN IT WAS WRITTEN; "issue open" ≠ "unfixed"; a parallel session can ship between
-  your build and your deploy. Verify the LIVE DEPLOYED state of the target artifact at task START and
-  again IMMEDIATELY before any deploy — a 1-query live-state check can save a whole redundant build,
-  and prevents clobbering a live fix. ALSO covers the variant where you BUILT NOTHING and the whole
-  deliverable is an ASSESSMENT ("do not deploy", "safe to ship", "the regression is still live"): a
-  verdict is perishable in exactly the way an implementation is, so pin the base SHA the assessment
-  was computed against and diff it against origin/main before you publish the verdict.
+  Before deploying a fix to a shared live file or config that another session may already have changed.
 author: Claude Code
 version: 1.1.0
 date: 2026-06-22
-disable-model-invocation: true
+symptom_area: deploy
+symptom: "Your fix is ready, but the live file or config already differs from what you started from."
+first_step: "Read what is deployed now before shipping; another session may have fixed it."
 ---
 
 # A parallel session superseded your validated fix — verify LIVE prod state before building/deploying
+
+## When to reach for this
+
+A parallel Claude/work session shipped a DIFFERENT (often better) fix to the SAME live-prod artifact for the SAME issue while you were mid-build — so your fully-implemented, validated, reviewed fix is now REDUNDANT and must NOT be deployed over theirs. Use when: (1) you picked up a "next session ships the scoped fix X" handoff/prompt and invested a full implementation, (2) the target is a SHARED prod artifact (Dataform .sqlx, a serving feature table, a deploy config, a model pointer) editable by multiple sessions, (3) the related issue is "still OPEN" but a sibling issue mysteriously CLOSED, (4) the user/another session says "stand down — already fixed live", (5) you're about to deploy and haven't re-checked the live state since you started. Core trap: a handoff/issue reflects the world WHEN IT WAS WRITTEN; "issue open" ≠ "unfixed"; a parallel session can ship between your build and your deploy. Verify the LIVE DEPLOYED state of the target artifact at task START and again IMMEDIATELY before any deploy — a 1-query live-state check can save a whole redundant build, and prevents clobbering a live fix. ALSO covers the variant where you BUILT NOTHING and the whole deliverable is an ASSESSMENT ("do not deploy", "safe to ship", "the regression is still live"): a verdict is perishable in exactly the way an implementation is, so pin the base SHA the assessment was computed against and diff it against origin/main before you publish the verdict.
 
 ## Problem
 You took a "next session ships the scoped fix" handoff, did everything right — diagnosed, designed,

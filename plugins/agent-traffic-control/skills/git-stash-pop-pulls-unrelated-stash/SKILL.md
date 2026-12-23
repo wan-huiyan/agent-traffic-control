@@ -17,6 +17,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-05-15
 disable-model-invocation: true
+symptom_area: git
+symptom: "`No local changes to save`, then `git stash pop` brings in files and conflicts you do not recognise."
+first_step: "The stash is shared by all branches and worktrees. Read `git stash list` before any pop."
 ---
 
 # `git stash pop` pulls an unrelated stash when preceding `git stash` was a no-op

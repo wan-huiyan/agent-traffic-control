@@ -1,12 +1,15 @@
 ---
 name: stacked-pr-review-per-base-diff-and-attach
-listing_tier: name-led
 description: |
   Reviewing a stack of dependent pull requests: diff each one against ITS OWN base rather than
   against main, and attach the reports to the bottom branch.
 author: Claude Code
 version: 1.0.0
 date: 2026-05-28
+disable-model-invocation: true
+symptom_area: pr
+symptom: "You are asked to review a stack of dependent pull requests."
+first_step: "Diff each against its own base, not against `main`."
 ---
 # Stacked PR review: per-base diffs + base-branch attachment
 
@@ -51,10 +54,10 @@ main:
 mkdir -p /tmp/stack-review
 for pr in 57 58 59; do
   # gh pr diff defaults to PR's declared base (the right thing)
-  gh pr diff $pr -R <org>/agentic-ai-workshop \
+  gh pr diff $pr -R <org>/<repo> \
     > /tmp/stack-review/pr${pr}-vs-its-base.diff
   # Also save the body so reviewers have author intent
-  gh pr view $pr -R <org>/agentic-ai-workshop --json body -q .body \
+  gh pr view $pr -R <org>/<repo> --json body -q .body \
     > /tmp/stack-review/pr${pr}-body.md
 done
 wc -l /tmp/stack-review/*.diff
@@ -170,11 +173,10 @@ effect:
 - [`roundtable:agent-review-panel`](https://github.com/wan-huiyan/agent-review-panel) — Phase 1 "Codebase State Check" already enumerates the worktree+branch state; this skill adds the stacked-PR attachment dimension
 - Empirically used 2026-05-28 in the GA/GTM audit project's s13-stack review panel run (3 reviewers + 4 stacked PRs)
 
-## Reference-only siblings in this toolkit
+## Related skills in this toolkit
 
-These carry `disable-model-invocation: true`. They never appear in the skill
-listing and the Skill tool refuses them, so the only way in is to open the file
-with Read when one of these matches what you are looking at.
+Most are hidden from the skill list (`disable-model-invocation: true`), so the Skill tool
+refuses them: open the file with Read when one matches what you are looking at.
 
 - [`stacked-pr-base-branch-deletion-auto-closes-dependent`](../stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md) — deleting a base PR's branch auto-closed the dependent stacked PR, which cannot be reopened
 - [`code-review-subagent-fabricates-specifics-to-inflate-severity`](../code-review-subagent-fabricates-specifics-to-inflate-severity/SKILL.md) — a reviewer agent's HIGH/BLOCKING finding cites specifics that do not exist in the diff

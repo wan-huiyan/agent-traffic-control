@@ -21,6 +21,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-08-05
 disable-model-invocation: true
+symptom_area: claim
+symptom: "A handoff brief says it is the next one to take, but its work may already be merged."
+first_step: "Check the issue and merged pull requests first; after doing a brief, retire it in the file and in the index."
 ---
 
 # An executed prompt nobody retired: the next session redoes merged work

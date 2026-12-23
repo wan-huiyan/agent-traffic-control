@@ -14,6 +14,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-06-06
 disable-model-invocation: true
+symptom_area: wf
+symptom: "A workflow returned a long document that is cut off and escaped in the notification."
+first_step: "Read the `.output` file it names and write the field out with a JSON parser."
 ---
 
 # Persist a Workflow's large markdown field by parsing its output JSON — never retype it

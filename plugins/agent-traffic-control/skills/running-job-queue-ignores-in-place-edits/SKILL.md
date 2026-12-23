@@ -8,6 +8,9 @@ disable-model-invocation: true
 version: 1.0.0
 date: 2026-11-22
 author: wan-huiyan
+symptom_area: wait
+symptom: "A `sed -i` change to a running job queue had no effect, or a job never ran."
+first_step: "Only append to a live queue; for anything else rebuild it from the runner's own log."
 ---
 # A Running Job Queue Ignores In-Place Edits; Rebuild It From the Runner's Own Log
 

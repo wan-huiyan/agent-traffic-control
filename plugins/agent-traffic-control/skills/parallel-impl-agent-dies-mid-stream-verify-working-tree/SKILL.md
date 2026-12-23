@@ -1,38 +1,21 @@
 ---
 name: parallel-impl-agent-dies-mid-stream-verify-working-tree
+listing_tier: name-led
 description: |
-  A dispatched parallel implementation subagent can die mid-stream and leave ZERO durable
-  output while the harness still reports the task "completed". Use when: (1) you fanned out
-  2+ foreground impl agents (Agent/Task tool) to edit code in one repo, (2) one returns
-  `API Error: Response stalled mid-stream` / an empty or truncated final message, possibly
-  alongside a background "<task> completed (exit code 0)" notification, (3) you're about to
-  integrate or commit their combined work. The "completed" status is a LIE here — the agent
-  may have written nothing (target file untouched, no test created, its self-made todos all
-  still pending). ALWAYS reconcile each agent's CLAIMED work against the actual working tree
-  (`git status`, grep the target file for the expected change) before integrating; the
-  healthy sibling's work is usually intact, so just finish the dead agent's task yourself.
-  Sister to subagent-reports-complete-but-pr-unmerged (work done, integration skipped) and
-  credit-stall-mid-orchestration-revive-collision (stalled then auto-revives and races).
-  Pairs with shared-file-redesign-parallel-author-serial-integrate (the no-commit → serial
-  path-scoped integrate pattern that makes this degrade gracefully).
-  ALSO covers the INVERSE outcome — see "Variant: the agent died but the work SURVIVED" —
-  where a long single-owner pipeline agent commits+pushes per stage, so a mid-stream death
-  leaves finished stages already on the remote. There, redoing the task from scratch
-  duplicates landed work: reconcile against `origin/<branch>` and open PRs BEFORE the
-  working tree, re-dispatch only the missing stages, never `resumeFromRunId` (it re-runs
-  everything downstream), and after the SAME stage dies 3 times do it in the main loop.
-  AND the REVIEWER/ANALYST variant — see "Variant: the dead agent's product was its final
-  MESSAGE" — where the right move is neither redo nor re-dispatch: the agent's transcript
-  survives, the failure notification carries its partial result, and a SendMessage resume
-  ("finalize from what you have; no advisor consults; no re-reading") recovers the complete
-  deliverable in one cheap turn.
+  An agent ends with a stalled or empty reply yet shows completed, or before committing work from parallel agents.
 author: Claude Code
 version: 1.3.0
 date: 2026-07-23
-disable-model-invocation: true
+symptom_area: sub
+symptom: "`API Error: Response stalled mid-stream`, or an agent marked completed whose file is untouched."
+first_step: "Check `git status` and grep for each expected change before committing anything."
 ---
 
 # Parallel impl agent dies mid-stream — verify the working tree, not "completed"
+
+## When to reach for this
+
+A dispatched parallel implementation subagent can die mid-stream and leave ZERO durable output while the harness still reports the task "completed". Use when: (1) you fanned out 2+ foreground impl agents (Agent/Task tool) to edit code in one repo, (2) one returns `API Error: Response stalled mid-stream` / an empty or truncated final message, possibly alongside a background "<task> completed (exit code 0)" notification, (3) you're about to integrate or commit their combined work. The "completed" status is a LIE here — the agent may have written nothing (target file untouched, no test created, its self-made todos all still pending). ALWAYS reconcile each agent's CLAIMED work against the actual working tree (`git status`, grep the target file for the expected change) before integrating; the healthy sibling's work is usually intact, so just finish the dead agent's task yourself. Sister to subagent-reports-complete-but-pr-unmerged (work done, integration skipped) and credit-stall-mid-orchestration-revive-collision (stalled then auto-revives and races). Pairs with shared-file-redesign-parallel-author-serial-integrate (the no-commit → serial path-scoped integrate pattern that makes this degrade gracefully). ALSO covers the INVERSE outcome — see "Variant: the agent died but the work SURVIVED" — where a long single-owner pipeline agent commits+pushes per stage, so a mid-stream death leaves finished stages already on the remote. There, redoing the task from scratch duplicates landed work: reconcile against `origin/<branch>` and open PRs BEFORE the working tree, re-dispatch only the missing stages, never `resumeFromRunId` (it re-runs everything downstream), and after the SAME stage dies 3 times do it in the main loop. AND the REVIEWER/ANALYST variant — see "Variant: the dead agent's product was its final MESSAGE" — where the right move is neither redo nor re-dispatch: the agent's transcript survives, the failure notification carries its partial result, and a SendMessage resume ("finalize from what you have; no advisor consults; no re-reading") recovers the complete deliverable in one cheap turn.
 
 ## Problem
 You dispatch N foreground implementation agents in parallel (disjoint files). One comes

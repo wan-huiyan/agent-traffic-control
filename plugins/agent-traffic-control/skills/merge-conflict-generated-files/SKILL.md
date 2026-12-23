@@ -1,12 +1,15 @@
 ---
 name: merge-conflict-generated-files
-listing_tier: name-led
 description: |
   The conflicting files are derived output from a generator: resolve their source, re-run it and
   stage the fresh result rather than hand merging the output.
 author: Claude Code
 version: 1.1.1
 date: 2026-04-30
+disable-model-invocation: true
+symptom_area: git
+symptom: "The merge conflict is in files a script generates."
+first_step: "Resolve the sources, run the generator again and stage its output."
 ---
 # Merge Conflict in Generated Output Files
 
@@ -257,11 +260,10 @@ monotonic growth is an assumption, not a property of the number.
   the numbers do not — measure the baseline yourself, never carry a count from a document").
   It says nothing about how to get through the conflict, which is what the variant above adds.
 
-## Reference-only siblings in this toolkit
+## Related skills in this toolkit
 
-These carry `disable-model-invocation: true`. They never appear in the skill
-listing and the Skill tool refuses them, so the only way in is to open the file
-with Read when one of these matches what you are looking at.
+Most are hidden from the skill list (`disable-model-invocation: true`), so the Skill tool
+refuses them: open the file with Read when one matches what you are looking at.
 
 - [`recover-from-an-async-post-commit-hook`](../recover-from-an-async-post-commit-hook/SKILL.md) — a background post-commit hook stalls a multi-commit rebase, sweeps thousands of unrelated deletions into a `git add -u` amend, or makes `--amend` rewrite the hook's commit instead of yours
 - [`clean-merge-lands-line-guard-on-a-value-neither-branch-predicted`](../clean-merge-lands-line-guard-on-a-value-neither-branch-predicted/SKILL.md) — the no-conflict sibling: both branches re-aim the same line-number citation and the merged tree matches neither

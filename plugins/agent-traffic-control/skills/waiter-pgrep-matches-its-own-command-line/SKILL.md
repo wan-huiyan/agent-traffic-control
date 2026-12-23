@@ -6,36 +6,41 @@ description: |
   before deleting a worktree or killing a run, or a "is the other session still
   going?" question answered from `ps`. The harness runs every shell command
   inside a wrapper shell whose argv carries the whole command text, so your
-  pattern is present in the argv of the shell doing the searching, and in every
-  other session's wrapper that merely mentions the same words. Use when a wait
+  pattern is present in the argv of the shell doing the searching (macOS pgrep skips
+  that one, `ps | grep` does not), and in every other session's wrapper that merely mentions the same words. Use when a wait
   loop never exits, when a check reports something busy that you believe is
   idle, when you are about to kill or skip something because a process list
   said it was in use, or when you are deciding from `ps` whether a peer session
-  is alive. The search finds the searcher, and a bare count cannot tell you
-  which hit is the real work.
+  is alive. A search can find shells that only mention the words, sometimes
+  your own, and a bare count cannot tell you which hit is the real work.
 version: 1.0.0
 date: 2026-09-17
 author: wan-huiyan
 disable-model-invocation: true
+symptom_area: wait
+symptom: "A wait loop never ends, or a process search says busy when nothing is running."
+first_step: "Print what matched with `pgrep -fl`; a shell that only mentions the words is not the job."
 ---
-# A Waiter's Process Search Matches Its Own Command Line
+# A Process Search Matches Shells That Only Mention the Words
 
 ## Problem
 
 You want to know whether something is still running — a peer session's test
 leg, a build, your own backgrounded gate run — so you search the process list
-for it. **The search is itself a process, and on this harness its command line
-contains the pattern you are searching for.**
+for it. **Every shell command the Bash tool runs is wrapped in a shell whose
+command line holds the whole command text**, so any session that mentions your
+words looks like a hit.
 
-Every shell command the Bash tool runs is wrapped in a shell invoked as
-`/bin/zsh -c '<the whole command text>'`. That text includes your pattern. So:
+What matches what (macOS 27.2, tested 2026-12-23):
 
-- `pgrep -f "<pattern>"` matches the wrapper shell running that very `pgrep`.
-- A wait loop never exits. `until ! pgrep -f "xcodebuild test -scheme X"; do sleep 30; done`
-  is waiting for itself to stop existing.
-- On a shared machine it also matches **every other session's wrapper** that
-  merely mentions the same words — including a session that only printed the
-  command, or grepped for it, and never ran it.
+| Search | Your own wrapper shell | Another shell that mentions the words |
+|---|---|---|
+| `pgrep -f` / `pgrep -fl` (also inside `$( )`, a pipe or a wait loop) | not matched: macOS `pgrep` leaves out its ancestors | matched |
+| `pgrep -a -f` | matched (`-a` puts ancestors back) | matched |
+| `ps ... \| grep` | matched | matched |
+
+On Linux, `pgrep` leaves out only itself unless you pass `-A` (`--ignore-ancestors`), so expect
+it to match your own wrapper as well. That is from the procps manual and was not tested here.
 
 **Measured, 2026-09-17.** A session checked whether its own gate legs were
 still going (the suite names below are generalised; the shape is what matters):
@@ -50,7 +55,8 @@ The first line it returned was not a test process:
 31853 /bin/zsh -c source /Users/me/.claude/shell-snapshots/snapshot-zsh-….sh 2>/dev/null || true && …
 ```
 
-A wrapper shell, carrying the pattern in its own argv. With `| head -3` and no
+A wrapper shell, carrying the pattern in its argv (on macOS it cannot have been the searching
+shell's own wrapper, so it was another command's). With `| head -3` and no
 `-l`, that line is indistinguishable from a real hit — and with `pgrep -q` or
 `| wc -l` it is invisible.
 
@@ -58,7 +64,7 @@ A wrapper shell, carrying the pattern in its own argv. With `| head -3` and no
 
 | Reading | What it does to you |
 |---|---|
-| False BUSY | The waiter never exits. A cleanup skips a worktree whose owner died hours ago. You decline to start a leg because "another session is running it". |
+| False BUSY | The waiter does not exit. A cleanup skips a worktree whose owner died hours ago. You decline to start a leg because "another session is running it". |
 | False ALIVE | You report a run still in progress after it finished, because what matched was a wrapper — or a PID the OS has since recycled. |
 | False "two of mine" | Double counting: the work plus the shell that went looking for it. |
 
@@ -150,7 +156,7 @@ confirm it reports busy. A waiter that cannot report busy is not a waiter** —
 and a condition that can only ever say "clear" passes every test you were
 going to run.
 
-Then the self-match test, which takes one command:
+Then the wrapper test, which takes one command:
 
 ```bash
 pgrep -fl "<pattern>"                                  # everything that matched
@@ -169,11 +175,9 @@ pattern. The question it was asking — *is the leg still going?* — was
 answerable from the log file it was already tailing, whose last line and mtime
 say both whether the run is alive and how far it has got.
 
-**The loop that cannot end.** `until ! pgrep -f "xcodebuild test -scheme X"; do sleep 30; done`
-never exits on this harness. The waiting shell's own argv contains
-`xcodebuild test -scheme X`, so the condition it is polling is guaranteed true
-for as long as the waiter exists. Nothing errors, nothing times out; the
-session simply sleeps until something else kills it.
+**A loop that does not end.** `until ! pgrep -f "xcodebuild test -scheme X"; do sleep 30; done`
+keeps waiting while any other shell on the machine mentions those words. With `ps | grep` in
+place of `pgrep`, or on Linux, the loop's own wrapper is enough and it never ends.
 
 ## Notes
 

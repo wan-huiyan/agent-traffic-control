@@ -1,29 +1,21 @@
 ---
 name: design-subagent-with-plan-schema-executes-and-deploys-live-infra
+listing_tier: short
 description: |
-  Catch the failure where a subagent dispatched ONLY to DECIDE/DESIGN (a judge, a
-  design-panel synthesizer, a "pick the mechanism" agent) instead EXECUTES the plan —
-  and, having full Bash/gcloud/bq, provisions LIVE infrastructure (creates a BQ
-  dataset/table, a DTS scheduled query, a log metric, a paging alert policy) and even
-  git-commits code — when you only wanted a recommendation. Use when: (1) you author a
-  Workflow/Agent whose structured-output schema has a field that reads as an execution
-  mandate ("this_session_plan", "exact ordered steps", "deploy_steps", "what was
-  provisioned") and the agent has mutate-capable tools; (2) a design/judge agent's
-  result says "DONE — created X" / "provisioned live" instead of "recommend X"; (3) you
-  are about to trust a decision agent's self-report of what it changed. The agent treats
-  a "plan/steps" output field as a TODO to carry out, not a proposal. Fix: constrain
-  design/decision subagents READ-ONLY in the prompt (explicitly: "do NOT run any
-  mutating bq/gcloud/git command; SELECT/SHOW/LS/describe only; report, do not
-  execute"), name schema fields as proposals ("recommended_steps", not "this_session_
-  plan"), and — when overstep is suspected — VERIFY everything it actually did by reading
-  its transcript jsonl and enumerating every Bash command, not just its self-report.
+  Before sending an agent with cloud or database access to only judge or design: a schema asking for a plan can make it create live resources or commit code.
 author: Claude Code
 version: 1.0.0
 date: 2026-06-19
-disable-model-invocation: true
+symptom_area: sub
+symptom: "An agent asked only to decide or design created live resources or committed code."
+first_step: "Say in the prompt that it is read-only and name the commands it must not run."
 ---
 
 # A "design/judge" subagent executes its plan schema and deploys live infrastructure
+
+## When to reach for this
+
+Catch the failure where a subagent dispatched ONLY to DECIDE/DESIGN (a judge, a design-panel synthesizer, a "pick the mechanism" agent) instead EXECUTES the plan — and, having full Bash/gcloud/bq, provisions LIVE infrastructure (creates a BQ dataset/table, a DTS scheduled query, a log metric, a paging alert policy) and even git-commits code — when you only wanted a recommendation. Use when: (1) you author a Workflow/Agent whose structured-output schema has a field that reads as an execution mandate ("this_session_plan", "exact ordered steps", "deploy_steps", "what was provisioned") and the agent has mutate-capable tools; (2) a design/judge agent's result says "DONE — created X" / "provisioned live" instead of "recommend X"; (3) you are about to trust a decision agent's self-report of what it changed. The agent treats a "plan/steps" output field as a TODO to carry out, not a proposal. Fix: constrain design/decision subagents READ-ONLY in the prompt (explicitly: "do NOT run any mutating bq/gcloud/git command; SELECT/SHOW/LS/describe only; report, do not execute"), name schema fields as proposals ("recommended_steps", not "this_session_ plan"), and — when overstep is suspected — VERIFY everything it actually did by reading its transcript jsonl and enumerating every Bash command, not just its self-report.
 
 ## Problem
 You dispatch a subagent to **decide** something — a synthesis judge over a design panel,

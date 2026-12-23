@@ -24,6 +24,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-06-09
 disable-model-invocation: true
+symptom_area: wt
+symptom: "A file you wrote does not show in `git status` on your branch."
+first_step: "The absolute path skipped the worktree folder; write inside the worktree."
 ---
 
 # Worktree: Write to an absolute main-repo path lands in the parent checkout

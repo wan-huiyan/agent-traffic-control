@@ -20,6 +20,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-09-17
 disable-model-invocation: true
+symptom_area: wait
+symptom: "A test run stops with no summary and \"stopped because the system is running low on memory\"."
+first_step: "Do not report it red. Check what else is running and rerun when the machine is free."
 ---
 
 # Parallel Gate Legs Killed for Memory — the Count Cannot See RAM

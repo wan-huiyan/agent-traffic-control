@@ -1,15 +1,26 @@
 ---
 name: git-worktree
-listing_tier: rich
 description: |
   Create, list, switch and clean up git worktrees — a second isolated checkout for parallel work
   or a pull request review. Runs the bundled `skills/git-worktree/scripts/worktree-manager.sh`,
   which also copies `.env` in, gitignores the dir and trusts mise or direnv. Not a bare `git
   worktree add`.
+disable-model-invocation: true
+symptom_area: wt
+symptom: "You need a second checkout with the `.env` files copied in."
+first_step: "Run the bundled worktree script instead of a bare `git worktree add`."
 ---
 # Git Worktree Manager
 
 This skill provides a unified interface for managing Git worktrees across your development workflow. Whether you're reviewing PRs in isolation or working on features in parallel, this skill handles all the complexity.
+
+## Where this came from
+
+Adapted from the git-worktree skill in
+[EveryInc/compound-engineering-plugin](https://github.com/EveryInc/compound-engineering-plugin)
+(MIT, copyright (c) 2025 Every; full notice in [LICENSE](LICENSE)). The script and most of this
+page are theirs. Added here by Huiyan Wan: the shorter description, the block that finds the
+script after a plugin install, and the section on checking duplicate checkouts before deletion.
 
 ## What This Skill Does
 
@@ -375,11 +386,10 @@ worktree) only after all four checks come back empty.
 
 After squash merges, the last two commands of step 3 list work that DID land, because squashed commits are never ancestors of main. Confirm those by content instead: `gh pr list --head <branch> --state merged`, or `verify-a-squash-merge-by-content-not-lineage`.
 
-## Reference-only siblings in this toolkit
+## Related skills in this toolkit
 
-These carry `disable-model-invocation: true`. They never appear in the skill
-listing and the Skill tool refuses them, so the only way in is to open the file
-with Read when one of these matches what you are looking at.
+Most are hidden from the skill list (`disable-model-invocation: true`), so the Skill tool
+refuses them: open the file with Read when one matches what you are looking at.
 
 - [`main-bash-cwd-persists-nested-worktree`](../main-bash-cwd-persists-nested-worktree/SKILL.md) — a worktree got created at the wrong filesystem path because the main agent's bash cwd persisted
 - [`shell-pinned-to-deleted-worktree-cwd-blocks-git`](../shell-pinned-to-deleted-worktree-cwd-blocks-git/SKILL.md) — every shell command now fails `Unable to read current working directory` after a worktree was removed

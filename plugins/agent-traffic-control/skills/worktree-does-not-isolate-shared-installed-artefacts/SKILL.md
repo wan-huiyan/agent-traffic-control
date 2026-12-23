@@ -1,26 +1,21 @@
 ---
 name: worktree-does-not-isolate-shared-installed-artefacts
+listing_tier: name-led
 description: |
-  A git worktree isolates the SOURCE TREE and nothing else. Anything installed
-  or cached under a key that is not the worktree path — a simulator keyed by
-  bundle id, DerivedData keyed by project path, a plugin cache keyed by version
-  string, a venv keyed by package name — is shared by every worktree on the
-  machine, so a build/test/run in one worktree can silently exercise ANOTHER
-  worktree's artefact. Use when: (1) a test result contradicts one you already
-  trust, or reports values from a build you reverted; (2) suites you never
-  touched fail, or a "clean worktree" baseline disagrees with a full run;
-  (3) two runs that should differ produce identical output, or a fix appears to
-  have no effect; (4) several sessions/worktrees build the same app on one
-  machine. Fix: check PROVENANCE (bytes and compiled-in source paths), not
-  version labels; uninstall/pin the shared artefact rather than trusting a
-  rebuild; and verify a staleness fix the way you verified the staleness.
+  A test or build result in a worktree contradicts one you trust, or shows code you reverted.
 author: Claude Code
 version: 1.0.0
 date: 2026-08-05
-disable-model-invocation: true
+symptom_area: wt
+symptom: "A test result contradicts one you trust, or shows values from a build you reverted."
+first_step: "Compare file contents; caches, simulators and venvs are shared by all worktrees."
 ---
 
 # A worktree does not isolate anything installed outside it
+
+## When to reach for this
+
+A git worktree isolates the SOURCE TREE and nothing else. Anything installed or cached under a key that is not the worktree path — a simulator keyed by bundle id, DerivedData keyed by project path, a plugin cache keyed by version string, a venv keyed by package name — is shared by every worktree on the machine, so a build/test/run in one worktree can silently exercise ANOTHER worktree's artefact. Use when: (1) a test result contradicts one you already trust, or reports values from a build you reverted; (2) suites you never touched fail, or a "clean worktree" baseline disagrees with a full run; (3) two runs that should differ produce identical output, or a fix appears to have no effect; (4) several sessions/worktrees build the same app on one machine. Fix: check PROVENANCE (bytes and compiled-in source paths), not version labels; uninstall/pin the shared artefact rather than trusting a rebuild; and verify a staleness fix the way you verified the staleness.
 
 ## Problem
 

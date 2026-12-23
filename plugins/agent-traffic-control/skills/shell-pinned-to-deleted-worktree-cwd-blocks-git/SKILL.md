@@ -20,6 +20,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-06-22
 last_verified: 2026-06-22
+symptom_area: wt
+symptom: "Every command fails with `fatal: Unable to read current working directory: Operation not permitted`."
+first_step: "The shell's worktree was removed; start a new shell. Changing directory does not fix it."
 ---
 
 # Shell pinned to a deleted worktree cwd blocks all git/subprocess work

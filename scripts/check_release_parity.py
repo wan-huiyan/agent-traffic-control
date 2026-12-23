@@ -38,7 +38,7 @@ WHAT IT CHECKS
     load-bearing:
 
         VERSION history          — every value VERSION held on main
-        README `## Version history` — every changelog entry
+        docs/CHANGELOG.md — every changelog entry
 
     **Neither source alone detects v1.13.0**, the hole this gate was written for.
     Measured on this repo:
@@ -47,7 +47,7 @@ WHAT IT CHECKS
         README versions VERSION never held ............ 4   1.0.0  1.1.0  1.2.0  1.13.0
         union, with no release ........................ 7
 
-    v1.13.0 shipped in the manifests and the README while VERSION stayed at
+    v1.13.0 shipped in the manifests and the changelog while VERSION stayed at
     1.12.0, so a VERSION-only check cannot see it — the value never existed there.
     A first draft of this gate checked VERSION only and reported v1.3.0/1.4.0/1.5.0
     while missing the case it was built for: a guard that cannot fail on the case
@@ -109,22 +109,22 @@ def version_history(root: str) -> list[str]:
 CHANGELOG_ENTRY = re.compile(r"^\s*[-*]\s+\*\*v?(\d+\.\d+\.\d+)\*\*")
 
 
-def changelog_versions(root: str) -> list[str]:
-    """Every version named in the README's `## Version history` section.
+CHANGELOG_REL = "docs/CHANGELOG.md"
 
-    Required because a version can ship in the manifests and the README while
+
+def changelog_versions(root: str) -> list[str]:
+    """Every version named in docs/CHANGELOG.md.
+
+    Required because a version can ship in the manifests and the changelog while
     VERSION lags — which is exactly what happened with 1.13.0.
     """
-    path = os.path.join(root, "README.md")
+    path = os.path.join(root, CHANGELOG_REL)
     if not os.path.exists(path):
         return []
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
-    parts = re.split(r"^##\s+Version history", text, maxsplit=1, flags=re.M | re.I)
-    if len(parts) < 2:
-        return []
     out: list[str] = []
-    for line in parts[1].splitlines():
+    for line in text.splitlines():
         m = CHANGELOG_ENTRY.match(line)
         if m and m.group(1) not in out:
             out.append(m.group(1))
@@ -173,6 +173,11 @@ def main() -> int:
 
     vhist = version_history(root)
     chlog = changelog_versions(root)
+    if not chlog:
+        # A moved or emptied changelog would otherwise drop half the gate silently.
+        print(f"release-parity  ·  no versions found in {CHANGELOG_REL}. FAILED: that "
+              f"half of the gate would not run.")
+        return 1
     history = sorted(set(vhist) | set(chlog), key=semver_key)
     if not history:
         print("release-parity  ·  could not read VERSION history or changelog "
@@ -183,7 +188,7 @@ def main() -> int:
     print(f"release-parity  ·  {len(history)} claimed versions "
           f"({history[0]} … {history[-1]})")
     print(f"  sources: {len(vhist)} from VERSION history, {len(chlog)} from the "
-          f"README changelog")
+          f"changelog")
 
     # A shallow clone makes `git log --follow VERSION` see ~one commit, which
     # silently reduces this gate to its changelog half. Found on this gate's own
@@ -249,7 +254,7 @@ def main() -> int:
         if v in vhist:
             where.append("VERSION held it on main")
         if v in chlog:
-            where.append("the README changelog claims it")
+            where.append("the changelog claims it")
         print(f"    · no release v{v} — {' and '.join(where)}")
         if v not in vhist:
             print("        VERSION never held this value, so no push can trigger a "

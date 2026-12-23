@@ -1,36 +1,21 @@
 ---
 name: deploy-from-stale-worktree-silent-rollback
+listing_tier: name-led
 description: |
-  Diagnose "I deployed a new Cloud Run / Docker image but a bunch of recently
-  merged fixes regressed in production." Use when: (1) the deploy script does
-  `gcloud builds submit ... "${SCRIPT_DIR}"` or `docker build <dir>` (build
-  context = local filesystem, NOT a git ref), (2) the user has many git
-  worktrees / multiple checkouts of the same repo, (3) the user reports
-  "redeployed but the fix from PR #X isn't live" or "lots of fixes regressed
-  after my deploy", (4) the deployed revision created at time T was authored
-  by the user themselves (not CI). Root cause: deploy was run from a worktree
-  whose HEAD predates the merged PRs; the build packaged stale local files,
-  silently rolling back N commits worth of merged fixes. Provides the
-  authoritative diagnostic (download Cloud Build source tarball + byte-diff
-  against git history to identify the source commit) and the fix (rebuild from
-  current main checkout, or instant traffic-switch rollback to the last
-  known-good revision). v1.1 adds a pre-deploy preflight (5 lines from the
-  deploy directory: fetch + `git status -sb` first-line interpretation table +
-  ahead/behind count + uncommitted check) that catches the trap BEFORE the
-  build runs, plus an explicit Variant note for when the *main repo root* is
-  parked on a feature branch (operators using .claude/worktrees treat the
-  main dir as scratch space for small commits — the deploy script reads it,
-  ships the feature branch instead of main, silent rollback). Sister skill to
-  `baked-payload-stale-after-merge` (same "fix not visible after redeploy"
-  symptom, but root cause is the separately-deployed baker; this skill is
-  when the SERVING image itself is stale-from-build).
+  You deployed and merged fixes are broken again in production, or before deploying from one of several worktrees.
 author: Claude Code
 version: 1.2.0
 date: 2026-05-07
-disable-model-invocation: true
+symptom_area: deploy
+symptom: "You deployed, and fixes that had already merged are broken again in production."
+first_step: "Move traffic back to the last good revision, then deploy from an up-to-date checkout."
 ---
 
 # Deploy from a stale worktree silently rolls back merged fixes
+
+## When to reach for this
+
+Diagnose "I deployed a new Cloud Run / Docker image but a bunch of recently merged fixes regressed in production." Use when: (1) the deploy script does `gcloud builds submit ... "${SCRIPT_DIR}"` or `docker build <dir>` (build context = local filesystem, NOT a git ref), (2) the user has many git worktrees / multiple checkouts of the same repo, (3) the user reports "redeployed but the fix from PR #X isn't live" or "lots of fixes regressed after my deploy", (4) the deployed revision created at time T was authored by the user themselves (not CI). Root cause: deploy was run from a worktree whose HEAD predates the merged PRs; the build packaged stale local files, silently rolling back N commits worth of merged fixes. Provides the authoritative diagnostic (download Cloud Build source tarball + byte-diff against git history to identify the source commit) and the fix (rebuild from current main checkout, or instant traffic-switch rollback to the last known-good revision). v1.1 adds a pre-deploy preflight (5 lines from the deploy directory: fetch + `git status -sb` first-line interpretation table + ahead/behind count + uncommitted check) that catches the trap BEFORE the build runs, plus an explicit Variant note for when the *main repo root* is parked on a feature branch (operators using .claude/worktrees treat the main dir as scratch space for small commits — the deploy script reads it, ships the feature branch instead of main, silent rollback). Sister skill to `baked-payload-stale-after-merge` (same "fix not visible after redeploy" symptom, but root cause is the separately-deployed baker; this skill is when the SERVING image itself is stale-from-build).
 
 ## Problem
 

@@ -20,6 +20,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-09-17
 disable-model-invocation: true
+symptom_area: git
+symptom: "A merge was clean, but a test or page that cites a file by line number now points at the wrong line."
+first_step: "Search the merged file for the anchor text and read the new line number off the result."
 ---
 
 # A Clean Merge Lands a Line Guard on a Value Neither Branch Predicted

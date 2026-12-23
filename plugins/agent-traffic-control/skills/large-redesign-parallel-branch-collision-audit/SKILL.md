@@ -1,6 +1,5 @@
 ---
 name: large-redesign-parallel-branch-collision-audit
-listing_tier: rich
 description: |
   Before a redesign, restructure or migration replaces shared templates, layouts or views,
   audit all unmerged branches, including client variants, releases and staging. Prevent clean
@@ -9,6 +8,10 @@ description: |
 author: Claude Code
 version: 1.0.0
 date: 2026-05-28
+disable-model-invocation: true
+symptom_area: claim
+symptom: "A redesign or migration is about to replace shared templates while other branches are open."
+first_step: "List unmerged branches that touch those files before fixing the plan."
 ---
 # Large-Redesign Parallel-Branch Collision Audit
 

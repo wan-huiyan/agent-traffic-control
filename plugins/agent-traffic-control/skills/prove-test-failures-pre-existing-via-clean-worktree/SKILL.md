@@ -13,6 +13,9 @@ author: Claude Code
 version: 1.0.1
 date: 2026-06-06
 disable-model-invocation: true
+symptom_area: other
+symptom: "Tests fail in files your change never touched."
+first_step: "Run the same tests in a clean worktree of `origin/main` before calling them old failures."
 ---
 
 # Prove test failures are pre-existing against a clean main worktree — don't guess "mine or theirs"

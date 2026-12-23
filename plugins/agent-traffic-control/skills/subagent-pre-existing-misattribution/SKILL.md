@@ -26,6 +26,9 @@ author: Claude Code
 version: 1.1.2
 date: 2026-05-14
 disable-model-invocation: true
+symptom_area: sub
+symptom: "Agents keep reporting the same number of \"pre-existing\" test failures, task after task."
+first_step: "Make them compare with a named commit on `origin/main`, not their own tree."
 ---
 
 # Subagent-Driven Development: Pre-Existing Failure Misattribution

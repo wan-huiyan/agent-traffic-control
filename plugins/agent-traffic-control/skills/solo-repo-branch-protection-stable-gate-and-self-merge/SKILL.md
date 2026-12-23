@@ -12,6 +12,9 @@ description: |
 author: wan-huiyan
 version: 1.0.1
 date: 2026-06-01
+symptom_area: pr
+symptom: "Broken code reached `main` by a direct push, or a required check never turns green."
+first_step: "Require one stable aggregation check by its exact run name."
 ---
 # Solo-Repo Branch Protection: Stable Gate + Self-Merge
 
@@ -120,11 +123,10 @@ must be made through a pull request. ... Required status check "test-gate" is ex
   `test-gate`-style stable check. See also `claude-plugin-repo-ci-release`, a plugin in the
   `claude-ecosystem-hygiene` marketplace rather than this one.
 
-## Reference-only siblings in this toolkit
+## Related skills in this toolkit
 
-These carry `disable-model-invocation: true`. They never appear in the skill
-listing and the Skill tool refuses them, so the only way in is to open the file
-with Read when one of these matches what you are looking at.
+Most are hidden from the skill list (`disable-model-invocation: true`), so the Skill tool
+refuses them: open the file with Read when one matches what you are looking at.
 
 - [`workflow-run-deploy-gate-fork-pr-ref-name-escalation`](../workflow-run-deploy-gate-fork-pr-ref-name-escalation/SKILL.md) — a deploy gated on `on: workflow_run` and a branch name can be escalated from a fork PR
 - [`merged-pr-not-deployed-gate-label-missing`](../merged-pr-not-deployed-gate-label-missing/SKILL.md) — the PR merged and CI is green but production never got it — a deploy gate label was missing

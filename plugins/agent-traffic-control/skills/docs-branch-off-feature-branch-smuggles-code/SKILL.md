@@ -31,6 +31,9 @@ author: Claude Code
 version: 1.2.0
 date: 2026-09-17
 disable-model-invocation: true
+symptom_area: git
+symptom: "A docs pull request also contains source files, or `git log origin/main..HEAD` shows commits you did not write today."
+first_step: "Replant the branch with `git rebase --onto origin/main`."
 ---
 
 # Docs follow-up branch off a feature branch smuggles feature code
@@ -394,8 +397,7 @@ on PR #90 where they belong, awaiting their own merge gate.
 
 - **Sister trap (different mechanism, similar damage):**
   `pr-hijack-via-stale-worktree-branch-ref` covers the case where a
-  worktree's local branch ref drifts from origin and a `git push`
-  re-uses the wrong ref. This skill covers the case where the
+  force push from a stale worktree replaces another session's branch. This skill covers the case where the
   branch was CREATED from the wrong base in the first place.
 
 ## References

@@ -20,6 +20,9 @@ version: 1.0.0
 date: 2026-09-17
 author: wan-huiyan
 disable-model-invocation: true
+symptom_area: other
+symptom: "A saved script fails with `ModuleNotFoundError` or cannot find a file in a later session."
+first_step: "Grep the copy for scratchpad and `/tmp` paths and bring those files with it."
 ---
 # A Durable Copy of a Script That Still Imports the Session Scratchpad
 

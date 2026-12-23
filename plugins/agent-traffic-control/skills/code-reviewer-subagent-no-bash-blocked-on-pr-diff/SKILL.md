@@ -15,6 +15,9 @@ author: Claude Code
 version: 1.0.1
 date: 2026-05-29
 disable-model-invocation: true
+symptom_area: sub
+symptom: "A review agent comes back blocked because it has no shell, or it reviewed `main` instead of the pull request."
+first_step: "Make the diff and a checkout yourself and hand the agent the files."
 ---
 
 # Code-reviewer subagents have no Bash — blocked when told to `gh pr diff`

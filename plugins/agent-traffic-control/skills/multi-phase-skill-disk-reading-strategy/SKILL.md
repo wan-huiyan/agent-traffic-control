@@ -14,6 +14,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-04-15
 disable-model-invocation: true
+symptom_area: wf
+symptom: "The last agent of a long multi-phase skill fails to launch or returns nothing useful."
+first_step: "Have late agents read earlier output from files instead of receiving it in the prompt."
 ---
 
 # Multi-Phase Skill: Disk-Reading Strategy for Late-Pipeline Subagents

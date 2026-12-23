@@ -1,89 +1,64 @@
 ---
 name: pr-hijack-via-stale-worktree-branch-ref
 description: |
-  Diagnose and recover from accidentally overwriting another session's open PR
-  when `git push -u origin <branch>` in a long-lived worktree silently
-  replaces the remote branch ref. Use when ANY of the following appears:
-  (1) you ran `git checkout -b <branch> origin/main` and `git push -u` and
-  git reported `* [new branch]` even though the branch already existed
-  upstream, (2) `gh pr create` then errors with
-  `a pull request for branch "<branch>" into branch "main" already exists`
-  pointing to a PR you didn't author, (3) `gh pr view N --json commits` on
-  that PR shows YOUR commit instead of the one the title/body describes,
-  (4) you discover your worktree's session-start git status banner was stale
-  (showed branch X but actual branch was Y). Pattern surfaces when a prior
-  session in the SAME worktree opened a PR on a generically-named feature
-  branch, then reset the worktree's local refs without cleaning the remote.
-  Recovery requires `git push --force-with-lease` — a destructive op
-  requiring explicit user authorization. Sister to `git-recover-lost-branch`
-  (mechanics of recovering an orphaned commit via reflog) and
-  `gh-pr-merge-worktree-checkout-trap` (different worktree-vs-gh gotcha).
+  Recover another session's open PR after a FORCE push from a stale worktree replaced its
+  branch with yours. Use when: (1) `git push` answered `rejected` with `(fetch first)` or
+  `(non-fast-forward)` on a branch you thought was new, before you force anything, (2) `gh pr
+  create` errors with `a pull request for branch "<branch>" into branch "main" already exists`
+  pointing to a PR you didn't author, (3) `gh pr view N --json commits` on that PR shows YOUR
+  commit instead of the one the title describes, (4) your worktree's session-start git status
+  banner was stale (showed branch X but the branch was Y). Recovery requires `git push
+  --force-with-lease`, a destructive op that needs the user's explicit authorization.
 author: Claude Code
 version: 1.0.0
 date: 2026-05-12
 disable-model-invocation: true
+symptom_area: git
+symptom: "`! [rejected]` with `(fetch first)` on a branch you thought was new, or another author's pull request now shows your commit."
+first_step: "Do not force. Pick a new branch name; if already forced, ask the user before restoring the old commit."
 ---
 
 # PR-Hijack via Stale Worktree Branch Ref
 
 ## Problem
 
-In a long-lived git worktree (especially `.claude/worktrees/<name>/` patterns
-created by a parallel-session harness), a same-named local branch can be
-created via `git checkout -b X origin/main` even when branch `X` already
-exists upstream with an open PR. Pushing that local branch with
-`git push -u origin X` succeeds — git reports `* [new branch]` — and
-silently replaces the remote ref. The result:
+In a long-lived git worktree (for example `.claude/worktrees/<name>/`), you create a local
+branch with `git checkout -b X origin/main` although `X` already exists on the remote with an
+open PR from an earlier session.
 
-- The remote branch ref now points at YOUR commit
-- The open PR (call it #N) on that branch now lists YOUR commit
-- PR #N's title and body still describe the ORIGINAL author's work
-- The original author's commit is orphaned on the remote but still
-  reachable in YOUR local reflog (because the worktree's reflog captured
-  it earlier)
-- `gh pr create` fails with `a pull request for branch "X" into "main"
-  already exists` and surfaces PR #N — which is now an artefact of two
-  unrelated commits
+**A plain `git push -u origin X` does not overwrite it.** Git rejects the push:
 
-The hijack is silent on both sides: git's push output doesn't warn, gh
-doesn't either, and the PR's web view shows a perfectly plausible (but
-wrong) state.
+```
+ ! [rejected]        X -> X (fetch first)
+error: failed to push some refs to '...'
+```
+
+(Tested with git 2.54.0 against a local bare remote. An earlier version of this page said the
+plain push succeeds and reports `* [new branch]`; it does not.)
+
+**The damage happens when that rejection is answered with a force push.** `git push --force`,
+or `--force-with-lease` after a fetch, replaces the branch. Then:
+
+- the remote branch points at your commit,
+- the open PR on that branch lists your commit under the original title and description,
+- the original commit is no longer on any remote branch,
+- `gh pr create` fails with `a pull request for branch "X" into branch "main" already exists`.
+
+If you have only seen the rejection, nothing is damaged: pick another branch name and push that.
 
 ## Context / Trigger Conditions
 
-Surfaces when ALL of:
+1. The worktree was used by an earlier session.
+2. The session-start git status banner does not match `git status -sb` when you run it.
+3. The earlier session opened a PR on a generically named branch (`feat/refactor-foo`).
+4. You made a local branch with the same name, and a push was forced.
 
-1. You are working in a worktree (typically `.claude/worktrees/<name>/`)
-   that has been used by a previous session
-2. The session-start git status banner shows a branch name that does NOT
-   match `git status -sb` once you actually run it (stale banner)
-3. A prior session in the same worktree opened a PR on a generically-named
-   feature branch (e.g., `feat/drivers-headline-and-stripe-removal`,
-   `feat/refactor-foo`, `fix/bar-bug`)
-4. The worktree's local refs were reset between sessions (`git reset
-   --hard`, branch deletion, or worktree-recreation) WITHOUT a
-   corresponding `git push --force` to clean up the remote
-5. You create a local branch by the same generic name
+Confirm it:
 
-Exact failure-signature triad:
-
+```bash
+gh pr view N --json title,commits   # your commit under someone else's title
+git ls-remote origin <branch>       # the remote tip is your commit
 ```
-# Symptom 1 — push reports new-branch despite upstream existing
-$ git push -u origin feat/<name>
-* [new branch]        feat/<name> -> feat/<name>
-
-# Symptom 2 — gh pr create rejects with already-exists
-$ gh pr create ...
-a pull request for branch "feat/<name>" into branch "main" already exists:
-https://github.com/<org>/<repo>/pull/N
-
-# Symptom 3 — that PR's commits don't match its title/body
-$ gh pr view N --json commits
-{ "commits": [{ "oid": "<YOUR-SHA>", "messageHeadline": "<YOUR WORK>" }] }
-```
-
-If the gh-pr-view output shows YOUR work and the PR title describes
-something entirely different — confirmed hijack.
 
 ## Solution
 
@@ -184,25 +159,15 @@ gh pr checks <NEW-N>
 
 ## Prevention
 
-The trigger is **stale local refs in a long-lived worktree**. Two habits
-prevent it:
+1. **A rejected push is the warning.** Run `gh pr list --head <branch>` and `git ls-remote
+   origin <branch>` before doing anything else. Never answer it with `--force` on a branch you
+   did not check.
+2. **Check at session start:** `git status -sb && git log --oneline -3 && git ls-remote origin
+   <branch-you-plan-to-create>`. If the branch exists upstream and you did not make it, pick a
+   different name.
+3. **Put the date or session id in branch names** (`feat/<YYYYMMDD>-foo`).
 
-1. **Verify branch state at session start.** When entering a worktree,
-   `git status -sb && git log --oneline -3 && git ls-remote origin
-   <branch-you-plan-to-create> | head -2`. If `ls-remote` shows the
-   branch exists upstream and your local reflog has no record of it,
-   pick a different name.
-
-2. **Prefix branch names with session/date.** Generic names like
-   `feat/refactor-foo` collide across sessions. `feat/<YYYYMMDD>-foo`,
-   `feat/<session-id>-foo`, or worktree-scoped names eliminate the
-   collision class entirely. The repos that have this convention —
-   session- or date-prefixed synthetic IDs, applied consistently —
-   don't see this bug.
-
-If your worktree harness shows a session-start git status banner, **don't
-trust it**. The banner is captured at worktree creation and can be stale
-after subsequent operations. Always run `git status -sb` first.
+Do not trust the session-start git status banner; it can be out of date.
 
 ## Notes
 
@@ -218,11 +183,6 @@ after subsequent operations. Always run `git status -sb` first.
 - If the original branch had multiple commits and only some were captured
   in your reflog, the recovery is partial — pull `gh pr view N --json
   headRefOid` BEFORE resetting to capture the full upstream tip.
-- The `git push -u origin <branch>` reporting `* [new branch]` is the
-  EARLIEST detectable signal. If you see that message and the branch name
-  is generic, immediately `gh pr list --head <branch>` to check for
-  pre-existing PRs before continuing.
-
 ## Example
 
 Real session (2026-05-12, the-project-repo repo, Opus 4.7):
@@ -236,7 +196,9 @@ Real session (2026-05-12, the-project-repo repo, Opus 4.7):
    page`, decided to fix headline + side-stripes, did `git checkout -b
    feat/drivers-headline-and-stripe-removal origin/main` — collided
    with the upstream ref but git locally treated it as new.
-4. Committed `5107c97f` and pushed; got `* [new branch]`.
+4. Committed `5107c97f`; the remote branch ended up pointing at it. (The session's notes say
+   the push reported `* [new branch]`. A plain push cannot do that to a branch that still
+   exists, so how the ref was replaced is not known.)
 5. `gh pr create` returned "a pull request for branch X already exists:
    #761". `gh pr view 761` showed PR #761's title was still the chevron
    fix, but the only commit listed was `5107c97f` (the hijacker).

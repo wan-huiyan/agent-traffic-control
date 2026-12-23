@@ -60,8 +60,12 @@ import re
 import subprocess
 import sys
 
-# Suite directories whose runs are heavy enough to be worth serialising.
-SUITES = ("prototype", "server", "tracker", "docs", "stravart")
+# Suite directories whose runs are heavy enough to be worth serialising. These are
+# the author's own. Set LEG_GUARD_SUITES to yours, comma-separated (for example in
+# the "env" block of ~/.claude/settings.json); it replaces this list.
+DEFAULT_SUITES = ("prototype", "server", "tracker", "docs", "stravart")
+SUITES = tuple(s.strip() for s in os.environ.get("LEG_GUARD_SUITES", "").split(",")
+               if s.strip()) or DEFAULT_SUITES
 
 # What counts as STARTING a heavy leg, in the command WE are about to run.
 #
@@ -83,7 +87,7 @@ SUITES = ("prototype", "server", "tracker", "docs", "stravart")
 # This is a SMALL reader, not a shell. Where it cannot follow (an unterminated
 # quote, pathological nesting) it answers "starts nothing": the shell would
 # refuse the first, and a guard that misfires gets switched off, so it errs quiet.
-_SUITE_ALT = "|".join(SUITES)
+_SUITE_ALT = "|".join(map(re.escape, SUITES))
 _SUITE_RE = re.compile(r"\b(%s)\b" % _SUITE_ALT)
 _PYTHON_RE = re.compile(r"^python(\d+(\.\d+)*)?$", re.I)   # python, python3.12, Python
 _ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")

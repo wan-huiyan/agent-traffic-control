@@ -36,6 +36,9 @@ author: Claude Code
 version: 1.0.1
 date: 2026-08-04
 disable-model-invocation: true
+symptom_area: git
+symptom: "The pull request merged, but whole files or later commits are missing from `main`."
+first_step: "Before merging, check that `HEAD`, the branch and `origin/<branch>` are the same commit."
 ---
 
 # Subagent-driven session left commits stranded — branch ref froze while worktree HEAD advanced

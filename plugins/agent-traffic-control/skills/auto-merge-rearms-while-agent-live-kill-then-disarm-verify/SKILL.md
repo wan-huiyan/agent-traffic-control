@@ -19,6 +19,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-08-17
 disable-model-invocation: true
+symptom_area: pr
+symptom: "A pull request you disarmed merged anyway: the agent that opened it switched auto-merge back on."
+first_step: "Convert the pull request to a draft. A draft cannot be merged."
 ---
 
 # Auto-merge re-arms while its agent is live — kill, disarm, verify
