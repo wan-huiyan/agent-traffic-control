@@ -16,6 +16,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-05-08
 disable-model-invocation: true
+symptom_area: pr
+symptom: "`gh pr create` opened the pull request from the orchestrator's branch, not the feature branch."
+first_step: "Pass `--head` explicitly."
 ---
 
 # `gh pr create` from orchestration worktree picks wrong head branch

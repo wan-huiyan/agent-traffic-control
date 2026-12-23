@@ -8,6 +8,9 @@ description: |
 author: Claude Code
 version: 1.0.0
 date: 2026-08-07
+symptom_area: sub
+symptom: "You are about to send agents that will commit, and the prompt says each has its own worktree."
+first_step: "Check the dispatch call really sets `isolation: \"worktree\"`; prompt text creates nothing."
 ---
 # Agent isolation is a parameter, not a sentence in the prompt
 
@@ -157,11 +160,10 @@ Adjacent, and about the destructive-git side rather than the isolation side:
 — it already names "give it its own worktree" as a remedy; this skill is the pre-flight that
 checks you actually did.
 
-## Reference-only siblings in this toolkit
+## Related skills in this toolkit
 
-These carry `disable-model-invocation: true`. They never appear in the skill
-listing and the Skill tool refuses them, so the only way in is to open the file
-with Read when one of these matches what you are looking at.
+Most are hidden from the skill list (`disable-model-invocation: true`), so the Skill tool
+refuses them: open the file with Read when one matches what you are looking at.
 
 - [`subagent-driven-branch-ref-froze-stranded-commits`](../subagent-driven-branch-ref-froze-stranded-commits/SKILL.md) — "PR merged but half my work is missing" after one-subagent-per-task development
 - [`subagent-reports-complete-but-pr-unmerged`](../subagent-reports-complete-but-pr-unmerged/SKILL.md) — a subagent reported the task complete and the PR is still open

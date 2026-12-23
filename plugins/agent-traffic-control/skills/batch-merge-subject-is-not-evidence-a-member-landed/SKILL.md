@@ -16,6 +16,9 @@ version: 1.0.0
 date: 2026-09-11
 author: wan-huiyan
 disable-model-invocation: true
+symptom_area: pr
+symptom: "A batch commit names your pull request in its subject, so you are about to close it or delete its branch."
+first_step: "Compare the member's files with the target branch, file by file, before closing anything."
 ---
 # A Batch's Subject Naming a Member Is Not Evidence the Member Landed
 

@@ -15,6 +15,9 @@ version: 1.0.0
 date: 2026-11-30
 author: wan-huiyan
 disable-model-invocation: true
+symptom_area: git
+symptom: "Merging `main` into a batch branch conflicts in dozens of files."
+first_step: "Do not resolve it; rebuild the batch from current `main`, one member at a time."
 ---
 # A Stale Batch: Rebuild It From Its Members, Do Not Merge Main Into It
 

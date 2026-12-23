@@ -1,33 +1,21 @@
 ---
 name: stacked-pr-base-branch-deletion-auto-closes-dependent
+listing_tier: name-led
 description: |
-  Recover from the trap where deleting a base PR's branch auto-closes any open
-  dependent stacked PR, and the closed PR cannot be reopened or retargeted. Use
-  when: (1) you set up a stacked PR pair (PR2's `base` field = PR1's branch
-  instead of `main`), (2) you merged PR1 via squash, (3) PR1's remote branch
-  got deleted — via ANY route: `gh pr merge <N> --squash --delete-branch`,
-  `gh api -X DELETE refs/heads/<branch>`, or `gh pr merge` followed by separate
-  branch cleanup — (4) the dependent PR2 is now reported as `state: CLOSED`
-  even though you never closed it, (5) `gh pr reopen N` fails with
-  `Could not open the pull request`, (6) `gh pr edit N --base main` fails with
-  `Cannot change the base branch of a closed pull request`. The only recovery
-  for the stacked-PR case is to open a fresh PR from the same head branch with
-  base=main. **v1.2.0 (2026-05-19) adds the recoverable single-PR variant**:
-  if the deleted branch was the HEAD of a single, in-flight, NEVER-MERGED PR
-  (e.g. user deleted the branch after a failed merge attempt that returned
-  `GraphQL: Pull Request is not mergeable` because `mergeable: UNKNOWN`),
-  the PR closes with `mergedAt: null, mergeCommit: null` and is RECOVERABLE
-  via `git push origin <branch>` + `gh pr reopen <N>` — no fresh PR needed.
-  Root-cause prevention: never `gh api -X DELETE` a branch until
-  `gh pr view <N> --json state` reports exactly `MERGED`. Sister skill to
-  `gh-pr-merge-worktree-checkout-trap` (one upstream cause).
+  Before deleting a base branch in a stack, or when a dependent PR shows CLOSED and `gh pr reopen` fails.
 author: Claude Code
 version: 1.2.1
 date: 2026-05-19
-disable-model-invocation: true
+symptom_area: pr
+symptom: "A dependent pull request shows `CLOSED` after you deleted its base branch, and `gh pr reopen` fails."
+first_step: "Open a new pull request from the same head branch against `main`."
 ---
 
 # Stacked PR: Base-Branch Deletion Auto-Closes the Dependent PR
+
+## When to reach for this
+
+Recover from the trap where deleting a base PR's branch auto-closes any open dependent stacked PR, and the closed PR cannot be reopened or retargeted. Use when: (1) you set up a stacked PR pair (PR2's `base` field = PR1's branch instead of `main`), (2) you merged PR1 via squash, (3) PR1's remote branch got deleted — via ANY route: `gh pr merge <N> --squash --delete-branch`, `gh api -X DELETE refs/heads/<branch>`, or `gh pr merge` followed by separate branch cleanup — (4) the dependent PR2 is now reported as `state: CLOSED` even though you never closed it, (5) `gh pr reopen N` fails with `Could not open the pull request`, (6) `gh pr edit N --base main` fails with `Cannot change the base branch of a closed pull request`. The only recovery for the stacked-PR case is to open a fresh PR from the same head branch with base=main. **v1.2.0 (2026-05-19) adds the recoverable single-PR variant**: if the deleted branch was the HEAD of a single, in-flight, NEVER-MERGED PR (e.g. user deleted the branch after a failed merge attempt that returned `GraphQL: Pull Request is not mergeable` because `mergeable: UNKNOWN`), the PR closes with `mergedAt: null, mergeCommit: null` and is RECOVERABLE via `git push origin <branch>` + `gh pr reopen <N>` — no fresh PR needed. Root-cause prevention: never `gh api -X DELETE` a branch until `gh pr view <N> --json state` reports exactly `MERGED`. Sister skill to `gh-pr-merge-worktree-checkout-trap` (one upstream cause).
 
 ## Problem
 

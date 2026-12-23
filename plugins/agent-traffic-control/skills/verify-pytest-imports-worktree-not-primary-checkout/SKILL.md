@@ -15,6 +15,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-05-29
 disable-model-invocation: true
+symptom_area: wt
+symptom: "Tests in a worktree pass or fail as if your edits were not there."
+first_step: "Print where the package is imported from; an editable install may point at the main checkout."
 ---
 
 # Pytest editable-install resolves to primary checkout, not the worktree

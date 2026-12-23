@@ -95,12 +95,12 @@ PROFILES = {
     # sits 220 below the ceiling as a warning band. See HOW MUCH ROOM IS LEFT above --
     # if you change this number, change that paragraph in the same edit.
     "default": {"rich": 600, "short": 280, "name-led": 160,
-                "overrides": {"git-worktree": 300}, "target": 7780},
+                "overrides": {}, "target": 7780},
     # the tighter target for a model that only gets 6,000 chars of listing. NOT the
     # shipped slate -- v1.18.0 lands at 7,542 and does not meet this. Kept so the gap
     # is a command rather than a memory.
     "strict": {"rich": 430, "short": 200, "name-led": 120,
-               "overrides": {"git-worktree": 300}, "target": 5863},
+               "overrides": {}, "target": 5863},
 }
 
 # Boilerplate that belongs in the BODY. A description is resident in context on every

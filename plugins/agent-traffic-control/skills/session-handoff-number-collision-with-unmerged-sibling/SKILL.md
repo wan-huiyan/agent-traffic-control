@@ -31,6 +31,9 @@ author: Claude Code
 version: 1.1.0
 date: 2026-05-11
 disable-model-invocation: true
+symptom_area: claim
+symptom: "Two sessions wrote the same handoff number because neither had merged."
+first_step: "Check all branches for the highest number before writing."
 ---
 
 # Session-Handoff Number Collision With Unmerged Sibling

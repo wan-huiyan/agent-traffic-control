@@ -9,6 +9,9 @@ disable-model-invocation: true
 version: 1.0.0
 date: 2026-11-22
 author: wan-huiyan
+symptom_area: claim
+symptom: "A grant you wrote for another agent's exclusive window on a shared machine was refused or stopped."
+first_step: "Copy the field labels from the program that reads it, and post nothing while the window is live."
 ---
 # Granting a Peer a Window: Copy Its Parser, Then Stay Quiet
 

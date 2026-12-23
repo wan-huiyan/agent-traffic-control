@@ -8,6 +8,9 @@ disable-model-invocation: true
 version: 1.1.0
 date: 2026-12-12
 author: wan-huiyan
+symptom_area: other
+symptom: "A safety hook refuses a step the user asked for."
+first_step: "Stop. Say which guard refused what, and give the person the command to run."
 ---
 # A Guard Refuses a Step: Hand the Step to the Person, Do Not Route Around It
 

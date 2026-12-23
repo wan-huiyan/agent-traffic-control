@@ -13,6 +13,9 @@ disable-model-invocation: true
 author: Claude Code
 version: 1.0.0
 date: 2026-06-29
+symptom_area: wf
+symptom: "`API Error: Response stalled mid-stream` in a workflow agent doing heavy compute."
+first_step: "Move the fixed computation into a script and have the agent write files as it goes."
 ---
 
 # Move deterministic compute to a direct script; don't lose it to a stalling agent turn

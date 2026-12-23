@@ -5,6 +5,9 @@ description: |
   Before writing code for a GitHub issue another session might take, claim it with an assignee,
   a `wip` label and this session's id, so a sibling stops, even on the same login. Trigger on
   "pick up issue #N", "work through the open issues", "is anyone on this?". Not for filing.
+symptom_area: claim
+symptom: "Two sessions may be starting the same issue, even on the same GitHub login."
+first_step: "Run the claim script; start only if it prints `CLAIMED`."
 ---
 # GitHub issue claim coordination (assignee + label + session id)
 
@@ -180,11 +183,10 @@ gh issue list --label wip --state open --json number,title,assignees,updatedAt,u
 - **`feedback_pr_partial_close_phrasing.md`** — keeps GitHub's closing-keyword parser from auto-closing on partial PRs. Pairs with the partial-scope guardrail above.
 - **`merge-conflict-generated-files`** — resolves rebase conflicts when parallel PRs collide on generated output files; its "tracker + site regen" worked example is this exact shape. Downstream of a missed claim; if this skill runs, that one fires less often.
 
-## Reference-only siblings in this toolkit
+## Related skills in this toolkit
 
-These carry `disable-model-invocation: true`. They never appear in the skill
-listing and the Skill tool refuses them, so the only way in is to open the file
-with Read when one of these matches what you are looking at.
+Most are hidden from the skill list (`disable-model-invocation: true`), so the Skill tool
+refuses them: open the file with Read when one matches what you are looking at.
 
 - [`prep-pr-close-keyword-auto-closes-issue`](../prep-pr-close-keyword-auto-closes-issue/SKILL.md) — a prep/planning PR's `Closes #N` closed the issue before the work was done
 - [`executed-prompt-not-retired-sibling-redoes-it`](../executed-prompt-not-retired-sibling-redoes-it/SKILL.md) — an executed brief was not retired on both the file and its index, so a sibling session redid the work

@@ -18,6 +18,9 @@ disable-model-invocation: true
 author: Claude Code
 version: 1.2.0
 date: 2026-06-23
+symptom_area: git
+symptom: "`index.lock': File exists` comes back after you delete the lock."
+first_step: "Prove the lock is stale with `lsof`, then stop background git maintenance."
 ---
 
 # Recurring worktree `index.lock` from git auto-maintenance

@@ -1,12 +1,15 @@
 ---
 name: claude-code-projects-jsonl-worktree-fanout
-listing_tier: name-led
 description: |
   Find a prior session's transcript that `~/.claude/projects/<project>/` does not hold: each git
   worktree gets its own separately namespaced project directory.
 author: Claude Code
 version: 1.0.0
 date: 2026-05-28
+disable-model-invocation: true
+symptom_area: claim
+symptom: "An earlier session's transcript is not under `~/.claude/projects/` where you looked."
+first_step: "Search every directory for that project: each worktree gets its own."
 ---
 # Claude Code projects/ JSONL transcripts fan out across worktrees
 

@@ -17,9 +17,9 @@ applies to the skill listing.
    addresses — plus the **tracked** industry-vocabulary denylist in `.leakdomains`. A hit
    fails the check, and so does a missing `.leakdomains`. See *The two term files* below.
 4. `scripts/check_skill_routes.py` — the **route gate**: can the model get to a skill at all?
-   It also asserts that every **"N skills" claim above `## Version history`** in the README
-   equals the number of skill directories, and that **no markdown file cites a backticked
-   skill name that resolves to nothing**.
+   It also asserts that every **"N skills" claim** in the README and `docs/SKILLS.md` equals
+   the number of skill directories, that the symptom page is complete and current, and that
+   **no markdown file cites a backticked skill name that resolves to nothing**.
 5. `scripts/check_skill_tiers.py` — the **tier gate**: does the listing still fit, by policy?
 6. `scripts/check_release_parity.py` — a version claimed in `VERSION` or the changelog with no
    GitHub Release. Accepted holes live in `.release-parity-accepted`.
@@ -27,6 +27,9 @@ applies to the skill listing.
 8. `plugins/agent-traffic-control/hooks/resume-gate/tests` — the hook's pytest suite.
 9. `…/tests/mutation_check.py` — the **mutation check**: it breaks each of that hook's guards
    in turn and fails if the suite does not notice.
+10. The same two steps for `hooks/leg-guard`.
+11. `tests/claim` (the issue claim, against a stand-in `gh`) and `tests/repo` (the symptom page,
+    README links and the recorded hook transcripts).
 
 **No total is written here on purpose.** A hand-maintained count is right on the day it is
 typed and quietly wrong afterwards — this line said "six" for three releases while CI ran
@@ -35,10 +38,9 @@ nine, and the README's front page said 98 skills against a tree of 99 for four. 
 ### The route gate
 
 Most of this repo is reference-only (`disable-model-invocation: true`). Those skills never
-enter the listing and the Skill tool refuses them outright, so there are exactly two ways in:
-the user types the name, or a skill the model **has** retrieved names it in its body and the
-model opens the file. A reference-only skill that no *live* skill names is unreachable — on
-disk, in the README, and never opened.
+enter the listing and the Skill tool refuses them outright, so there are two ways in: the user
+types the name, or a skill the model **has** retrieved names it and the model opens the file.
+A reference-only skill that no *live* skill names is unreachable.
 
 Measured on 2026-08-07, before this gate existed: **57 of 77 reference-only skills were named
 by no live skill**, so the real retrieval surface was 41 of 98 rather than 98 of 98.
@@ -46,30 +48,32 @@ by no live skill**, so the real retrieval surface was 41 of 98 rather than 98 of
 ```bash
 python3 scripts/check_skill_routes.py .            # exit 0 = every skill reachable
 python3 scripts/check_skill_routes.py . --list     # per-skill live-inbound counts
+python3 scripts/build_symptom_index.py .           # rebuild the symptom page
 ```
 
-Four things fail it: an unreachable reference-only skill; a `../<name>/SKILL.md` link that
-does not resolve (a skill from *another* plugin is not at that path — name it in backticks,
-see v1.11.1); a skill with no README index row, or more than one; and a README front-page
-skill count that disagrees with the tree.
+### The symptom page
 
-**The count check is scoped to the header, above `## Version history`.** Changelog entries
-state what was true at the time and must keep their historical figures — there are 45 matches
-below that heading and a gate firing on those would be muted within a week. If the heading
-cannot be found the check *fails* rather than scanning the whole file.
+`skills/find-by-symptom/SYMPTOMS.md` is one table of "what you see / what to do / which skill",
+and the live skill `find-by-symptom` points at it, so a skill listed there is reachable. **Every
+hidden skill must be on it.** Add three one-line keys to the skill's frontmatter, then rebuild:
 
-Two things it refuses to do quietly. **Zero claims found is a failure, not a pass** — either
-the front page stopped stating a count or the check stopped finding it, and both need a human.
-And it **self-tests the pattern on every run**, because the claim it most needs to catch is the
-opening sentence, where a markdown link sits between the number and the noun:
-
-```
-A coordination toolkit of 99 [Claude Code](https://claude.com/claude-code) skills
+```yaml
+symptom_area: git        # git pr wt sub wf wait claim deploy other
+symptom: "`fatal: the exact message` or one plain sentence about what a person would see."
+first_step: "The first thing to do."
 ```
 
-A bare `\d+\s+skills` regex does not match that. Measured: the naive form finds 2 of the 3
-header claims and the one it drops is line 3 — so a gate built on it would have reported OK
-through the whole window in which the front page was wrong.
+Anything in backticks or double quotes inside `symptom` must appear in the skill, word for word.
+Never edit the page by hand; the check compares it with the skills.
+
+### The index and the counts
+
+`docs/SKILLS.md` holds one row per skill, in buckets. The route gate fails on a skill with no
+row or two, and on any "N skills", "N are listed" or "N are hidden" claim in `README.md` or
+`docs/SKILLS.md` that disagrees with the tree. The changelog is a separate file
+(`docs/CHANGELOG.md`) and is not scanned: its entries keep the figures that were true then.
+Zero counts found is a failure, not a pass, and the pattern tests itself on every run because
+a markdown link can sit between the number and the noun.
 
 ### Citing a skill that is not in this repo
 
@@ -251,7 +255,7 @@ is what decides whether its description is certain to be read or merely might be
 
 | class | ceiling | who | why |
 |---|---|---|---|
-| `rich` | 600 (`git-worktree` 300) | has a usage record | admitted regardless of size, so the description is what actually drives selection — spend characters here |
+| `rich` | 600 | has a usage record | admitted regardless of size, so the description is what actually drives selection — spend characters here |
 | `short` | 280 | zero usage, name does not state the moment | invisible today; length only decides whether it can ever fit leftover slack |
 | `name-led` | 160 | zero usage, name already states the moment | one sentence expanding the name |
 
@@ -266,16 +270,16 @@ python3 scripts/check_skill_tiers.py . --bytes-per-token 3    # the tighter budg
 python3 scripts/check_skill_tiers.py . --profile strict       # the 6,000-char target
 ```
 
-**A new skill starts reference-only** (`disable-model-invocation: true`) **and is named
-from the body of the live skill that owns its moment**, so it is reachable from day one
-without costing the listing anything. Promote it only when it earns a class, and say what
-it displaces.
+**A new skill starts reference-only** (`disable-model-invocation: true`) **with its three
+symptom keys**, so it is on the symptom page from day one without costing the listing anything.
+Promote it only when it earns a class, and say what it displaces.
+
+**The character figures above are from v1.18.0.** Since v1.59.0 the listing is much smaller
+(21 live skills); run the gate for today's total.
 
 **The strict profile does not pass today, deliberately.** It models a model given only
-6,000 chars of listing (rich ≤430, short ≤200, name-led ≤120; target 5,863). The shipped
-slate is 7,542, so `--profile strict` exits 1 and prints the exact gap — 19 descriptions
-over their tighter ceiling. It is a target for a future pass, not a claim about today, and
-it is a command rather than a memory. CI runs the default profile only.
+6,000 chars of listing (rich ≤430, short ≤200, name-led ≤120). Some descriptions are over
+those tighter ceilings, and `--profile strict` prints which. CI runs the default profile only.
 
 **One check in that gate is not about size at all.** A SKILL.md whose frontmatter has no
 closing `---` on its own line is **dropped from the vendored gate's census without any

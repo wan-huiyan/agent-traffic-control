@@ -13,6 +13,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-05-12
 disable-model-invocation: true
+symptom_area: git
+symptom: "`! [rejected]` with `(fetch first)` on a branch you thought was new, or another author's pull request now shows your commit."
+first_step: "Do not force. Pick a new branch name; if already forced, ask the user before restoring the old commit."
 ---
 
 # PR-Hijack via Stale Worktree Branch Ref

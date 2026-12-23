@@ -30,6 +30,9 @@ author: Claude Code
 version: 1.2.0
 date: 2026-05-29
 disable-model-invocation: true
+symptom_area: pr
+symptom: "An issue is closed although the work was never done; a planning pull request said \"closes #N\"."
+first_step: "Reopen the issue and remove closing keywords from planning pull requests."
 ---
 
 # Prep PR close-keyword auto-closes issue prematurely

@@ -29,6 +29,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-05-29
 disable-model-invocation: true
+symptom_area: sub
+symptom: "A review agent marks a finding blocking and cites exact line numbers or call counts you do not recognise."
+first_step: "Check each cited number and name with grep before acting on the severity."
 ---
 
 # Code-Review Subagents Fabricate Specific Evidence to Inflate Severity

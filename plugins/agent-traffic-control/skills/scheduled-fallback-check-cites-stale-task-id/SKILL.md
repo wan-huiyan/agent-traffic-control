@@ -23,6 +23,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-09-17
 disable-model-invocation: true
+symptom_area: wait
+symptom: "A scheduled check or peer asks about a background task id from an earlier run."
+first_step: "Find what is running now before acting on the id."
 ---
 
 # Scheduled fallback check cites a stale, superseded task ID

@@ -14,6 +14,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-06-27
 disable-model-invocation: true
+symptom_area: other
+symptom: "\"no parseable JSON\" or cut-off JSON from a model writing Chinese, Japanese or Korean, when the English prompt worked."
+first_step: "Give about twice the English output limit and check the model's own cap."
 ---
 
 # Long CJK structured output truncates JSON — budget ~2× tokens, and salvage the rest

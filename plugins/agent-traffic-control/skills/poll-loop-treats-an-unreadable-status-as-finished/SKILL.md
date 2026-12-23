@@ -1,25 +1,20 @@
 ---
 name: poll-loop-treats-an-unreadable-status-as-finished
+listing_tier: name-led
 description: |
-  You are watching a long-running job you dispatched — a hosted batch
-  execution, a remote build, a queued run — by asking its API for status on a
-  loop, and the loop decides "finished" by pulling one field out of the reply
-  and testing that the field is not empty. An error line, a fallback token or a
-  truncated reply is also not empty, and `cut` without `-s` hands a
-  delimiter-free line back whole whatever field you asked for — so the test
-  passes on a reply that carries no status at all. Use when a
-  watch loop reports done and you are about to act on it — report the work
-  complete, cancel a sibling, delete the inputs, start the next stage — when
-  the machine slept or the session resumed mid-watch, or when a status reading
-  disagrees with how long the work should have taken. Parse a completion fact,
-  keep UNKNOWN as its own state, and re-read the source before an
-  irreversible act.
+  Before acting on a watch loop that says a job is done, or when writing one that asks an API or CLI for status.
 version: 1.0.0
 date: 2026-09-17
 author: wan-huiyan
-disable-model-invocation: true
+symptom_area: wait
+symptom: "A watch loop says a job is done, but the reply was an error line or cut short."
+first_step: "Accept only a named final state; treat anything else as unknown."
 ---
 # A Poll Loop Treats an Unreadable Status as Finished
+
+## When to reach for this
+
+You are watching a long-running job you dispatched — a hosted batch execution, a remote build, a queued run — by asking its API for status on a loop, and the loop decides "finished" by pulling one field out of the reply and testing that the field is not empty. An error line, a fallback token or a truncated reply is also not empty, and `cut` without `-s` hands a delimiter-free line back whole whatever field you asked for — so the test passes on a reply that carries no status at all. Use when a watch loop reports done and you are about to act on it — report the work complete, cancel a sibling, delete the inputs, start the next stage — when the machine slept or the session resumed mid-watch, or when a status reading disagrees with how long the work should have taken. Parse a completion fact, keep UNKNOWN as its own state, and re-read the source before an irreversible act.
 
 ## Problem
 

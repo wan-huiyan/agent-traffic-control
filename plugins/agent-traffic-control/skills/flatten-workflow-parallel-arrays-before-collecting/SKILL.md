@@ -17,6 +17,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-06-04
 disable-model-invocation: true
+symptom_area: wf
+symptom: "A review workflow reports \"0 confirmed / 0 refuted\" although its verify agents ran."
+first_step: "Your collector drops array-shaped results; handle both shapes."
 ---
 
 # Workflow pipeline(): a stage returning parallel() is a bare array the collector silently drops

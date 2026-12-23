@@ -20,6 +20,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-04-24
 disable-model-invocation: true
+symptom_area: wt
+symptom: "`pytest` exits 4 with \"file or directory not found\" in a worktree at an old commit."
+first_step: "Pass only the test folders that exist at that commit."
 ---
 
 # Worktree historical test replay — missing dirs

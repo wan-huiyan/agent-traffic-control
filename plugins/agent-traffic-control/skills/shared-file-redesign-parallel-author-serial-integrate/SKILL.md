@@ -1,6 +1,5 @@
 ---
 name: shared-file-redesign-parallel-author-serial-integrate
-listing_tier: rich
 description: |
   Writing the next session's prompts for several remaining slices that ALL edit one hot file — a
   template, a central view, one stylesheet block — so the usual "split only if the file sets are
@@ -12,6 +11,10 @@ description: |
 author: Claude Code
 version: 1.1.0
 date: 2026-06-04
+disable-model-invocation: true
+symptom_area: claim
+symptom: "Several planned slices all edit one file."
+first_step: "Let them be written in parallel and merge them one at a time, lowest risk first."
 ---
 # Shared-file redesign: parallel-author, serial-integrate
 

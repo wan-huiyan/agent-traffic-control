@@ -20,6 +20,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-05-26
 disable-model-invocation: true
+symptom_area: claim
+symptom: "Writing a handoff, `git` says the branch already exists or is checked out elsewhere."
+first_step: "Look for the earlier run's branch, worktree and pull request before making new ones."
 ---
 
 # /session-handoff pre-flight: detect prior orphan branch + PR before writing a new handoff doc

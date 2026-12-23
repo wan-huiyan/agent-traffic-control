@@ -21,6 +21,9 @@ author: Claude Code
 version: 1.1.1
 date: 2026-06-08
 disable-model-invocation: true
+symptom_area: pr
+symptom: "`gh pr merge` says to add the `--auto` flag and resolve conflicts, although you just pushed a clean resolution."
+first_step: "Read `mergeStateStatus` first; `UNSTABLE` is not a conflict. Do not delete the branch until the pull request is merged."
 ---
 
 # `gh pr merge` UNSTABLE state + branch-delete recovery

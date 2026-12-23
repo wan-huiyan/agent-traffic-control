@@ -1,35 +1,21 @@
 ---
 name: subagent-reports-complete-but-pr-unmerged
+listing_tier: name-led
 description: |
-  Catch the systematic gap between sub-agent "completed" status and the
-  actual end state of a PR-merge orchestration task. Use when: (1) you've
-  dispatched multiple parallel sub-agents (general-purpose or specialist)
-  to open + review + merge PRs, (2) the parent receives `<task-notification>`
-  with `status: completed` but the sub-agent's last action was waiting on
-  CI, addressing a review finding, or pushing a rebased branch, (3) you're
-  tempted to mark the parent task done based on the completion notification
-  alone, (4) the parent has a TaskList tracking PR closure and you'd
-  silently leave PRs OPEN. Root cause: sub-agents naturally terminate when
-  they've kicked off the last asynchronous step (CI watcher, push command,
-  reviewer dispatch), even if their brief required them to wait for that
-  step's terminal state and then perform a follow-up (label, merge,
-  delete-branch). The completion notification reflects sub-agent CONTEXT
-  exhaustion, not orchestration COMPLETION. Observed 4/4 in one session.
-  Fix: parent always runs a "verify PR state" check on each sub-agent
-  completion — query `gh pr view <num>` for state/mergedAt/checks, finish
-  the missing step (poll CI, add label, squash-merge, delete-branch) before
-  marking the parent task done. Brief sub-agents to be more disciplined
-  but DON'T trust them; treat sub-agent "completed" as "handed off to
-  parent for finalization." Sister skills: `superpowers:subagent-driven-development`
-  (workflow), `subagent-pre-existing-misattribution`,
-  `subagent-bash-cd-wrong-worktree`.
+  An agent says completed and its job was to open or merge a pull request: check the PR before marking anything done.
 author: Claude Code
 version: 1.0.0
 date: 2026-05-08
-disable-model-invocation: true
+symptom_area: sub
+symptom: "An agent says completed, but its pull request is still open."
+first_step: "Run `gh pr view <num> --json state,mergedAt` before marking anything done."
 ---
 
 # Sub-Agent Reports "Completed" While PR Is Still OPEN
+
+## When to reach for this
+
+Catch the systematic gap between sub-agent "completed" status and the actual end state of a PR-merge orchestration task. Use when: (1) you've dispatched multiple parallel sub-agents (general-purpose or specialist) to open + review + merge PRs, (2) the parent receives `<task-notification>` with `status: completed` but the sub-agent's last action was waiting on CI, addressing a review finding, or pushing a rebased branch, (3) you're tempted to mark the parent task done based on the completion notification alone, (4) the parent has a TaskList tracking PR closure and you'd silently leave PRs OPEN. Root cause: sub-agents naturally terminate when they've kicked off the last asynchronous step (CI watcher, push command, reviewer dispatch), even if their brief required them to wait for that step's terminal state and then perform a follow-up (label, merge, delete-branch). The completion notification reflects sub-agent CONTEXT exhaustion, not orchestration COMPLETION. Observed 4/4 in one session. Fix: parent always runs a "verify PR state" check on each sub-agent completion — query `gh pr view <num>` for state/mergedAt/checks, finish the missing step (poll CI, add label, squash-merge, delete-branch) before marking the parent task done. Brief sub-agents to be more disciplined but DON'T trust them; treat sub-agent "completed" as "handed off to parent for finalization." Sister skills: `superpowers:subagent-driven-development` (workflow), `subagent-pre-existing-misattribution`, `subagent-bash-cd-wrong-worktree`.
 
 ## Problem
 

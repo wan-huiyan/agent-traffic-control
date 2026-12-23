@@ -22,6 +22,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-08-17
 disable-model-invocation: true
+symptom_area: wf
+symptom: "Something changed and a running workflow agent cannot be told."
+first_step: "Check its output against the new fact; next time use a plain subagent when the premise may move."
 ---
 
 # A workflow agent has no address — check its output, not its brief

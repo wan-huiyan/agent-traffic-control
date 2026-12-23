@@ -17,6 +17,9 @@ version: 1.0.0
 date: 2026-09-17
 author: wan-huiyan
 disable-model-invocation: true
+symptom_area: wait
+symptom: "A wait loop never ends, or a process search says busy when nothing is running."
+first_step: "Print what matched with `pgrep -fl`; a shell that only mentions the words is not the job."
 ---
 # A Process Search Matches Shells That Only Mention the Words
 

@@ -15,6 +15,9 @@ author: Claude Code
 version: 1.3.0
 date: 2026-11-22
 disable-model-invocation: true
+symptom_area: wf
+symptom: "`subagent completed without calling StructuredOutput` or a `TypeError` kills the whole workflow."
+first_step: "Catch errors around single agent calls and pass arguments as real JSON values."
 ---
 
 # Workflow: a standalone schema agent crashes the whole run; and args arrives as a string

@@ -11,6 +11,9 @@ disable-model-invocation: true
 version: 1.0.0
 date: 2026-11-22
 author: wan-huiyan
+symptom_area: git
+symptom: "Soon after a commit: `fatal: unable to read <sha>`, \"It has been rescheduled\", or a branch used by an `autodocs-*` worktree."
+first_step: "A post-commit hook is still running in the background. Wait for it, then follow the recovery table."
 ---
 # Recover From an Async Post-Commit Hook
 

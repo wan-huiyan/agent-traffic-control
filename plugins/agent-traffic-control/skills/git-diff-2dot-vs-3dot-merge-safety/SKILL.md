@@ -1,12 +1,15 @@
 ---
 name: git-diff-2dot-vs-3dot-merge-safety
-listing_tier: name-led
 description: |
   Two-dot `git diff origin/main..branch` reports files `main` gained after you branched as
   your deletions; three-dot uses the merge base and shows only real ones.
 author: Claude Code
 version: 1.2.0
 date: 2026-05-01
+disable-model-invocation: true
+symptom_area: git
+symptom: "`git diff origin/main..branch` shows your branch deleting files it never touched."
+first_step: "Use three dots: `origin/main...branch`."
 ---
 
 # Git Diff 2-dot vs 3-dot — Merge Safety Assessment

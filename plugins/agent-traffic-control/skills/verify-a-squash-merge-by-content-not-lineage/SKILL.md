@@ -1,21 +1,26 @@
 ---
 name: verify-a-squash-merge-by-content-not-lineage
+listing_tier: name-led
 description: |
-  After a squash merge, git reports something alarming about work that did land. Use when
-  `git merge-base --is-ancestor <sha> main` says MISSING though the content checks pass,
-  `gh pr merge --squash` prints far more files or `create mode` lines than your PR touched,
-  `git pull` or `git checkout main` fails with "untracked working tree files would be
-  overwritten", or `git branch -d` refuses a merged branch. Not for work that truly missed
-  the squash.
-disable-model-invocation: true
+  After a squash merge git says your work is missing, refuses `branch -d`, or reports untracked files, although the change may well have landed.
 version: 1.0.0
 date: 2026-11-22
 author: wan-huiyan
+symptom_area: git
+symptom: "After a squash merge: `git branch -d` refuses the branch, `git merge-base --is-ancestor` says it is missing, or `untracked working tree files would be overwritten`."
+first_step: "Read the squash commit's files; history checks cannot see squashed work."
 ---
 # Verify a Squash Merge by Content, Not Lineage
 
 Merged from: squash-merge-content-preservation-vs-ancestor-check,
 gh-pr-merge-squash-stdout-shows-sibling-files-as-created, git-pull-after-squash-merge.
+
+## When to reach for this
+
+After a squash merge, git reports something alarming about work that did land. Use when `git merge-base --is-ancestor <sha> main` says MISSING though the content checks pass, `gh pr merge --squash` prints far more files or `create mode` lines than your PR touched, `git pull` or `git checkout main` fails with "untracked working tree files would be overwritten", or `git branch -d` refuses a merged branch. Not for work that truly missed the squash.
+
+If the content check shows the work is **not** on `main`, read
+[`reland-work-that-missed-a-squash-merge`](../reland-work-that-missed-a-squash-merge/SKILL.md).
 
 ## Problem
 

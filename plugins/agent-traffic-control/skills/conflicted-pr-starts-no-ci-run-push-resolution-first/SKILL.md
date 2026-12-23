@@ -25,6 +25,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-09-17
 disable-model-invocation: true
+symptom_area: pr
+symptom: "A pull request with a conflict gets no new CI run; the newest run is old and still red."
+first_step: "Ask git with `git merge-tree`, resolve, push, then read the new run."
 ---
 
 # A Conflicted PR Starts No CI Run — Push the Resolution First

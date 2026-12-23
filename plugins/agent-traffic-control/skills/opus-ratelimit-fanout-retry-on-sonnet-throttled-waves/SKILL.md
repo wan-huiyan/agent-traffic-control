@@ -14,6 +14,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-06-08
 disable-model-invocation: true
+symptom_area: wf
+symptom: "A fan-out mostly dies with \"Server is temporarily limiting requests (not your usage limit)\"."
+first_step: "Run the missing ones again in small waves, on a smaller model if it is enough for the task."
 ---
 
 # Opus rate-limit on a fan-out → retry on Sonnet, throttled into waves

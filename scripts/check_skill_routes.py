@@ -22,16 +22,20 @@ WHY THIS EXISTS
 
 WHAT IT CHECKS
     1. reachability -- every reference-only skill is named in the body of at
-       least one live skill.
+       least one live skill, or on the SYMPTOMS.md page that a live skill's
+       body links to (that skill's folder, so it ships with the plugin).
     2. links        -- every `../<name>/SKILL.md` relative link resolves. A link
        to a skill that ships in a DIFFERENT plugin is dead on a plugin install
        (see v1.11.1); name those in backticks instead of linking them.
-    3. README rows  -- every skill has exactly one index row, and no row points
-       at a directory that does not exist.
-    4. README count -- every "N skills" claim ABOVE `## Version history` equals
-       the number of skill directories.
+    3. index rows   -- every skill has exactly one row in docs/SKILLS.md, and no
+       row points at a directory that does not exist.
+    4. counts       -- every "N skills" claim in README.md and docs/SKILLS.md
+       equals the number of skill directories, and every "N are listed" /
+       "N are hidden" claim there equals the live / reference-only count.
     5. citations    -- no markdown file cites a backticked skill-shaped name that
        resolves to nothing, unless it is recorded in `.skill-citations-accepted`.
+    6. symptom page -- every hidden skill is on it, it matches the skills it is
+       generated from, and the messages it quotes are in those skills.
 
     Body text costs nothing in the skill listing, so 1 is free to satisfy.
 
@@ -74,7 +78,11 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from build_symptom_index import page_problems  # noqa: E402
+
 SKILLS_REL = "plugins/agent-traffic-control/skills"
+INDEX_REL = "docs/SKILLS.md"
 
 
 def split_frontmatter(text: str) -> str:
@@ -120,34 +128,37 @@ def inbound_from_live(skills: dict) -> dict:
     for src, v in skills.items():
         if v["disabled"]:
             continue
+        said = v["body"]
+        page = os.path.join(os.path.dirname(v["path"]), "SYMPTOMS.md")
+        if "](SYMPTOMS.md)" in said and os.path.isfile(page):
+            with open(page, encoding="utf-8") as fh:
+                said += fh.read()
         for tgt in skills:
-            if tgt != src and pat[tgt].search(v["body"]):
+            if tgt != src and pat[tgt].search(said):
                 inbound[tgt].append(src)
     return inbound
 
 
 # --------------------------------------------------------------------------- #
-# 4. README front-page skill count
+# 4. published skill counts
 # --------------------------------------------------------------------------- #
-CHANGELOG_HEADING = re.compile(r"^##\s+Version history\s*$", re.M)
+COUNTED_FILES = ("README.md", INDEX_REL)
 
-# Tolerates markdown links BETWEEN the number and the noun. The front page's first
-# sentence reads "A coordination toolkit of 99 [Claude Code](https://…) skills", and
-# a bare `\d+\s+skills` regex does not match it -- the most-read line in the repo and
-# the exact claim this check exists for. Measured on the real README: the naive form
-# finds 2 of the 3 header claims and the one it drops is line 3.
+# Tolerates markdown links BETWEEN the number and the noun. The front page once
+# read "A coordination toolkit of 99 [Claude Code](https://…) skills", and a bare
+# `\d+\s+skills` regex does not match that -- the most-read line in the repo.
 COUNT_CLAIM = re.compile(r"\b(\d+)\s+(?:\[[^\]]*\]\([^)]*\)\s+)*skills?\b")
+TIER_CLAIM = re.compile(r"\b(\d+)\s+are\s+(listed|hidden)\b")
 
 
 def count_claim_self_test() -> bool:
     """Prove the pattern still sees BOTH forms before trusting its silence.
 
-    Zero matches in the header is reported as a failure, which covers a header that
-    stopped stating a count. It does NOT cover a pattern edit that quietly stops
-    matching the LINKED form while still matching the two bare ones -- that would
-    leave the front page's first sentence ungated while every message still read OK.
-    A self-test whose fixture cannot distinguish the broken version is not a test,
-    so both forms are asserted on every run.
+    Zero matches is reported as a failure, which covers a page that stopped
+    stating a count. It does NOT cover a pattern edit that quietly stops
+    matching the LINKED form while still matching the bare one. A self-test
+    whose fixture cannot distinguish the broken version is not a test, so both
+    forms are asserted on every run.
     """
     linked = "A coordination toolkit of 42 [Claude Code](https://x.y/z) skills — plus"
     bare = "one shot, gets all 42 skills"
@@ -155,47 +166,42 @@ def count_claim_self_test() -> bool:
             and [m.group(1) for m in COUNT_CLAIM.finditer(bare)] == ["42"])
 
 
-def check_readme_count(root: str, n_skills: int) -> bool:
-    """Every "N skills" claim above the changelog must equal the real count.
+def check_counts(root: str, n_all: int, n_live: int) -> bool:
+    """Every count published in the README and the index must be the real one.
 
-    Scoped to the header on purpose: changelog entries state what was true at the
-    time and must keep their historical figures. There are 45 such matches below the
-    heading, and a gate that fired on those is a gate that gets muted.
+    The changelog is a separate file and is not scanned: its entries state what
+    was true at the time.
     """
-    path = os.path.join(root, "README.md")
-    if not os.path.isfile(path):
-        print("\n  README COUNT — README.md not found, so the front-page count "
-              "cannot be checked")
-        return False
     if not count_claim_self_test():
-        print("\n  README COUNT — the pattern SELF-TEST failed: it no longer matches "
-              "the\n  linked form `N [text](url) skills`. Its silence on the README "
-              "means nothing\n  until that is fixed.")
+        print("\n  COUNTS — the pattern SELF-TEST failed: it no longer matches "
+              "the\n  linked form `N [text](url) skills`. Its silence means nothing "
+              "until that is fixed.")
         return False
-    with open(path, encoding="utf-8") as fh:
-        text = fh.read()
-    parts = CHANGELOG_HEADING.split(text, maxsplit=1)
-    if len(parts) < 2:
-        print("\n  README COUNT — no `## Version history` heading, so the header "
-              "cannot be told\n  apart from the changelog. Refusing to scan the whole "
-              "file: every historical\n  figure would read as a failure.")
-        return False
-    claims = [(i, m.group(1))
-              for i, line in enumerate(parts[0].split("\n"), start=1)
-              for m in COUNT_CLAIM.finditer(line)]
-    if not claims:
-        print("\n  README COUNT — no `N skills` claim found above the changelog. "
-              "Either the front\n  page stopped stating a count or this check stopped "
-              "finding it; both need a human.")
-        return False
-    wrong = [(i, v) for i, v in claims if int(v) != n_skills]
-    if wrong:
-        print(f"\n  README COUNT ({len(wrong)} of {len(claims)} claim(s) wrong)")
-        for i, v in wrong:
-            print(f"    · README.md:{i} claims {v} skills; the tree has {n_skills}")
-        return False
-    print(f"  readme count  OK — {len(claims)} front-page claim(s), all {n_skills}")
-    return True
+    want = {"listed": n_live, "hidden": n_all - n_live}
+    ok, total = True, 0
+    for rel in COUNTED_FILES:
+        path = os.path.join(root, rel)
+        if not os.path.isfile(path):
+            print(f"\n  COUNTS — {rel} not found, so its counts cannot be checked")
+            return False
+        with open(path, encoding="utf-8") as fh:
+            lines = fh.read().split("\n")
+        claims = [(i, int(m.group(1)), n_all, "skills")
+                  for i, line in enumerate(lines, 1) for m in COUNT_CLAIM.finditer(line)]
+        if not claims:
+            print(f"\n  COUNTS — no `N skills` claim found in {rel}. Either it stopped "
+                  f"stating\n  a count or this check stopped finding it.")
+            ok = False
+        claims += [(i, int(m.group(1)), want[m.group(2)], m.group(2))
+                   for i, line in enumerate(lines, 1) for m in TIER_CLAIM.finditer(line)]
+        total += len(claims)
+        for i, got, real, what in claims:
+            if got != real:
+                print(f"\n  COUNTS — {rel}:{i} claims {got} ({what}); the tree has {real}")
+                ok = False
+    if ok:
+        print(f"  counts        OK — {total} published claim(s) match the tree")
+    return ok
 
 
 # --------------------------------------------------------------------------- #
@@ -452,18 +458,18 @@ def main() -> int:
         print(f"  links         OK — every ../<name>/SKILL.md link resolves")
 
     # 3. README index rows
-    readme_path = os.path.join(root, "README.md")
+    index_path = os.path.join(root, INDEX_REL)
     rows = collections.Counter()
-    if os.path.isfile(readme_path):
+    if os.path.isfile(index_path):
         rows = collections.Counter(re.findall(
-            r"\(plugins/agent-traffic-control/skills/([a-z0-9-]+)/\)",
-            open(readme_path, encoding="utf-8").read()))
+            r"\(\.\./plugins/agent-traffic-control/skills/([a-z0-9-]+)/\)",
+            open(index_path, encoding="utf-8").read()))
     missing = [n for n in skills if rows[n] == 0]
     dangling = [n for n in rows if n not in skills]
     duped = sorted(n for n, c in rows.items() if c > 1)
     if missing or dangling or duped:
         failed = True
-        print(f"\n  README INDEX")
+        print(f"\n  SKILL INDEX ({INDEX_REL})")
         for n in missing:
             print(f"    · no row: {n}")
         for n in dangling:
@@ -471,15 +477,26 @@ def main() -> int:
         for n in duped:
             print(f"    · {rows[n]} rows (want exactly 1): {n}")
     else:
-        print(f"  readme rows   OK — {len(skills)} skills, exactly one index row each")
+        print(f"  index rows    OK — {len(skills)} skills, exactly one row each")
 
-    # 4. README front-page count
-    if not check_readme_count(root, len(skills)):
+    # 4. published counts
+    if not check_counts(root, len(skills), len(live)):
         failed = True
 
     # 5. dangling skill citations
     if not check_citations(root, skills):
         failed = True
+
+    # 6. the symptom page
+    problems = page_problems(root)
+    if problems:
+        failed = True
+        print(f"\n  SYMPTOM PAGE ({len(problems)})")
+        for line in problems:
+            print(f"    · {line}")
+    else:
+        print(f"  symptom page  OK — all {len(ref)} hidden skills are on it, and it "
+              f"is current")
 
     if a.list:
         print("\n  live-inbound counts (0 on a reference-only skill is a failure):")

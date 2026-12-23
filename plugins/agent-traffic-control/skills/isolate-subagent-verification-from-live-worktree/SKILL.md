@@ -21,6 +21,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-08-05
 disable-model-invocation: true
+symptom_area: sub
+symptom: "A verification agent's test total does not match the same command run before or after."
+first_step: "It ran in the tree you were editing; give it a detached checkout of one commit."
 ---
 
 # A verifying agent in your live worktree measures your uncommitted work

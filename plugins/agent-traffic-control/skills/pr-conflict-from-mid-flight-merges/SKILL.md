@@ -12,6 +12,9 @@ description: |
 author: Claude Code
 version: 1.1.3
 date: 2026-04-27
+symptom_area: pr
+symptom: "\"This branch has conflicts that must be resolved\" on a pull request that was clean when opened."
+first_step: "Find which commits already landed, then rebase the rest and push with lease."
 ---
 # PR Conflict from Mid-Flight Merges
 
@@ -215,11 +218,10 @@ Step 7: `git push --force-with-lease` succeeded, `gh pr edit` refreshed the body
 - gh CLI mergeStateStatus reference:
   https://docs.github.com/en/graphql/reference/enums#mergestatestatus
 
-## Reference-only siblings in this toolkit
+## Related skills in this toolkit
 
-These carry `disable-model-invocation: true`. They never appear in the skill
-listing and the Skill tool refuses them, so the only way in is to open the file
-with Read when one of these matches what you are looking at.
+Most are hidden from the skill list (`disable-model-invocation: true`), so the Skill tool
+refuses them: open the file with Read when one matches what you are looking at.
 
 - [`verify-a-squash-merge-by-content-not-lineage`](../verify-a-squash-merge-by-content-not-lineage/SKILL.md) — checking whether an upstream commit survived a propagation PR (ancestry says no, content says yes), or `gh pr merge --squash` printing far more files than your PR touched
 - [`reland-work-that-missed-a-squash-merge`](../reland-work-that-missed-a-squash-merge/SKILL.md) — commits pushed to an open PR branch never reached main because it was squash-merged between pushes

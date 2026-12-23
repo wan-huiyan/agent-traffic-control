@@ -16,6 +16,9 @@ version: 1.0.0
 date: 2026-09-11
 author: wan-huiyan
 disable-model-invocation: true
+symptom_area: pr
+symptom: "Someone quotes a CI saving from skipping a job on pull requests."
+first_step: "Find every trigger that still runs that job (merge, push, nightly) before pricing the saving."
 ---
 # Skipping a CI Leg Moves Its Minutes, It Does Not Delete Them
 

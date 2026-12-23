@@ -10,6 +10,9 @@ disable-model-invocation: true
 version: 1.0.0
 date: 2026-11-22
 author: wan-huiyan
+symptom_area: git
+symptom: "A fixed bug is back after the merge, or the squash commit holds only your first commit."
+first_step: "Compare your branch with `main` by content and open a new pull request for what is missing."
 ---
 # Re-land Work That Missed a Squash Merge
 

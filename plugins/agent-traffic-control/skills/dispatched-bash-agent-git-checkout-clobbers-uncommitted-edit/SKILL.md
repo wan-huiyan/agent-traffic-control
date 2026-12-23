@@ -1,33 +1,21 @@
 ---
 name: dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit
+listing_tier: short
 description: |
-  A verification/review/audit subagent YOU dispatched (Workflow agents, Explore,
-  general-purpose, code-reviewer — anything with Bash) runs a file-level
-  `git checkout <path>` / `git restore <path>` / `git stash` to compare your work
-  against HEAD, and silently REVERTS your uncommitted working-tree edit in the
-  shared worktree. The agent then reports that edit as "missing / not persisted /
-  blocker", and sibling agents pile onto the phantom. Use when: (1) a review or
-  verification agent reports a file/entry/line you KNOW you just wrote is "missing",
-  "not in the file", "not persisted", or "only in the diff not the file"; (2) its
-  evidence cites "a subsequent git checkout shows…" or "git diff shows it but the
-  working tree doesn't"; (3) a harness "file was modified, either by the user or by
-  a linter" reminder names a file you edited but didn't touch since; (4) your own
-  passing test suite REQUIRES the thing the agent says is missing (the decisive
-  tell — if tests that need it passed, it WAS there). Prevention: commit (or stash
-  to your own ref) BEFORE dispatching Bash-capable agents onto a shared worktree.
-  ALSO covers the SELF-INFLICTED variant: YOU run `git checkout -- <file>` / `git
-  restore <file>` to RESTORE a source file after a mutation test (deliberately
-  breaking a guard to prove a test reddens, then reverting) — but the file had
-  UNCOMMITTED edits you needed to keep, so the checkout silently discards them and
-  reintroduces failures. Safe only when the file is clean-vs-HEAD; if it has
-  uncommitted edits, back up with `cp` (restore from the copy) or `git stash`.
+  A review or audit agent with shell access says your edit is missing, or before sending one into a worktree with uncommitted work: its git checkout, restore or stash can revert your file.
 author: Claude Code
 version: 1.1.0
 date: 2026-06-08
-disable-model-invocation: true
+symptom_area: sub
+symptom: "A review agent reports your edit as \"missing\" or \"not persisted\" although you just wrote it."
+first_step: "Run `git status --short`; an agent's `git checkout` or `git restore` may have reverted it. Re-apply it and commit."
 ---
 
 # A dispatched Bash agent's `git checkout` reverts your uncommitted worktree edit
+
+## When to reach for this
+
+A verification/review/audit subagent YOU dispatched (Workflow agents, Explore, general-purpose, code-reviewer — anything with Bash) runs a file-level `git checkout <path>` / `git restore <path>` / `git stash` to compare your work against HEAD, and silently REVERTS your uncommitted working-tree edit in the shared worktree. The agent then reports that edit as "missing / not persisted / blocker", and sibling agents pile onto the phantom. Use when: (1) a review or verification agent reports a file/entry/line you KNOW you just wrote is "missing", "not in the file", "not persisted", or "only in the diff not the file"; (2) its evidence cites "a subsequent git checkout shows…" or "git diff shows it but the working tree doesn't"; (3) a harness "file was modified, either by the user or by a linter" reminder names a file you edited but didn't touch since; (4) your own passing test suite REQUIRES the thing the agent says is missing (the decisive tell — if tests that need it passed, it WAS there). Prevention: commit (or stash to your own ref) BEFORE dispatching Bash-capable agents onto a shared worktree. ALSO covers the SELF-INFLICTED variant: YOU run `git checkout -- <file>` / `git restore <file>` to RESTORE a source file after a mutation test (deliberately breaking a guard to prove a test reddens, then reverting) — but the file had UNCOMMITTED edits you needed to keep, so the checkout silently discards them and reintroduces failures. Safe only when the file is clean-vs-HEAD; if it has uncommitted edits, back up with `cp` (restore from the copy) or `git stash`.
 
 ## Problem
 

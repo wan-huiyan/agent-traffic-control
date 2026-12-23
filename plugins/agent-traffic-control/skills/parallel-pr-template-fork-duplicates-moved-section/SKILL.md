@@ -22,6 +22,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-05-07
 disable-model-invocation: true
+symptom_area: git
+symptom: "After two clean merges, the same section shows on two pages."
+first_step: "One change moved it and another copied the old version; delete the copy."
 ---
 
 # Parallel-PR Template Fork Duplicates Moved Section

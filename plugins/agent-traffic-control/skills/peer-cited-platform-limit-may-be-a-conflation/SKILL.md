@@ -25,6 +25,9 @@ version: 1.1.0
 date: 2026-09-17
 author: wan-huiyan
 disable-model-invocation: true
+symptom_area: other
+symptom: "A peer says an option is impossible on the platform and names no source."
+first_step: "Ask for the source or check the platform's own documentation before dropping the option."
 ---
 # A Peer's Cited Platform Limit May Be Their Own Conflation
 

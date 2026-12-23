@@ -1,7 +1,10 @@
 ---
 name: research-lane-coordinator
-listing_tier: short
 description: Coordinate research lanes, evidence and PR handoffs. Use for multi-session research; skip routine edits.
+disable-model-invocation: true
+symptom_area: other
+symptom: "Several research lanes need one record of evidence and handoffs."
+first_step: "Keep one progress record linking each goal to its evidence, owner and next step."
 ---
 # Research Garden
 
@@ -43,6 +46,6 @@ Before a lane's finding reaches the owner, check it against the document it came
 
 This is an event-driven loop within authorized work, not a background scheduler or permission to rewrite arbitrary memory. Local workflow edits can proceed within an explicit maintenance grant; publishing, changing owner policies or touching unrelated memory requires the applicable authority. For memory-hygiene compatibility, use [the integration notes](references/memory-hygiene.md).
 
-## Reference-only siblings
+## Related skills
 
 - [`usage-limit-handoff-one-page-with-paste-in-starters`](../usage-limit-handoff-one-page-with-paste-in-starters/SKILL.md): open with Read when the account's usage limit is near and another account must pick up the live lanes.

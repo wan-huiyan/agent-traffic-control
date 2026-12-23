@@ -26,6 +26,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-05-27
 disable-model-invocation: true
+symptom_area: sub
+symptom: "`Agent stalled: no progress for 600s` on a template or UI task."
+first_step: "Keep the files it changed and finish the task yourself."
 ---
 
 # Subagent watchdog stall on UI/template tracks

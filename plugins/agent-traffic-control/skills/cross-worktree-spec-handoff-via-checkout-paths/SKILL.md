@@ -1,6 +1,5 @@
 ---
 name: cross-worktree-spec-handoff-via-checkout-paths
-listing_tier: short
 description: |
   Pass a shared file between two parallel sessions in different worktrees or branches, without
   merging to main first — a design spec, docs, a handoff prompt, a mockup. `git checkout <branch>
@@ -8,6 +7,10 @@ description: |
 author: Claude Code
 version: 1.3.1
 date: 2026-08-04
+disable-model-invocation: true
+symptom_area: wt
+symptom: "A session says a file does not exist, but it is on another branch or worktree."
+first_step: "Bring just that path over with `git checkout <branch> -- <path>`."
 ---
 # Cross-worktree spec handoff via `git checkout <branch> -- <paths>`
 
@@ -322,11 +325,10 @@ Session B's frontend-design pass now reads the files and proceeds.
   [[brainstorm-html-mockup-with-design-tokens]],
   [[claude-design-handoff-bundle]].
 
-## Reference-only siblings in this toolkit
+## Related skills in this toolkit
 
-These carry `disable-model-invocation: true`. They never appear in the skill
-listing and the Skill tool refuses them, so the only way in is to open the file
-with Read when one of these matches what you are looking at.
+Most are hidden from the skill list (`disable-model-invocation: true`), so the Skill tool
+refuses them: open the file with Read when one matches what you are looking at.
 
 - [`harness-read-write-base-repo-path-in-worktree-stale-tree`](../harness-read-write-base-repo-path-in-worktree-stale-tree/SKILL.md) — your own Read/Write calls used a base-repo absolute path and silently hit the wrong checkout
 - [`worktree-write-abs-path-lands-in-parent-checkout`](../worktree-write-abs-path-lands-in-parent-checkout/SKILL.md) — a Write whose absolute path points at the main repo root creates the file in the parent checkout

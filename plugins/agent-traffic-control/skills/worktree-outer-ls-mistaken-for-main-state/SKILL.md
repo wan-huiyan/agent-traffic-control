@@ -23,6 +23,9 @@ author: Claude Code
 version: 1.1.0
 date: 2026-06-22
 disable-model-invocation: true
+symptom_area: wt
+symptom: "You are about to say a file is on `main` because `ls` showed it in the outer checkout."
+first_step: "Ask git: `git show origin/main:<path>`."
 ---
 
 # Worktree: Outer-`ls` Mistaken for Main-State

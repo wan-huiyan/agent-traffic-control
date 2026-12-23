@@ -21,6 +21,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-08-17
 disable-model-invocation: true
+symptom_area: sub
+symptom: "An agent has run for a long time with no result and no error."
+first_step: "Check whether its safety rule can ever be true; limit the rule to the one branch or file it protects."
 ---
 
 # Your own rule is the blocker, and it fails silently

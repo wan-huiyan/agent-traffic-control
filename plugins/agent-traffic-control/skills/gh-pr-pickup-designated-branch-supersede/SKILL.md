@@ -1,12 +1,15 @@
 ---
 name: gh-pr-pickup-designated-branch-supersede
-listing_tier: name-led
 description: |
   Finish somebody else's open draft pull request when your session must push to a different,
   designated branch name — base it on the PR head and supersede.
 author: Claude Code
 version: 1.0.0
 date: 2026-07-06
+disable-model-invocation: true
+symptom_area: pr
+symptom: "You must finish someone's open draft pull request but may only push to a different branch name."
+first_step: "Base your branch on the pull request's head, then supersede it."
 ---
 # Picking up an existing PR when the harness designates a different branch
 

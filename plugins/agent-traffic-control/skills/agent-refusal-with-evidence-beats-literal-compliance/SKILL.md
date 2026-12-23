@@ -21,6 +21,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-08-17
 disable-model-invocation: true
+symptom_area: sub
+symptom: "An agent reports that it did not do what your brief asked, or says \"not needed\" without measuring anything."
+first_step: "Judge it on its evidence. In the next brief, say in one paragraph which deviation is allowed and why."
 ---
 
 # Let agents refuse the letter of an instruction — and require the evidence

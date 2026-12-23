@@ -31,6 +31,9 @@ author: Claude Code
 version: 1.2.0
 date: 2026-09-17
 disable-model-invocation: true
+symptom_area: git
+symptom: "A docs pull request also contains source files, or `git log origin/main..HEAD` shows commits you did not write today."
+first_step: "Replant the branch with `git rebase --onto origin/main`."
 ---
 
 # Docs follow-up branch off a feature branch smuggles feature code

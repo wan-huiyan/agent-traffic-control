@@ -20,6 +20,9 @@ author: Claude Code
 version: 1.0.1
 date: 2026-08-04
 disable-model-invocation: true
+symptom_area: wf
+symptom: "You asked for a debate and the run shows only review, verify and judge."
+first_step: "Feed one round's output into the next, or run the skill without workflow framing."
 ---
 
 # Running a sequential multi-agent process as a Workflow silently drops its sequential phases

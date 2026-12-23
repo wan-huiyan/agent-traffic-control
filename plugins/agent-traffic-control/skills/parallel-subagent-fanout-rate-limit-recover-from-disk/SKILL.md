@@ -1,31 +1,21 @@
 ---
 name: parallel-subagent-fanout-rate-limit-recover-from-disk
+listing_tier: short
 description: |
-  Large parallel subagent fan-outs (dispatching many Agent/Task subagents at once
-  to each extract/transform a chunk and WRITE a file) hit a server-side rate
-  limit, AND the agent RETURN STATUS lies about what got produced. Use when:
-  (1) dispatching more than ~5-6 concurrent subagents and seeing "Server is
-  temporarily limiting requests (not your usage limit) · Rate limited";
-  (2) deciding which "failed" subagents to re-run after a throttled batch;
-  (3) a graphify-style chunked extraction (28 chunks → 28 subagents) where some
-  agents error on their final return. Two facts: concurrency >~5 trips
-  server-side throttling (distinct from your usage limit), and a throttled/errored
-  agent usually ALREADY WROTE its output file before the error hit on its final
-  summary — so check disk for the expected files, not the agent return, when
-  deciding retries. Fix: batch at ≤4-5 concurrent; re-dispatch only chunks whose
-  files are actually missing/empty. v1.1.0 adds the USER-ACCOUNT session-limit
-  variant ("You've hit your session limit · resets HH:MM" — not the server-side
-  throttle): same recovery rule applies (agents usually wrote their files before
-  the final-summary call died), with one addition — a retry launched INSIDE the
-  limit window dies instantly at ~0 tokens, so re-dispatch only AFTER the stated
-  reset time.
+  A fan-out of agents hits "Server is temporarily limiting requests", or some report failure after writing files. Decide what to rerun from disk, and batch small.
 author: Claude Code
 version: 1.1.0
 date: 2026-06-25
-disable-model-invocation: true
+symptom_area: wf
+symptom: "\"Server is temporarily limiting requests (not your usage limit) · Rate limited\" during a fan-out."
+first_step: "Decide what to rerun from the files on disk, not from agent status; use batches of at most 5."
 ---
 
 # Parallel subagent fan-out: rate limit, and recover from disk not return status
+
+## When to reach for this
+
+Large parallel subagent fan-outs (dispatching many Agent/Task subagents at once to each extract/transform a chunk and WRITE a file) hit a server-side rate limit, AND the agent RETURN STATUS lies about what got produced. Use when: (1) dispatching more than ~5-6 concurrent subagents and seeing "Server is temporarily limiting requests (not your usage limit) · Rate limited"; (2) deciding which "failed" subagents to re-run after a throttled batch; (3) a graphify-style chunked extraction (28 chunks → 28 subagents) where some agents error on their final return. Two facts: concurrency >~5 trips server-side throttling (distinct from your usage limit), and a throttled/errored agent usually ALREADY WROTE its output file before the error hit on its final summary — so check disk for the expected files, not the agent return, when deciding retries. Fix: batch at ≤4-5 concurrent; re-dispatch only chunks whose files are actually missing/empty. v1.1.0 adds the USER-ACCOUNT session-limit variant ("You've hit your session limit · resets HH:MM" — not the server-side throttle): same recovery rule applies (agents usually wrote their files before the final-summary call died), with one addition — a retry launched INSIDE the limit window dies instantly at ~0 tokens, so re-dispatch only AFTER the stated reset time.
 
 ## Problem
 You dispatch a large fan-out of subagents in one message — each reads a chunk,

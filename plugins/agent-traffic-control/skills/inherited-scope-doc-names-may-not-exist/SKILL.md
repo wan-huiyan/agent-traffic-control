@@ -1,6 +1,5 @@
 ---
 name: inherited-scope-doc-names-may-not-exist
-listing_tier: short
 description: |
   A scope or plan doc from a prior session references dataset paths, table and column names that
   may not exist. Verify every `project.dataset.table` and column name exists, with a fast schema
@@ -8,6 +7,10 @@ description: |
 author: Claude Code
 version: 1.1.2
 date: 2026-08-05
+disable-model-invocation: true
+symptom_area: claim
+symptom: "A plan from an earlier session names datasets, tables or columns for a long batch run."
+first_step: "Check each name exists before starting the run."
 ---
 # Pre-Dispatch Schema Probe
 

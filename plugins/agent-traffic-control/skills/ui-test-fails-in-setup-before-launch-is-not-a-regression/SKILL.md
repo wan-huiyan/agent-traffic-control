@@ -15,6 +15,9 @@ version: 1.0.0
 date: 2026-11-30
 author: wan-huiyan
 disable-model-invocation: true
+symptom_area: other
+symptom: "A block of UI or device tests fails at once."
+first_step: "Read each first failure message; setup that refused before launch did not test your change."
 ---
 # A UI Test That Fails in Setup, Before Launch, Is Not a Regression
 

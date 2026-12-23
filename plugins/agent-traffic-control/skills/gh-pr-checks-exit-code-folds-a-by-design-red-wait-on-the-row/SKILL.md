@@ -20,6 +20,9 @@ version: 1.0.0
 date: 2026-09-17
 author: wan-huiyan
 disable-model-invocation: true
+symptom_area: wait
+symptom: "A wait loop on `gh pr checks` reports failure although every job that ran passed."
+first_step: "Read the named check's own row instead of the command's exit code."
 ---
 # `gh pr checks` Folds a By-Design Red Into One Exit Status — Wait on the Row
 

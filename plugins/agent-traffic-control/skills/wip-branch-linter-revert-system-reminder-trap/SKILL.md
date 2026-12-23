@@ -23,6 +23,9 @@ author: Claude Code
 version: 1.0.0
 date: 2026-05-07
 disable-model-invocation: true
+symptom_area: git
+symptom: "A notice says a file \"was modified, either by the user or by a linter\" and a value you set on purpose went back."
+first_step: "Read `git diff`, restore only those lines and tell the user."
 ---
 
 # wip-branch-linter-revert system-reminder trap

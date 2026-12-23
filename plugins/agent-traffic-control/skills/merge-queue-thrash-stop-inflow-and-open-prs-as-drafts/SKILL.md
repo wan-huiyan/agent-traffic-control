@@ -19,6 +19,9 @@ author: Claude Code
 version: 1.1.0
 date: 2026-11-22
 disable-model-invocation: true
+symptom_area: pr
+symptom: "Several pull requests sit at `BEHIND` with auto-merge on and none of them merges."
+first_step: "Stop merging anything else and land one at a time; open new ones as drafts."
 ---
 
 # Queue thrash: main moves faster than CI, so nothing can land
