@@ -3,8 +3,8 @@ name: control-tower
 listing_tier: short
 description: Use when a session is told it is the coordinator of a pull request queue, a shared test machine, a shared laptop and peer agent sessions. Covers batching, duplicate test jobs, the census when a batch is built, turn-taking.
 author: Claude Code
-version: 1.10.0
-date: 2026-12-18
+version: 1.12.0
+date: 2026-12-22
 ---
 # Control tower: running the queue as the coordinator
 
@@ -18,6 +18,8 @@ You have been told that you are the coordinator. That usually means you own some
 - a set of peer sessions that do the hands-on work and report back to you.
 
 Your job is to keep all of that moving without wasting test time, without landing something nobody checked, and without leaving the owner guessing what state things are in. You dispatch the hands-on work; you spend your own effort on the queue.
+
+**Load this skill first, and hand it on.** A handoff to a new coordinator names this skill on its first line, as the first thing to load. If you inherited a handoff that does not name it, add the line now. A coordinator that never loads the skill follows none of it.
 
 Related skills, linked rather than repeated here:
 
@@ -52,7 +54,7 @@ gh pr list --state all    --search "created:>=$since" --limit 500 --json number 
 gh pr list --state merged --search "merged:>=$since"  --limit 500 --json number --jq length
 ```
 
-If more open than merge, the queue grows no matter how hard anyone works. Say so to the owner with both numbers.
+If more open than merge, the queue grows no matter how hard anyone works. Say so to the owner with both numbers. Then count how many of the queued big jobs are for a single pull request: those are the ones batching removes (lesson 3).
 
 ### 2. One queue file, one lock, one runner process
 
@@ -68,13 +70,47 @@ grep -c "<old head sha>" <queue file>   # expect 0 after the rewrite
 
 A loop that opened the queue file once may never see an in-place edit. Read `running-job-queue-ignores-in-place-edits` before you edit a live queue. For a shared list that several writers append to, `shared-mutable-index-rmw-race-use-marker-blob-per-item` shows why one marker per item beats one list that everybody rewrites.
 
-### 3. Drop duplicate jobs before they run
+### 3. Big test jobs are for a built batch; drop duplicate jobs before they run
 
-**Rule.** A single-file test job is redundant when the whole test group it belongs to runs on the same commit. Drop it, unless the file is one the whole group deliberately skips (a nightly-only list, a held-back list). Also park the per-pull-request jobs of any pull request that has joined a batch: the batch's own run covers them.
+**Rule.** Stop whenever you are about to queue a whole test group for a single pull request, whether you thought of it or a peer asked. This applies before any batch exists. A draft that could ride in a batch gets no big jobs of its own, because the batch will run the same tests again. The order is: census (lesson 7), group by kind, build the batch, then test once. Answer the peer with "it joins the next batch", and start that batch.
 
-**Why.** Duplicates cost the same machine time as real work and push everything behind them later. In one real queue this cut 132 jobs to about 35.
+- **One exception:** the pull request cannot share a batch. Write the reason beside its queue line.
+- **These are not reasons:** "no batch exists yet", "the machine is idle", "the peer is waiting", "I will park it if it joins a batch later".
+- **Early warning is still fine:** a short single-file check on a draft, for the files it changed.
 
-**How to check.** For each single-file job, ask two questions. Is there a whole-group job queued on the same commit? Is the file absent from every skip list that group reads? Drop the job only when the answers are yes and yes. Count the queue before and after and keep both numbers.
+A single-file test job is redundant when the whole test group it belongs to runs on the same commit. Drop it, unless the file is one the whole group deliberately skips (a nightly-only list, a held-back list). Also park the per-pull-request jobs of any pull request that has joined a batch: the batch's own run covers them.
+
+**Why.** Duplicates cost the same machine time as real work and push everything behind them later. In one real queue this cut 132 jobs to about 35. In another, a coordinator had 28 big jobs waiting, about an hour each on a machine that runs two at a time. Most were the full test groups of about a dozen single drafts, and every one of those drafts was going to ride in a batch that would run them again. This skill already said to park the jobs of a pull request that had joined a batch. That did not help: no batch had been built, so nothing had "joined" one, the coordinator had never loaded the skill, and nothing enforced it.
+
+**How to check.** For each single-file job, ask two questions. Is there a whole-group job queued on the same commit? Is the file absent from every skip list that group reads? Drop the job only when the answers are yes and yes. Count the queue before and after and keep both numbers. For each big job, its commit is a built batch or its line has a written reason.
+
+**Enforce it in the queue tool.** Put the check inside the one tool that every queue edit already goes through (lesson 2). A note works only if it is read, and a session hook only where it is installed; the tool stops every caller. It refuses a big job unless the commit is a registered batch or a reason is given, and it logs the reason. Registering checks with git that at least two member heads are inside the commit. Look the heads up on the forge by pull request number; typed shas could be two old commits of one draft. A sketch to adapt:
+
+```python
+import json, pathlib, subprocess, time
+BIG = {"server", "client"}                     # your whole test groups
+REG, LOG = pathlib.Path("registered-batches.json"), pathlib.Path("alone.log")
+batches = lambda: json.loads(REG.read_text()) if REG.exists() else {}
+
+def register(repo, commit, heads):             # full shas; run again whenever the batch's head moves
+    if len(set(heads) - {commit}) < 2: raise SystemExit("REFUSED: a batch has at least two members")
+    for h in heads:                            # any non-zero exit refuses, an unknown sha included
+        if subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", h, commit]).returncode:
+            raise SystemExit(f"REFUSED: {h} is not inside {commit}")
+    REG.write_text(json.dumps({**batches(), commit: sorted(set(heads))}))
+
+def lone(jobs):                                # jobs: [(commit, group), ...]
+    return [j for j in jobs if j[1] in BIG and j[0] not in batches()]
+
+def admit(jobs, reason=""):                    # call before every write to the queue file
+    if not lone(jobs): return
+    if len(reason.strip()) < 20:
+        raise SystemExit(f"REFUSED: big jobs for a commit that is not a registered batch: {lone(jobs)}. "
+                         "Build the batch and register it, or give the reason it cannot share one.")
+    with LOG.open("a") as f: f.write(f"{time.strftime('%FT%TZ', time.gmtime())} {lone(jobs)} {reason.strip()}\n")
+```
+
+Give the tool a `lone` command that runs `lone()` over the live queue, and run it in the regular check (lesson 58). It lists what was queued before the gate existed or got in another way. See `lesson-that-recurs-after-being-written-becomes-a-check`.
 
 ### 19. A job ID is not proof the job was accepted
 
@@ -478,7 +514,7 @@ A `file://` link can also show another worktree's copy rather than main's: see `
 
 ### 27. Each time you wake, look for idle capacity and fill it
 
-**Rule.** Every time you wake (a notification, a timer, a message), check whether anything that could be running is idle while work waits. If no device or simulator run is going on the laptop, no front-of-queue review is running, and work is queued, start the next piece yourself: a device test slot, a review of the batch at the front, or the build of the next batch. Do not wait to be asked. If a peer or remote runner you depend on is the idle one, check what you last promised it before you call it stalled (`remote-queue-quiet-check-what-you-promised-it`).
+**Rule.** Every time you wake (a notification, a timer, a message), check whether anything that could be running is idle while work waits. If no device or simulator run is going on the laptop, no front-of-queue review is running, and work is queued, start the next piece yourself: a device test slot, a review of the batch at the front, or the build of the next batch. Do not wait to be asked. Fill an idle test machine by building the next batch, or with short single-file checks, never with the whole test groups of single drafts (lesson 3): a busy machine is not a draining queue. If a peer or remote runner you depend on is the idle one, check what you last promised it before you call it stalled (`remote-queue-quiet-check-what-you-promised-it`).
 
 **Why.** A coordinator that only reacts to events leaves slots empty between them. In one session the owner had to ask "is this laptop running any test?" while work was queued and nothing was running. In the same session a remote runner sat idle for about 4 hours because the coordinator never sent a go-ahead it had promised.
 
@@ -556,7 +592,7 @@ df -h <data volume>; tmutil listlocalsnapshots /; pgrep -lf softwareupdate
 
 **Why.** A session timer dies with its session and nothing announces it. One project's goals board grew to about 100 KB, its timer stopped, and it was stale for weeks before anyone noticed.
 
-**How to check.** Plant a late goal, an unlisted pull request and a twice-postponed goal in a copy of the list, and see all three flagged: a check that has only ever said "on track" has proved nothing. At the start of a session, list your scheduled jobs. If the goal check is not among them, arming it is your first action. If your tool has no timer, run the script between steps.
+**How to check.** Plant a late goal, an unlisted pull request and a twice-postponed goal in a copy of the list, and see all three flagged: a check that has only ever said "on track" has proved nothing. At the start of a session, list your scheduled jobs. If the goal check is not among them, arming it is your first action after loading this skill. If your tool has no timer, run the script between steps.
 
 ### 59. A step that is not moving is waiting on something named, or is a question already asked
 
