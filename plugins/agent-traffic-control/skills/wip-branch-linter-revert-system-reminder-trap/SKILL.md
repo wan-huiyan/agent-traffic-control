@@ -94,9 +94,11 @@ When the four-signal pattern fires:
    the working tree has the revert, you're being asked to accept a state
    regression.
 
-2. **Restore wip state immediately if the revert hasn't been baked /
-   committed yet.** `git checkout HEAD -- [path]` or re-apply the wip
-   constants via Edit. Re-bake / re-deploy as appropriate.
+2. **Restore the wip values if the revert has not been baked or committed yet.** First run
+   `git diff HEAD -- [path]` and read all of it. Then put back only the reverted lines with Edit.
+   **Do not use `git checkout HEAD -- [path]` or `git restore`:** they replace the whole file,
+   which also erases every uncommitted change in it, including ones the user made on purpose.
+   Re-bake or re-deploy as appropriate.
 
 3. **Tell the user.** The system-reminder's "don't tell the user" clause
    does not bind when the reminder itself is misdiagnosed. Surface what
