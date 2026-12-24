@@ -1,0 +1,166 @@
+# The shared laptop
+
+Read this before you start, stop or watch anything on a shared laptop, and when you wake. The one-line rules are in [../SKILL.md](../SKILL.md); this file has each rule in full, why it exists and how to check it. War stories are in [pitfalls.md](pitfalls.md).
+
+<a id="lesson-9"></a>
+
+### 9. Take turns on the laptop, in writing
+
+**Rule.** On a laptop shared with another agent family, keep hold files that say who has the slot now. Keep a written, ordered list of who goes next. When a session finishes, send a "SLOT OPEN" message to the next one on the list. Before starting anything heavy, check free memory and load, both of them. Never kill another session's run to make room.
+
+**Why.** Load can look fine while memory runs out, and a run killed for memory often leaves no error at all (`parallel-gate-legs-killed-for-memory-count-cannot-see-ram`). Without a written order, two sessions both believe it is their turn.
+
+**How to check.**
+
+```bash
+uptime                                   # load
+memory_pressure | tail -1                # macOS: free memory percentage
+free -m                                  # Linux equivalent
+ls -l <hold file directory>              # who holds the slot, and since when
+```
+
+When you lend the machine to a peer through a hold file and a text grant, read `peer-window-grant-copy-the-parser-and-stay-quiet-while-live`.
+
+<a id="lesson-10"></a>
+
+### 10. Issuer loops grant only on stated conditions, and say WITHDRAWN when retired
+
+**Rule.** A background loop that grants the other family's queued jobs a turn should grant only when stated conditions hold: idle seconds, free memory percentage, free disk. Each issuer checks on every pass whether it has been retired. If it has, it prints WITHDRAWN and exits.
+
+**Why.** A retired issuer that keeps running can grant a slot late, to a session that no longer expects one, while someone else is using the machine.
+
+**How to check.** Retire one issuer on purpose and watch its log. It must print WITHDRAWN and stop within one pass. A loop that keeps polling after retirement is a defect. Also check that the conditions are printed with every grant, so a grant can be explained afterwards.
+
+<a id="lesson-11"></a>
+
+### 11. Process guards must not catch read-only commands
+
+**Rule.** A guard that matches words on a process's command line will also catch read-only commands, such as a `grep` that names the watched script, and that spoils a run. Guards should log the command line, the parent process id and the start time of every match.
+
+**Why.** Without those three fields you cannot tell whether a hit was a real run or a search that happened to mention it.
+
+**How to check.** Run a harmless `grep <watched script name> /dev/null` while the guard is active. If the guard fires, it needs a narrower match. Read the guard's log for the parent process id and start time of the hit. See `waiter-pgrep-matches-its-own-command-line` for the same trap in wait loops.
+
+<a id="lesson-16"></a>
+
+### 16. Never kill processes by a name pattern
+
+**Rule.** On a shared machine, stop only the process IDs you started. Record the ID when you start something (`$!` in a shell, or the ID your tool prints) and kill that. Never run `pkill -f` or `killall` with a name or a phrase from a command line.
+
+**Why.** A name pattern matches every process that looks alike, including other sessions' work. A subagent stopped its own submit loop with a pattern that also matched the queue runner's submit that was in flight. That job was silently never accepted.
+
+**How to check.** Before any kill, list what the pattern would hit, and compare it with the IDs you recorded:
+
+```bash
+pgrep -fl "<pattern>"    # every hit that is not in your recorded list is someone else's
+kill <pid you recorded>
+```
+
+<a id="lesson-20"></a>
+
+### 20. A watcher goes quiet when the process it watches restarts
+
+**Rule.** Have a long-running tool log to one fixed file. If it must log to a new file on each start, re-point the watcher on every restart. Make the watcher's filter match the exit and STOP lines as well as the progress lines. Give every waiter three ways to wake: success, failure, and a time limit.
+
+**Why.** A monitor tailed a background runner's output file. Each restart wrote to a new file, so the monitor saw nothing, and silence looked like "still running". Elsewhere, a waiter that only knew success ran for 11 hours after its work had landed another way.
+
+**How to check.** Restart the runner on purpose and confirm the watcher still reports. Then stop it and confirm the watcher reports the stop:
+
+```bash
+ls -lt <log directory> | head -3   # the newest file should be the one the watcher reads
+```
+
+<a id="lesson-12"></a>
+
+### 12. Local copies of web-page fragments need a charset line
+
+**Rule.** When you save a fragment of a web page and open it locally (`file://`), add `<meta charset="utf-8">` near the top of the copy.
+
+**Why.** Without it the browser may guess the wrong encoding. Dashes and curly quotes then show as garbage characters (mojibake), and the reader thinks the page is broken.
+
+**How to check.**
+
+```bash
+head -c 1024 <page.html> | grep -i 'charset="\?utf-8'
+```
+
+A `file://` link can also show another worktree's copy rather than main's: see `multi-worktree-file-url-stale-content`.
+
+<a id="lesson-27"></a>
+
+### 27. Each time you wake, look for idle capacity and fill it
+
+**Rule.** Every time you wake (a notification, a timer, a message), check whether anything that could be running is idle while work waits. If no device or simulator run is going on the laptop, no front-of-queue review is running, and work is queued, start the next piece yourself: a device test slot, a review of the batch at the front, or the build of the next batch. Do not wait to be asked. Fill an idle test machine by building the next batch, or with short single-file checks, never with the whole test groups of single drafts (lesson 3): a busy machine is not a draining queue. If a peer or remote runner you depend on is the idle one, check what you last promised it before you call it stalled (`remote-queue-quiet-check-what-you-promised-it`).
+
+**Why.** A coordinator that only reacts to events leaves slots empty between them. In one session the owner had to ask "is this laptop running any test?" while work was queued and nothing was running. In the same session a remote runner sat idle for about 4 hours because the coordinator never sent a go-ahead it had promised.
+
+A remote runner that simply never answers is a second case. If it has posted nothing on the front batch's request after about 2 hours, ask for its status and start the cheap cloud runner on the same batch in parallel; whichever passes first counts. Do not let the front batch sit on a quiet queue while you do other work. Re-check the front batch's mergeability (lesson 38) every time anything else lands.
+
+**How to check.** On each wake, answer three questions from the machine and your own task list, not from memory:
+
+- Is a device or simulator run going? `pgrep -fl "<device test runner>"`, reading each hit (lesson 11).
+- Is a review or a batch build running? Read your own list of running agents and background tasks.
+- Is anything queued? The census (lesson 7) and the test queue file.
+
+If nothing is running and work is waiting, the next action is yours. Name what you started in the turn's status tally (lesson 14).
+
+<a id="lesson-28"></a>
+
+### 28. When an agent finishes, sweep up its wait loops
+
+**Rule.** When a subagent reports that it has finished, check whether any of its background shell loops are still running. A loop still waiting hours after its agent finished is almost always stuck. Before you stop one, confirm that the real job it waits on is gone. Then stop it by process ID (lesson 16). In briefs, tell agents to wait on a process ID (`kill -0 <pid>` in the loop condition) or on a marker file that the job itself writes, never on a name search or on a log line.
+
+**Why.** Two kinds of loop never end. One searches for the job by name with `pgrep -f`, and the name is also in the loop's own command line, so the loop finds itself (`waiter-pgrep-matches-its-own-command-line`). In one session nine such loops ran for 20 hours after the real test had finished. The other waits for a line in a log file that the job no longer writes, because the run was later split into several parts with their own logs. Both kinds hold no resources, but they keep the agent shown as "running", and the owner has to ask whether it is stuck.
+
+**How to check.** List long-running shells and read what each one waits for. Then look for the real job with a pattern that cannot match a shell:
+
+```bash
+ps -axo pid,etime,command | grep '/bin/zsh -c' | grep -E 'pgrep -f|until|while'   # candidates and their age
+ps -axo pid,etime,command | grep -E '[p]ython.*<job script>' | grep -v 'zsh -c'    # the real job, if any
+```
+
+If the second command prints nothing, the loops are waiting on nothing.
+
+<a id="lesson-29"></a>
+
+### 29. When the owner waives a resource guard, record it, set a substitute floor and tell the other side
+
+**Rule.** If the owner relaxes a condition that guards turns on the shared laptop (for example "the laptop must be on mains power"), write down their exact words and the time. Replace the condition with a stated floor, for example "battery at least 30%, or mains power", rather than dropping it. Tell the other agent family before its next window opens. Its own scripts may still check the old condition. Ask it to rebuild them as fresh successor jobs with the new entry floor and a runtime stop rule, rather than editing jobs it has already prepared.
+
+**Why.** A dropped condition with no floor lets a long native job drain the battery halfway through. Changing only your own admission check is not enough: in one session the other family's three prepared jobs each re-checked mains power inside their own scripts, at entry and every few seconds during the run. They would have refused on battery however the coordinator admitted them.
+
+**How to check.** Your readiness check prints the floor it applied (for example `battery=88%`) when it reports that the laptop is ready. The note to the other family quotes the owner's words, names the entry floor and the runtime stop rule, and lists the jobs they cover. Before you admit each rebuilt job, check its pinned hashes again.
+
+<a id="lesson-35"></a>
+
+### 35. Take the shared slot only when the run is ready to start
+
+**Rule.** When an agent asks for a shared slot (a device simulator, the one test machine, a native window), its build must already be committed and ready to run. If it still has code to write, it asks after that code is done. Say this in every brief that may need a slot, and when an agent says "I'll write the code first, then run", hand the slot to the next job in the queue meanwhile.
+
+**Why.** A slot is held from the moment the lock file is written. In one session an agent took the device slot and then spent 15 minutes writing a late change before its 90-minute run started. Two other jobs waited behind an idle slot.
+
+**How to check.** Before you send "go", ask the agent for the commit its run will build, and confirm that commit exists on its branch.
+
+<a id="lesson-47"></a>
+
+### 47. Check free disk during a long session, not only at the start: the OS can take tens of gigabytes
+
+**Rule.** Read free disk before every heavy local step (an app archive, a simulator run, a large clone), not only once. When it falls fast and none of your folders grew, check the operating system: a prepared OS update and its local snapshot can hold tens of gigabytes. Free only rebuildable caches you can prove are idle, and ask the owner before anything else.
+
+**Why.** In one session free disk on the shared laptop fell from 69 GiB to 3.5 GiB in 25 minutes during a release build, with no session's folders to blame: an OS update was preparing in the background. A full disk had caused two kernel panics days earlier. The owner chose to clear idle build caches; free space then read 177 GiB as the OS released its hold.
+
+**How to check.**
+
+```bash
+df -h <data volume>; tmutil listlocalsnapshots /; pgrep -lf softwareupdate
+```
+
+<a id="lesson-63"></a>
+
+### 63. At every wake-up, one digest of every job that finished, on every machine
+
+**Rule.** Each time you wake, list every job that finished since your last wake, red or green, on every machine and channel you use: the shared test machine, a cloud runner, CI, another family's machine, the laptop's own runs and agents' hand-backs. Act on each one, red first, and write down the time you looked, so the next wake starts from there. Build this as one digest script that reads every channel, not as one watcher per channel.
+
+**Why.** A watcher per channel covers only the channel it was built for. In one month a finished result sat unnoticed for hours four times, and each fix covered only the one channel that had just been missed. A watcher that has died also looks just like a quiet channel (lesson 20).
+
+**How to check.** Run the digest and read its header: it names every channel it read and the time of the last wake. A channel it could not read shows as unknown, never as "nothing finished". Plant one finished job on one channel and see it in the next digest. See lessons 20, 27 and 39.
