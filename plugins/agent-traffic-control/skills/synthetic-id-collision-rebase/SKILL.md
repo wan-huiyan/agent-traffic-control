@@ -16,9 +16,11 @@ description: |
   variant where git splits the conflict boundary mid-argument-list of a multi-line
   Python function call, leaving an orphaned partial call that causes a SyntaxError
   far from the conflict site — requires ast.parse() verification after resolution.
+  Also for two sessions that wrote the same handoff or session number, where git
+  shows no conflict at all because the file names differ or neither has merged.
 author: Claude Code
-version: 1.1.2
-date: 2026-05-13
+version: 1.2.0
+date: 2026-12-24
 disable-model-invocation: true
 symptom_area: git
 symptom: "A rebase conflicts because both branches took the same next number or id."
@@ -221,3 +223,40 @@ grep -n 'Item("cat7-7kr"' docs/generate_roadmap_backlog.py
 
 - Companion skill: `pr-conflict-from-mid-flight-merges` — in this same plugin ([source](https://github.com/wan-huiyan/agent-traffic-control/blob/main/plugins/agent-traffic-control/skills/pr-conflict-from-mid-flight-merges/SKILL.md))
 - Parallel-session-isolation root-cause fix: Claude Code's built-in `claude --worktree <name>` flag (avoids shared-working-tree race conditions entirely)
+
+## Also covers
+
+Also covers: session-handoff-number-collision-with-unmerged-sibling.
+
+### Two sessions took the same handoff number, and git shows no conflict
+
+Two sessions wrote the same handoff number because neither had merged. Each listed `docs/handoffs/`,
+saw N-1 and chose N. The files sit on different branches, or have different names, so nothing conflicts.
+
+**Before you write a numbered file**, look at every branch, and at every kind of file that uses the
+number. A `session_N_<topic>_prompt.md` written for a later session has already taken N.
+
+```bash
+dir=docs/handoffs
+git fetch --all --quiet
+{ ls "$dir"
+  git for-each-ref --format='%(refname)' refs/heads refs/remotes |
+    while read -r ref; do git ls-tree -r --name-only "$ref" -- "$dir"; done
+  grep -ohE 'session_[0-9]+' <your memory index and session archive>
+} | grep -oE 'session_[0-9]+' | sort -t_ -k2 -n | tail -1
+```
+
+Take the next number after that. The memory index matters because it can name a session whose work is
+not pushed yet; if it writes `S167` instead of `session_167`, search it for that form too. Do not search
+for a range you typed by hand (`session_(170|171)`): it misses whatever lies outside it.
+
+**If both files exist already**, the one that merged first keeps the number. Rename yours: the next free
+number, or the project's own suffix (`session_167b_<topic>_handoff.md`).
+
+1. Rename your handoff, the prompt you wrote for the next session, and the branch.
+2. Change every reference to your own number inside them, in the archive, the memory index and the
+   tracker. Leave the references to the other session as they are.
+3. If the pull request is open, change its title. A renamed branch needs a new pull request.
+4. Check: `grep -rnE "session_<N>[^0-9b]" docs/handoffs/` should list only the other session's.
+
+Add one line in each handoff that names the other. Neither replaces the other.
