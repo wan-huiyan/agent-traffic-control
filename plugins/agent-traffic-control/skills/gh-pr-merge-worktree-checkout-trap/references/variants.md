@@ -162,8 +162,8 @@ root cause (the same long-lived worktree was still on main).
   --base main` both fail because the base no longer exists. See
   [`stacked-pr-base-branch-deletion-auto-closes-dependent`](../../stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md)
   for the recovery (open a fresh PR) and the prevention pattern (retarget
-  the dependent PR to `main` BEFORE deleting the base branch, OR merge both
-  PRs before any cleanup).
+  the dependent PR to `main` BEFORE deleting the base branch, OR, while the
+  lower PR is still open, merge the dependent one into it first).
 - **WARNING — never run the API ref-delete after a merge that ERRORED (S233b
   2026-06-03):** the `gh api -X DELETE …/refs/heads/<branch>` cleanup above is
   ONLY safe once the merge is *confirmed landed*. If the `gh pr merge` returned

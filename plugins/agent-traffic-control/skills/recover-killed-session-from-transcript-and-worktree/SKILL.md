@@ -137,6 +137,8 @@ find ~/.claude/projects -name '*.jsonl' -not -path '*/subagents/*' -path '*<proj
   -newermt "<earliest date>" -exec grep -ilE "<words from the conversation>" {} +
 ```
 
+- On a Mac with a long history this can take more than two minutes. Start with a recent date and a
+  narrow keyword, or run it in the background.
 - `-path` is case sensitive; use `-ipath` if unsure. Drop `-newermt` if nothing comes back.
 - `<session-id>/subagents/agent-*.jsonl` are dispatched agents, not conversations with the user, so
   the search leaves them out.
