@@ -94,6 +94,10 @@ finishing). Real example: the dead run claimed "#50 fixed and verified numerical
 checked ONE symptom (the right-edge); the fix was actually incomplete (label still wrapped, value still
 clipped) — caught only by re-measuring fully. **Re-verify inherited fixes end-to-end before trusting them.**
 
+**An old prompt or plan is not the current state.** If the user says to run it and adds that
+something has landed since ("but note #12"), read each of those first, say what changes, and ask
+before you act.
+
 ## Verification
 - The recovered plan matches the leftover artifacts + reflog.
 - You can state the cause of death and have a concrete way to avoid it.

@@ -266,3 +266,13 @@ a summary, or only some of the files, it does not say "I cannot tell". It says "
 
 Example: a planning document was checked against two complete repos and a hand-written copy of a third
 source. The agent called one claim "likely fabricated". The section the copy left out contained it.
+
+### A review that could not see the code, and claims that grew on the way
+
+- A reviewer with no shell cannot run `gh pr diff`: it returns "blocked", or reviews `main`. Blocked
+  is not clean. Write the diff to a file yourself (`git diff <base>...<branch>`, three dots), give it
+  the path to a checkout of that branch, and say it has no shell.
+- "Nothing does X" copied from a summary is a claim about the whole system. Search for X yourself.
+  Two sessions that read the same summary are one witness.
+- "The platform does not allow it", with no source, gets a request for the source. After a run,
+  check what really happened (processes started, rows written), not what was asked for.

@@ -96,3 +96,20 @@ stalled, and none of the plain Python runs of the same work did.
    twice, and return only counts and paths.
 4. Paste what the stalled agent had already worked out into the next prompt as "settled, do not look
    again". Split one long job into two short agents.
+
+## More ways a run looks finished when it is not
+
+- **"0 confirmed, 0 refuted" although the verify agents ran.** A stage that returns `parallel(...)`
+  gives a bare array, and a collector that reads only `p.verified` drops it. Handle both shapes:
+  `per.flatMap(p => Array.isArray(p?.verified) ? p.verified : (Array.isArray(p) ? p : []))`.
+- **A long result field is cut off in the notification.** Do not retype it. Parse the `.output` file
+  the notification names (`json.load(open(path))["result"]`) and write the field from there.
+- **"Server is temporarily limiting requests (not your usage limit)"** kills most of a wide burst.
+  Run only the missing items again, in waves of about 8, on a smaller model if it can do the task.
+- **A late phase returns nothing, or a panel skips its debate rounds.** Have each agent write its
+  output to a file and return the path and a short summary. Before the judge starts, check that every
+  required file exists. Agents in `parallel()` never read each other: a debate round needs the last
+  round's output fed into its prompts.
+- **A running workflow agent cannot be sent a correction.** Note what changed during the run and
+  check each result against it. If the premise may change, use a plain subagent.
+- **Before a long fan-out**, check that every table, column and path the prompts cite really exists.

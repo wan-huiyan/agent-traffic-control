@@ -42,3 +42,14 @@ ps -axo pid,etime,args | grep -E '[g]it (commit|add|push|merge|rebase|checkout|g
 Minutes old, 0 bytes and no git process: remove the lock, then commit named paths. The other session
 may take the lock first, so try again a few times with a short pause. Removing a lock that a live git
 process holds can corrupt the index.
+
+## Other things a shared checkout does to you
+
+- **`index.lock: File exists`.** Remove it only if it is stale: `lsof <lock>` prints nothing and the
+  file is old. If it keeps coming back, git's background maintenance is making it: run your writes as
+  `git -c gc.auto=0 -c maintenance.auto=false ...`.
+- **A post-commit hook that works in the background** (look in `.git/hooks/post-commit` for `&` or
+  `nohup`) races your next command, and may commit by itself. Stage named paths, do not amend, and
+  run a long rebase with `git -c core.hooksPath=/dev/null rebase origin/main`.
+- **A notice that a file "was modified by the user or a linter"** put back a value you set on
+  purpose. Read `git diff`, restore only those lines (not the whole file), and tell the user.

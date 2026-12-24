@@ -245,6 +245,22 @@ print the raw reply; and re-read each job directly before the act.
   measurement above; it is not a reason to trust `awk` either, because an empty
   field read as "not finished" only fails in the quieter direction.
 
+## Three more waits that mislead
+
+- **A job listed as succeeded can have produced nothing.** The out-of-memory killer can take a forked
+  worker while the parent records the failure and exits 0, and the platform logs no memory message.
+  Read the job's own output. To count the kill, read `oom_kill` in the cgroup `memory.events`
+  (v1: `memory.oom_control`) at the start and end of the run.
+- **A runner that has gone quiet may be waiting for you.** Before you call it stalled, reread your
+  own messages for a promise with a condition ("if X lands, I will send a new commit"), then send
+  the correction or "go on the original".
+- **A `sed -i` edit does not reach a loop that already holds the queue file open.** Only appending
+  does. To reorder, stop the loop and rebuild from the runner's own "submitted" log line, never from
+  a line count.
+
+When an agent is only waiting for CI or a deploy, do not let it poll. Brief it to report as soon as
+its own work is done, and do the wait yourself in one blocking or background command.
+
 ## Also covers
 
 Also covers: scheduled-fallback-check-cites-stale-task-id, waiter-pgrep-matches-its-own-command-line.

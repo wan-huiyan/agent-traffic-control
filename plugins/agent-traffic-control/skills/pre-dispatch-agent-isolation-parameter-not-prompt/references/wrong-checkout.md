@@ -62,3 +62,11 @@ paths relative to the worktree, or absolute paths that contain `.claude/worktree
 To move a **new** file: `mv <main checkout>/docs/x.md docs/x.md`, and check that `git status` in the main
 checkout no longer lists it. If you **edited an existing** file there, make the edit again in the worktree
 and undo only your own change in the main checkout: it may hold someone else's edits.
+
+## The coordinator's own shell
+
+- A `cd` in your own shell stays for later calls. Give `git worktree add` an **absolute** path, or
+  the new worktree can nest inside another one; `../name` lands outside the repository.
+- A `git diff -- <path>` that is empty while `git diff --stat` lists the file: the path was resolved
+  from a subfolder. Check `pwd`.
+- `gh pr create` takes its head from the branch of the folder you run it in. Pass `--head <branch>`.

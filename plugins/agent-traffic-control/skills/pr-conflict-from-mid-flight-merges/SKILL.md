@@ -97,6 +97,9 @@ A one-commit README PR went DIRTY after two PRs landed. Local HEAD was one commi
 a changelog entry already on main through a release PR. Resetting to the PR's tip and rebasing ran
 cleanly, git skipping one already-applied commit. A follow-up commit added the missing version row.
 
+CI on `pull_request` tests your branch **merged with the current `main`**. A failure in a file you did
+not change, which passes locally on the same commit, usually means `main` moved: fetch and rebase.
+
 ## Read more
 
 [references/generated-files.md](references/generated-files.md): generated output in a conflict, and

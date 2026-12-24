@@ -85,6 +85,9 @@ changed only a handoff and generated docs pages. Merging it closed #672 with the
 The next session saw CLOSED, traced the close to that PR, reopened the issue, ran the backfill and
 closed it from the implementing PR.
 
+**The opposite case: one keyword closes one issue.** `Closes #4, #5, #6` closes only #4. Write the
+keyword before each number, or close the rest by hand.
+
 ## Read more
 
 - [references/diagnose-and-audit.md](references/diagnose-and-audit.md): the verdict table, the full

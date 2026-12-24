@@ -188,6 +188,14 @@ refuses them: open the file with Read when one matches what you are looking at.
 - [`check-a-stale-branch-is-not-undoing-newer-main-work`](../check-a-stale-branch-is-not-undoing-newer-main-work/SKILL.md) — a docs-only follow-up PR ships the parent feature's code because the branch was cut from the wrong place
 - [`poll-loop-treats-an-unreadable-status-as-finished`](../poll-loop-treats-an-unreadable-status-as-finished/SKILL.md) — before removing a worktree you check whether its owning session is still alive, and a process search can match a shell that only mentions the words
 
+## Before you delete a duplicate clone or worktree
+
+`git worktree remove` deletes ignored files without asking, and an ignored output folder can be the
+only copy of a result. Check all four: `git -C <dir> status --short --ignored`,
+`git -C <dir> stash list`, `git -C <dir> log --oneline origin/main..HEAD` and
+`git -C <dir> branch --no-merged origin/main`. After squash merges the last two also list work that
+did land, so confirm by content.
+
 ## Also covers
 
 Also covers: shell-pinned-to-deleted-worktree-cwd-blocks-git.

@@ -43,3 +43,12 @@ first when the advantage is a real correctness fix.
 2. Never deploy the second over the first. That can undo the first, or leave two mechanisms doing one
    job. If the live one is good, the other session stands down. If the other is better, take the first
    out and put the second in as **one** change.
+
+## Taking over another pull request on a different branch name
+
+Base your branch on its head, then push with the name written out:
+`git push -u origin <your-branch>`. After `git checkout -B <yours> origin/<theirs>` the upstream is
+**their** branch, so a bare `git push` goes there. Open yours with "Supersedes #N" and close theirs.
+
+Before you propose building what a rule asks for, read the rule's full text on `main` and look for
+the thing itself. A status word like `open` may mean "built, waiting for review".

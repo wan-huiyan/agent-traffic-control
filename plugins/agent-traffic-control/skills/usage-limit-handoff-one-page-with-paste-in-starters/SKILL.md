@@ -87,6 +87,13 @@ When you are the one inheriting: read the whole page, re-measure the "live right
   knows what to re-check.
 - Keep the user's decisions out of the page's paraphrase: link where their words are recorded.
 
+## Before the handoff names a saved script or a new branch
+
+- A script copied out of the scratch folder may still import from it. Run the copy from its new place
+  (`grep -nE '/tmp/|scratchpad|sys\.path' <copy>` finds the usual ties) before you call it saved.
+- An earlier run may already have made the handoff branch or pull request. Check
+  `git worktree list` and `gh pr list --head <branch>` before you make a second one.
+
 ## See also
 
 - `parallel-impl-agent-dies-mid-stream-verify-working-tree`: stalled agents reviving beside their

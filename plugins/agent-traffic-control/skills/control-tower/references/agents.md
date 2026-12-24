@@ -228,3 +228,17 @@ gh run list --branch "$B" --status queued --json databaseId -q length        # 0
 ```
 
 Without `--branch` the last two are the rule that stalls.
+
+## Rules for briefs and shared windows
+
+- **Let an agent refuse the letter of an instruction, and ask for evidence.** Write: "If doing this
+  literally would defeat its purpose, achieve the purpose instead, and report what I asked, what you
+  did, and what you built or measured that shows why." A "not needed" with no measurement is a guess.
+- **Tell a writing agent to check your claims.** "X is not in Y" in a brief gets copied into its
+  document. Ask it to verify each claim with a search and to mark the ones it found wrong.
+- **A guard that refuses a step stops the step.** Do not reach the same result through another
+  command, tool or peer. Say which guard refused what, give the person the exact command, and carry
+  on with the rest. When a helper reports a refusal, do not do the step for it.
+- **Before you lend a shared machine through a text grant that a program reads**, copy its field
+  labels from that program, not from your last grant. While the window is live, post nothing and let
+  no interpreter, build or test run on that machine.

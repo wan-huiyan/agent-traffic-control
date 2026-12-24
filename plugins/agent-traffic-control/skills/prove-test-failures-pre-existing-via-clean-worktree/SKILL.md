@@ -97,6 +97,13 @@ zero regression risk.
   then compare. See `ui-test-fails-in-setup-before-launch-is-not-a-regression`.
 - See also: `superpowers:using-git-worktrees` (worktree mechanics), `dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit`.
 
+## Failures that never ran your change
+
+- **Many UI or device tests fail at once.** Read the first message of each. If setup refused before
+  the app launched (a missing setting, fixture or device), the change never ran. Fix the run first.
+- **`pytest` exits 4, "file or directory not found", at an old commit.** A test folder you named did
+  not exist yet, and nothing ran at all. Pass only the folders that exist at that commit.
+
 ## Also covers
 
 Also covers: subagent-pre-existing-misattribution.
