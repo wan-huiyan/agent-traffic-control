@@ -147,26 +147,9 @@ cap so the next edit does not re-break it. The script is vendored from
 [wan-huiyan/context-police](https://github.com/wan-huiyan/context-police); fix it there and
 re-vendor rather than forking it here.
 
-**Read the version out of the file, not out of this page.** The file's own header states it:
-upstream commit `c413fd4`, upstream version 2.3.0 (a plugin/marketplace version, not a git
-tag — upstream's newest tag is v2.0.0), re-vendored 2026-08-05. This paragraph said "currently
-v2.2.1" until v1.19.1, which was two re-vendorings stale: v2.3.0 changed what the gate scores
-(wrap corruption over every skill, disabled included) and added a NO HEADROOM tier, so the
-stale number was not a cosmetic slip.
-
-> **The digest in that header is currently UNVERIFIABLE, and that is a gap rather than a
-> finding.** The header says the file is byte-identical to upstream apart from the note
-> between its `--8<--` markers, "so a parity test can strip it and hash the rest", and pins
-> `sha256 f72dcfa…`. **There is no such parity test in this repo**, and the stripping
-> convention is not written down — whether the docstring's own opening line, the marker lines
-> themselves, or the surrounding blank lines are included changes the hash. Stripping the
-> marker block and hashing the remainder gives `5a592be…`, which is evidence about a guessed
-> convention and **not** evidence that the file is a stale fork. Do not cite it as either.
-> What is owed is the parity test, written against upstream so the convention is defined by
-> something executable. Note also the header's own warning: a feature-presence grep is not a
-> substitute — a test asserting `find_wrap_corruption` and `compare_descriptions` were present
-> stayed green on a copy that genuinely was a stale fork, because the drift was inside a
-> function whose name never changed.
+The file's own header names the release it was copied from and that release's sha256.
+`tests/repo/test_gates.py` takes the header note out, hashes the rest and compares it with that
+number, so a local edit fails the tests.
 
 The same script also fails on **line-wrap corruption**: `description: >` and `description: |`
 join their lines, so a line that ends in a hyphen silently becomes `token- efficient` in the

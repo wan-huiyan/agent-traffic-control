@@ -2,44 +2,12 @@
 """Gate SKILL.md frontmatter descriptions against Claude Code's skill-listing cap.
 
 --8<-- vendoring note (local addition; stripped before the parity hash) --8<--
-Vendored from wan-huiyan/context-police, scripts/check_skill_descriptions.py.
-Do not edit locally -- fix it upstream and re-vendor, so every repo's gate agrees.
-
-PROVENANCE, exactly:
-    upstream commit  c413fd4  (on context-police main)
-    upstream version 2.3.0    -- a plugin.json/marketplace version, NOT a git tag.
-                                 Upstream's newest tag is v2.0.0; there is no v2.x.y tag
-                                 for any of 2.2.0 / 2.2.1 / 2.2.2 / 2.3.0.
-    upstream sha256  f72dcfabcca18c6936153c6d5c117f0f982ae649ea468b11a52d2b57e99d079c
-    re-vendored      2026-08-05
-
-    This file is byte-identical to that upstream revision apart from this note, which
-    sits between the --8<-- markers so a parity test can strip it and hash the rest.
-    Pin that digest. Do NOT guard this file with a feature-presence grep: a test named
-    "not a stale fork" that asserted find_wrap_corruption/compare_descriptions/
-    `MAX_DESC_CHARS - 1)` were present stayed GREEN on a copy that genuinely was one,
-    because the drift was inside a function whose name never changed.
-
-WHAT CHANGED IN v2.3.0 (from v2.2.1, commit eedad0f):
-    1. Wrap corruption is now scored over EVERY skill, disabled included, and fails the
-       build. It was scoped to the model-invocable subset, so a hyphen break inside a
-       `disable-model-invocation: true` skill was neither printed nor failed. In a repo
-       where 74 of 94 skills are disabled that made CI blind to most of it -- which is
-       why four real corruptions there had to be found via --json. Disabled hits print
-       in their own group.
-
-       IF THIS TURNS YOUR CI RED, the corruption was always there and was being hidden.
-       Fix the description; do not re-scope the check.
-
-    2. New NO HEADROOM tier (MIN_HEADROOM = 40), separate from APPROACHING CAP. Exit
-       code unchanged -- under the cap is not a failure, however tight.
-
-    3. --json gains min_headroom, counts.critical_headroom, and per-skill
-       critical / headroom. counts.wrap_corruption now spans all skills, matching the
-       text report.
-
-    The cap arithmetic has not changed since v2.2.0: `desc_chars - (MAX_DESC_CHARS - 1)`.
-    No "N chars discarded" figure moves.
+Copied from wan-huiyan/context-police, scripts/check_skill_descriptions.py, release v2.6.1.
+Do not edit here: fix it there and copy it again, so every repo's gate agrees.
+    upstream sha256  02f38b1355b613fcb965b1cec9ec14981107a8f89b256772012ee8294668c310
+    copied           2026-12-24
+The file is byte-identical to that release once the lines from the first marker to the
+second, both included, and the blank line before them are taken out.
 --8<-- end vendoring note --8<--
 
 WHY THIS EXISTS
@@ -215,23 +183,27 @@ def _scalar(fm: str, key: str) -> str:
         joined = " ".join(p for p in body if p)
         return re.sub(r"\s+", " ", joined).strip()
 
-    if not head:
-        return ""
-
-    # Quoted scalar -- strip the matching pair only.
-    if len(head) >= 2 and head[0] == head[-1] and head[0] in ("'", '"'):
-        head = head[1:-1]
-
-    # Plain multi-line scalar: continuation lines are indented.
-    tail = []
+    # Plain or quoted scalar. Indented lines continue it, and it may start on the line
+    # below the key; reading that as empty would pass a description nobody looked at.
+    parts = [head] if head else []
+    quoted = head[:1] in ("'", '"')
     for line in fm[m.end():].splitlines()[1:]:
-        if not line.strip() or not line[:1].isspace():
-            break
-        tail.append(line.strip())
-    if tail:
-        head = head + " " + " ".join(tail)
+        if line.strip() and not line[:1].isspace():
+            break                          # dedented -> next key
+        if not line.strip():
+            if parts and not quoted:
+                break
+            continue
+        if not parts:
+            quoted = line.strip()[:1] in ("'", '"')
+        parts.append(line.strip())
+    value = " ".join(parts)
 
-    return re.sub(r"\s+", " ", head).strip()
+    # Strip the matching pair of quotes only, after the lines are joined.
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+        value = value[1:-1]
+
+    return re.sub(r"\s+", " ", value).strip()
 
 
 def extract_triggers(text: str) -> list[str]:

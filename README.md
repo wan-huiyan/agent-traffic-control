@@ -164,6 +164,14 @@ change. It is installed separately and nothing above needs it:
 /plugin install research-lanes@wan-huiyan-agent-traffic-control
 ```
 
+### Does it help?
+
+A little. We gave ten invented moments to agents with and without the plugin, on two models, and had the
+answers marked without saying which was which. Out of 20: Opus 5.6 scored 20.0 with it and 19.3 without,
+Sonnet 5.6 20.0 and 18.5. Shown the output, a current model already reads most of these correctly. The test
+gave them the moment to judge; it does not show whether they would notice it in a real session, and it does
+not test the hooks. [Situations, answers and scores](docs/with-and-without/).
+
 ## Check it yourself
 
 ```bash

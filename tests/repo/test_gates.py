@@ -1,6 +1,8 @@
 """The two gates a second plugin could have slipped past: versions and dead links."""
+import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -76,6 +78,14 @@ class Gates(unittest.TestCase):
         code, out = self.run_gate("scripts/check_skill_routes.py")
         self.assertNotEqual(code, 0, out)
         self.assertIn(OLD_NAME, out)
+
+    def test_the_copied_description_checker_is_not_edited_here(self):
+        with open(os.path.join(ROOT, "scripts/check_skill_descriptions.py"), encoding="utf-8") as fh:
+            text = fh.read()
+        note = re.search(r"\n--8<-- vendoring note.*?--8<-- end vendoring note --8<--\n", text, re.S)
+        pinned = re.search(r"upstream sha256\s+([0-9a-f]{64})", note.group()).group(1)
+        rest = text[:note.start()] + text[note.end():]
+        self.assertEqual(hashlib.sha256(rest.encode()).hexdigest(), pinned)
 
 
 if __name__ == "__main__":
