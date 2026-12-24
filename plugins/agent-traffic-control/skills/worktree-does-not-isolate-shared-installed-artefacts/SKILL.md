@@ -4,8 +4,8 @@ listing_tier: name-led
 description: |
   A test or build result in a worktree contradicts one you trust, or shows code you reverted.
 author: Claude Code
-version: 1.0.0
-date: 2026-08-05
+version: 1.1.0
+date: 2026-12-24
 symptom_area: wt
 symptom: "A test result contradicts one you trust, or shows values from a build you reverted."
 first_step: "Compare file contents; caches, simulators and venvs are shared by all worktrees."
@@ -26,7 +26,7 @@ machine**:
 
 | keyed by | shared artefact |
 |---|---|
-| package name | venv / editable install (see `verify-pytest-imports-worktree-not-primary-checkout`) |
+| package name | venv / editable install (see [Also covers](#also-covers)) |
 | bundle id | an installed app on a simulator/emulator/device |
 | project path *or* a hash of it | build caches (Xcode DerivedData, gradle, cargo target dirs) |
 | version string | a plugin/tool cache directory |
@@ -137,14 +137,36 @@ uninstall. Use your own tooling, especially when you are in a hurry.
 
 ## References
 
-- `verify-pytest-imports-worktree-not-primary-checkout` — the same
-  failure in Python; this skill is its generalisation.
 - `prove-test-failures-pre-existing-via-clean-worktree` — the right method for
   "mine or pre-existing?", and the one whose baseline this pattern can void.
-- `concurrent-session-checkout-clobbers-shared-worktree`, `superpowers:using-git-worktrees`.
+- `dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit`, `superpowers:using-git-worktrees`.
 - [`leg-guard`](../../hooks/leg-guard/) — **the machine is the shared artefact this
   skill is about, and the one nothing isolates.** A worktree gives you a private
   source tree and no private CPU, RAM or disk, so two sessions' test runs collide
   however cleanly their trees are separated. This hook refuses to start a second
   heavy local leg while a peer's is running, which is the only isolation available
   for that particular shared artefact.
+
+## Also covers
+
+Also covers: verify-pytest-imports-worktree-not-primary-checkout.
+
+### Python tests in a worktree run the main checkout's code
+
+Tests in a worktree pass or fail as if your edits were not there. The usual cause is one shared virtual
+environment with `pip install -e .` made from the main checkout. That install stores the main checkout's
+path, so `import <pkg>` finds that copy from any folder. Ask Python before you trust a result:
+
+```bash
+WT=<worktree>; PY=<main checkout>/.venv/bin/python
+cd "$WT"
+PYTHONPATH="$WT" "$PY" -c 'import <pkg>; print(<pkg>.__file__)'     # must be a path under the worktree
+PYTHONPATH="$WT" "$PY" -m pytest tests/ -q
+```
+
+- `PYTHONPATH` must be the folder that **contains** the package: the worktree if the code says
+  `import src.app`, `"$WT/src"` if the package lives inside `src/`.
+- Run the first line once without `PYTHONPATH`. If it prints the main checkout, you have found the cause.
+- Put `PYTHONPATH` on every command; it does not last from one tool call to the next.
+- `mypy`, coverage and other tools that import the package need the same check.
+- The slower and cleaner way is a virtual environment inside the worktree, with `pip install -e .` there.
