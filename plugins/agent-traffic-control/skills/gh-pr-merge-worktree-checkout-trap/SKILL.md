@@ -26,8 +26,11 @@ description: |
   variant in v1.0-1.2 succeeds the merge first then chokes on cleanup;
   this v1.3 variant chokes BEFORE the server-side enable, so verifying
   with `--json autoMergeRequest` (not just `state`) is required.
+  v1.7.0 (2026-12-24) adds three refusals that are not about worktrees: "add
+  the `--auto` flag" with conflict advice when there is no conflict, a draft,
+  and a pull request that closed because its branch was deleted too early.
 author: Claude Code
-version: 1.6.0
+version: 1.7.0
 date: 2026-12-24
 disable-model-invocation: true
 symptom_area: pr
@@ -94,3 +97,32 @@ one of them on `main`. `gh pr view 122 --json state,mergedAt` showed `MERGED`. N
 - [references/variants.md](references/variants.md): when the plain case does not match (the second
   error, `--auto` with pending checks, a branch already deleted from an unmerged PR, commit ids that
   only resolve through the leftover branch), or to stop hitting this.
+
+## Also covers
+
+Also covers: gh-pr-merge-unstable-state-needs-auto-and-watch-branch-deletes.
+
+### `gh pr merge` refuses, and no worktree is named
+
+`gh pr merge` says to add the `--auto` flag and "Run the following to resolve the merge conflicts
+locally", although you just pushed a clean resolution. `gh` prints the same two lines for three
+different states, so read the state, not the advice:
+
+```bash
+gh pr view <n> --json state,isDraft,mergeable,mergeStateStatus
+gh pr checks <n>
+```
+
+| `mergeStateStatus` | It means | Do |
+|---|---|---|
+| `BLOCKED` | a required check or review is missing, pending or failed | wait or fix it; `gh pr merge <n> --squash --auto` merges when the rules are met |
+| `BEHIND` | the branch must be brought up to date first | update it, or `--auto` |
+| `DIRTY` | a real conflict | resolve it |
+| `UNSTABLE` | no conflict, but a check that is not required is pending or red | read that check first: `gh` merges at once here, with or without `--auto` |
+| `CLEAN` | ready | merge |
+| `UNKNOWN` | GitHub is still computing, usually after a push | ask again in a few seconds |
+
+- `Pull Request is still a draft`: `gh pr ready <n>`, then merge.
+- The state can change between the refusal and your next look.
+- A pull request that shows `CLOSED` with `mergedAt` null lost its branch before the merge. It can be
+  recovered, even without a local copy: [references/variants.md](references/variants.md#restore-a-deleted-branch).
