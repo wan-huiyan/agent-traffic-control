@@ -23,8 +23,9 @@ Examples: a site or roadmap built by a script, an API client built from a spec, 
 
    ```bash
    git add <source>
-   git checkout --theirs -- <output files>     # either side will do
-   # commits only if the generator worked and no marker is left; in a rebase, end with git rebase --continue
+   # either side will do
+   git checkout --theirs -- <output files>
+   # commits only if the generator worked and no marker is left. In a rebase, end with git rebase --continue
    <generator command> && git add <output files> && ! git grep -nE '^(<<<<<<<|>>>>>>>)' -- :/ && git commit
    git status
    ```
@@ -44,8 +45,10 @@ If one derived **number** sits inside a file a person wrote (a test count, a cov
 2. See which sources they are on. Files changed in the last few minutes are theirs. Look again before each batch of edits.
 
    ```sh
-   stat -f '%Sm %N' -t '%H:%M:%S' sections/*.html      # macOS
-   ls -l --time-style=+%H:%M:%S sections/*.html        # Linux
+   # macOS
+   stat -f '%Sm %N' -t '%H:%M:%S' sections/*.html
+   # Linux
+   ls -l --time-style=+%H:%M:%S sections/*.html
    ```
 
 3. Edit only source files they are not in, and ask the user who owns which sections.

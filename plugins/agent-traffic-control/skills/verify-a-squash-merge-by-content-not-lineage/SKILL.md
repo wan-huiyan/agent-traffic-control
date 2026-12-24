@@ -106,7 +106,7 @@ Blind `rm`, `git clean -fd` or `reset --hard` destroys that silently.
   ```bash
   gh pr view <PR-N> -R <owner>/<repo> --json mergeCommit
   git log -1 --format='%P' <merge-sha>
-  # one SHA = squash or fast-forward; two SHAs = no-ff / merge commit
+  # one SHA = squash or fast-forward, two SHAs = no-ff / merge commit
   ```
 
   With two parents, `is-ancestor` should work: suspect a wrong SHA or a stale target ref instead.
@@ -120,9 +120,11 @@ Blind `rm`, `git clean -fd` or `reset --hard` destroys that silently.
 ```bash
 git fetch origin --quiet
 squash=$(gh pr view <n> --json mergeCommit -q .mergeCommit.oid); echo "squash: $squash"
-git show --stat "$squash" | head -40         # the real squash commit and its file list
+# the real squash commit and its file list
+git show --stat "$squash" | head -40
+# 0 = the feared file is not in the commit
 files=$(git show --name-only --format= "$squash") &&
-  printf '%s\n' "$files" | grep -c "session_2"      # 0 = the feared file is not in the commit
+  printf '%s\n' "$files" | grep -c "session_2"
 ```
 
 If it lists only your PR's files with the expected insertion count, the merge is clean and the echo
@@ -134,11 +136,12 @@ tip of `origin/main` instead: it may be somebody else's commit by now.
 ```bash
 # file existence + line count
 for f in path/to/sig1.py path/to/sig2.py; do
-  printf '%s: ' "$f"; git show "origin/main:$f" | wc -l      # an error here = not on main
+  # an error here = not on main
+  printf '%s: ' "$f"; git show "origin/main:$f" | wc -l
 done
 # reference count
 git show origin/main:path/to/consumer.py | grep -c "<upstream-symbol>"
-# byte-identical block (strongest proof)
+# byte-identical block: strongest proof
 for ref in origin/main <source-branch-pre-merge>; do
   block=$(git show "${ref}:path/to/registry.py" | sed -n '<start>,<end>p')
   [ -n "$block" ] || { echo "NOTHING READ from $ref: no proof"; continue; }
@@ -241,9 +244,12 @@ Then re-land it. Never build on the merged branch:
 
 ```bash
 git fetch origin
-git switch --no-track -c <topic>-followup origin/main # uncommitted edits come along if they do not clash
-git cherry-pick <missing-1> <missing-2>               # oldest first, each by name
-git diff origin/main...HEAD --stat                    # only the missing work
+# uncommitted edits come along if they do not clash
+git switch --no-track -c <topic>-followup origin/main
+# oldest first, each by name
+git cherry-pick <missing-1> <missing-2>
+# only the missing work
+git diff origin/main...HEAD --stat
 ```
 
 Do not use `git rebase --onto` across a squash without a backup branch and a `git range-diff` ([control-tower,
@@ -253,9 +259,12 @@ Details and recovery: [references/work-that-missed-the-squash.md](references/wor
 ### Before every merge
 
 ```bash
-git status --short                                                   # nothing you meant to ship
-git rev-parse HEAD <branch> origin/<branch>                          # after a fetch: one commit, three times
-gh pr view <n> --json state,changedFiles                             # still OPEN, and the size you expect
+# nothing you meant to ship
+git status --short
+# after a fetch: one commit, three times
+git rev-parse HEAD <branch> origin/<branch>
+# still OPEN, and the size you expect
+gh pr view <n> --json state,changedFiles
 ```
 
 If the three commits differ, stop and push the right one first.

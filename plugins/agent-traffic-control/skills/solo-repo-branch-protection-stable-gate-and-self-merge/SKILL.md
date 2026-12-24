@@ -111,11 +111,11 @@ fast layer.
 # config active
 gh api repos/<owner>/<repo>/branches/main/protection \
   --jq '{checks:.required_status_checks.contexts, admins:.enforce_admins.enabled, pr:.required_pull_request_reviews.required_approving_review_count}'
-# direct push REJECTED (--no-verify skips the local hook, so this tests the SERVER)
+# a direct push must be REJECTED with GH006, “must be made through a pull request”. --no-verify skips the local hook, so this tests the SERVER
 # The probe is an empty commit on top of origin/main. Your branch, index and files are not touched.
 git fetch origin main &&
 probe=$(git commit-tree "origin/main^{tree}" -p origin/main -m "protection probe [skip ci]") &&
-git push --no-verify origin "${probe}:refs/heads/main"   # → GH006, "must be made through a pull request"
+git push --no-verify origin "${probe}:refs/heads/main"
 # happy path still works: branch → gh pr create → wait for test-gate → gh pr merge --squash
 ```
 Expected rejection: `remote: error: GH006: Protected branch update failed ... Changes

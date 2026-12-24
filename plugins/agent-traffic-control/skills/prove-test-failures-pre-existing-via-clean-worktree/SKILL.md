@@ -43,8 +43,10 @@ The honest move is neither — it's a 30-second proof.
 ## Solution
 1. **Spin a throwaway clean checkout of the baseline** (merge base / `origin/main`):
    ```sh
-   base="$(mktemp -d)/clean"; echo "$base"      # a new folder: another session may be using a fixed name
-   git fetch origin --quiet && git worktree add --detach "$base" origin/main    # leaves your tree alone
+   # a new folder: another session may be using a fixed name
+   base="$(mktemp -d)/clean"; echo "$base"
+   # leaves your tree alone
+   git fetch origin --quiet && git worktree add --detach "$base" origin/main
    ```
    If this fails, stop: there is no baseline yet. A worktree beats `git stash`: your edits and
    untracked files stay put, and it works from a worktree that can't switch to main.
@@ -120,8 +122,10 @@ with `main`.
 
 ```bash
 git fetch origin
-git diff origin/main...HEAD -- <the test file> <the file it tests>    # three dots: only your branch's commits
-git diff HEAD -- <the test file> <the file it tests>                  # and your uncommitted edits
+# three dots: only your branch’s commits
+git diff origin/main...HEAD -- <the test file> <the file it tests>
+# and your uncommitted edits
+git diff HEAD -- <the test file> <the file it tests>
 ```
 
 Two empty diffs clear those two files, not the branch. The proof is the run in a clean worktree above.

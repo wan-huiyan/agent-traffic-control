@@ -20,8 +20,10 @@ Different counts: this is it. Same counts: look for a real cache instead.
 You edited a template in worktree B and the server runs in worktree A. The page comes back byte-identical, and `touch app.py` or clearing a template cache does not help. This happens with any server that watches files, not only Flask.
 
 ```bash
-pid=$(lsof -tiTCP:<port> -sTCP:LISTEN | head -1); [ -n "$pid" ] && lsof -a -p "$pid" -d cwd     # which folder does the server run in?
-git -C <worktree A> status -sb                                                  # its branch, and any open edits
+# which folder does the server run in?
+pid=$(lsof -tiTCP:<port> -sTCP:LISTEN | head -1); [ -n "$pid" ] && lsof -a -p "$pid" -d cwd
+# its branch, and any open edits
+git -C <worktree A> status -sb
 ```
 
 1. **Bring the edit to the server.** Commit in B, then, if A is clean and on the branch the work belongs to: `git -C <worktree A> merge --ff-only <your branch>`. It refuses anything that is not a plain fast-forward.
@@ -36,8 +38,10 @@ The browser reads whatever that folder's branch holds, and merging updates no fo
 
 ```bash
 git fetch origin main --quiet
-git show origin/main:<path> | grep -c "<the string they still see>"      # 0: main is right, the folder is old
-git worktree list                                                        # which branch is the bookmarked folder on?
+# 0: main is right, the folder is old
+git show origin/main:<path> | grep -c "<the string they still see>"
+# which branch is the bookmarked folder on?
+git worktree list
 ```
 
 Give people one folder that stays on `main`, update it after merges (`git -C <that folder> pull --ff-only origin main`), and hand them that `file://` address. Write in your handoff which folder it is, because it goes stale again silently if someone parks it on another branch. The file's page on the forge always shows main and needs no folder.

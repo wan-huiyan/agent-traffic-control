@@ -63,7 +63,8 @@ After `git fetch origin main && git rebase origin/main`, when conflict surfaces:
 
 ```bash
 # Show your ID + theirs in the conflict block
-git diff --name-only --diff-filter=U   # which files conflict
+# which files conflict
+git diff --name-only --diff-filter=U
 grep -n "<<<<<<<\|=======\|>>>>>>>" <register-file> | head -20
 ```
 
@@ -95,15 +96,14 @@ git show origin/main:.claude-memory/lessons.md | grep -oE "^## [0-9]+" | sort -k
 The cleanest path is to reset to current main and cherry-pick only the substantive part of your change, then re-apply the register entry under the new ID as a separate commit.
 
 ```bash
-git rebase --abort                                      # back out of the conflict
-git log --oneline origin/main..HEAD                     # note the ids of the commits you will replay
+git log --oneline origin/main..<branch>
 bk="backup/<branch>-$(date +%Y%m%d-%H%M%S)"
-git branch "$bk" && echo "backup: $bk" \
+git rebase --abort && git branch "$bk" <branch> && echo "backup: $bk" \
   && git reset --keep origin/main \
-  && git cherry-pick <your-substantive-commit-sha>      # the actual feature/doc work
-# Now manually add the register entry under the NEW ID, regenerate derived artifacts
-# (site/index/openapi.json/etc.), commit as a fresh "tracker reroll" commit.
+  && git cherry-pick <your-substantive-commit-sha>
 ```
+
+The first command lists your commits: note the ids you will replay. The chain stops at the first command that fails, so a rebase that was not aborted never reaches the reset. If you had already aborted it, leave out `git rebase --abort &&`. The cherry-pick brings back the actual feature or doc work. Then add the register entry by hand under the NEW ID, regenerate the derived artifacts (`site/`, `index`, `openapi.json` and so on), and commit them as a fresh "tracker reroll" commit.
 
 The backup branch keeps every commit. `--keep` stops if the reset would overwrite an uncommitted edit; `--hard` would discard it. Commit such edits first. It does not protect an ignored file that main tracks, or a staged version of a file you edited again: look at `git status --short --ignored` first, and copy or commit those.
 
@@ -114,8 +114,9 @@ If your branch had multiple commits, cherry-pick each substantive commit, then a
 The site/HTML/openapi/index file regenerator must run against the post-rebase state, not the pre-rebase state. The file SHA pre-regen will mismatch what's on main even if your register entry's content is identical:
 
 ```bash
-python3 docs/generate_website.py             # tracker → site
-# or whatever the project's regen command is
+# tracker → site
+python3 docs/generate_website.py
+# or whatever the project’s regen command is
 git add docs/generate_roadmap_backlog.py docs/site/
 git commit -m "chore(tracker): add <new-id> for <feature> (PR #N reroll)"
 ```
@@ -130,7 +131,7 @@ git merge-base --is-ancestor origin/<branch> "<backup name printed in step 3>" \
 Only after the push succeeded:
 
 ```bash
-# --body replaces the whole description: paste the existing text in (gh pr view <N> --json body -q .body)
+# --body replaces the whole description: paste the existing text in. To print it: gh pr view N --json body -q .body
 gh pr edit <N> --body "$(cat <<'EOF'
 <the existing text>
 
@@ -215,10 +216,10 @@ Always run `ast.parse()` after resolving conflicts in Python files — the Synta
 Scan for the orphaned line pattern and delete it:
 
 ```bash
-# Find: Item("cat7-7kr", immediately followed by Item("cat7-7kt", (no args in between)
+# Find the Item for cat7-7kr immediately followed by the Item for cat7-7kt, with no args in between
 grep -n 'Item("cat7-7kr"' docs/generate_roadmap_backlog.py
-# Visually confirm the next non-blank line is Item("cat7-7kt", not an argument
-# Then delete the orphan line, re-run ast.parse(), regenerate site
+# Visually confirm the next non-blank line is the Item for cat7-7kt, not an argument
+# Then delete the orphan line, re-run ast.parse, regenerate site
 ```
 
 **Key insight:** git includes the first line of the *shared context after the conflict block* in both conflict sides. Any "take both sides" strategy without per-line argument-count validation will duplicate that shared line.

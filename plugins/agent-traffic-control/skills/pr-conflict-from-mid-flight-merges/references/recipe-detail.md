@@ -20,10 +20,14 @@ your local branch.
 This is the non-obvious step. Compare `origin/<your-branch>` (what GitHub sees) against your **local** HEAD:
 
 ```bash
-git fetch origin <your-branch>       # first, or the next line may show an old head
-git rev-parse origin/<your-branch>   # what's on the PR
-git log --oneline -5                 # what's on local HEAD
-git log --oneline HEAD..origin/<your-branch>   # must be empty: commits only the PR has
+# first, or the next line may show an old head
+git fetch origin <your-branch>
+# what’s on the PR
+git rev-parse origin/<your-branch>
+# what’s on local HEAD
+git log --oneline -5
+# must be empty: commits only the PR has
+git log --oneline HEAD..origin/<your-branch>
 ```
 
 If the last command prints commits, somebody else pushed to the PR. Bring them in before you rebase. The fetch updated the ref that `--force-with-lease` compares with, so the push would overwrite them without a refusal.
@@ -61,13 +65,19 @@ collected **517**. Tests get deleted, renamed and moved between suites.
 
 The remedy is to make the value un-shippable until it is measured: resolve the conflict to a
 literal placeholder, finish the rebase, then measure the final tree **once** and replace it.
+During the rebase the row reads:
+
+```text
+| `pytest docs` | **PENDING-REMEASURE** collected |
+```
 
 ```bash
-#   | `pytest docs` | **PENDING-REMEASURE** collected |     ← during the rebase
 git add README.md && git rebase --continue
-pytest docs -q --co 2>&1 | tail -1        # AFTER the rebase completes, not between steps
+# AFTER the rebase completes, not between steps
+pytest docs -q --co 2>&1 | tail -1
 # put the measured number in and commit it, then:
-git grep -n "PENDING-REMEASURE" HEAD -- :/   # must be empty before you push
+# must be empty before you push
+git grep -n "PENDING-REMEASURE" HEAD -- :/
 ```
 
 A half-plausible number survives by inertia: nobody re-checks a value that already looks

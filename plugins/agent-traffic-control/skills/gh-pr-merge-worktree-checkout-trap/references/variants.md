@@ -36,7 +36,7 @@ is downstream of that. Failures in the local step do NOT roll back the merge.
 
 ```bash
 gh pr view <number> --json state,mergedAt
-# {"state":"MERGED","mergedAt":"YYYY-MM-DDTHH:MM:SSZ"}
+# state MERGED, and mergedAt holds a time
 ```
 
 If `state` is `MERGED`: the PR is merged. The error was a local cleanup
@@ -189,14 +189,18 @@ root cause (the same long-lived worktree was still on main).
   matters — clean up in this sequence from the main-repo worktree:
   ```bash
   git fetch origin
-  git pull --ff-only                            # sync main locally
+  # sync main locally
+  git pull --ff-only
   wt="../<feature-worktree>"
   [ -z "$(git -C "$wt" log --oneline HEAD --not --branches --tags --remotes 2>&1)" ] && git worktree remove "$wt" \
     || echo "KEPT $wt: commits on no branch, unsaved files, or not readable"
+  # the branch is kept if it has commits the PR never had
   git fetch origin refs/pull/<n>/head \
     && git merge-base --is-ancestor <feature-branch> FETCH_HEAD \
-    && git branch -D <feature-branch>           # kept if it has commits the PR never had
+    && git branch -D <feature-branch>
   ```
+  `git worktree remove` also deletes ignored files such as `.env`, without asking.
+  Look at `git -C "$wt" status --short --ignored` first and copy out what you need.
   If you swap steps 3 and 4, the branch-delete fails for the same reason
   the second error fired. The first error ("'main' is already used by
   worktree") and this second error ("cannot delete branch ... used by
@@ -247,7 +251,8 @@ Two downstream consequences observed:
 2. **Cleanup:** delete the remote ref with the gated command in [../SKILL.md](../SKILL.md#the-check)
    and verify:
    ```bash
-   git ls-remote --exit-code origin refs/heads/<branch>; echo $?   # 2 = gone, 0 = still there, 128 = could not check
+   # 2 = gone, 0 = still there, 128 = could not check
+   git ls-remote --exit-code origin refs/heads/<branch>; echo $?
    ```
 
 After ANY `gh pr merge --delete-branch` that printed the worktree error, check the remote ref —
@@ -262,9 +267,11 @@ the merge happened. With the commits still in a local branch, `git push -u origi
 ```bash
 SHA=$(gh pr view <n> --json headRefOid -q .headRefOid)
 git fetch origin refs/pull/<n>/head
-git push origin "${SHA:?no commit id}:refs/heads/<branch>"   # the same commit id, so the pull request links to it again
+# the same commit id, so the pull request links to it again
+git push origin "${SHA:?no commit id}:refs/heads/<branch>"
 gh pr reopen <n>
-gh pr checks <n> --watch && gh pr merge <n> --squash         # the push may start the checks again
+# the push may start the checks again
+gh pr checks <n> --watch && gh pr merge <n> --squash
 ```
 
 Write `${SHA:?...}` with the braces. An empty `$SHA` would turn the push into a delete, and zsh reads

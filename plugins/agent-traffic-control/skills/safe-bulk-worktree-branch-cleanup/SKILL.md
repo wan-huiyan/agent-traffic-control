@@ -45,10 +45,12 @@ cleaned up "without losing progress." Bulk-deleting is risky in two ways:
 ### 1. Inventory (read-only)
 
 ```bash
-git fetch --all --no-prune                     # prune only after step 5: it can drop the last copy
-git worktree list                              # prunable = directory gone
+# prune only after step 5: it can drop the last copy
+git fetch --all --no-prune
+# prunable = directory gone
+git worktree list
 git branch -a --sort=-committerdate
-# per-worktree check for files that are in no commit (ignored ones count):
+# per-worktree check for files that are in no commit, ignored ones count:
 git worktree list --porcelain | sed -n 's/^worktree //p' | while IFS= read -r w; do
   [ -d "$w" ] || { echo "MISSING (prunable) :: $w"; continue; }
   s=$(git -C "$w" status --porcelain --ignored) || { echo "CANNOT READ :: $w"; continue; }
@@ -74,7 +76,8 @@ Map every branch to its PR. If you get as many rows as the limit, raise it:
 
 ```bash
 gh pr list --state all --limit 1000 --json number,headRefName,headRefOid,baseRefName,state
-git log --oneline <headRefOid>..<sha>          # for a MERGED one: commits the merge did not take
+# for a MERGED one: commits the merge did not take
+git log --oneline <headRefOid>..<sha>
 ```
 
 - PR **MERGED** into the trunk → safe only if that `git log` succeeds and prints nothing.
@@ -90,13 +93,15 @@ Leave alone any worktree a live session is using. In each one you intend to remo
 step 1 did not list as 0, read what is there and commit it on its own **salvage branch**:
 
 ```bash
-git -C "<path>" status --short --ignored       # !! = ignored: removal deletes it, add -A skips it
-git -C "<path>" add -f "<file>"                # each ignored file worth keeping
+git -C "<path>" status --short --ignored
+# each ignored file worth keeping
+git -C "<path>" add -f "<file>"
 git -C "<path>" switch -c "salvage/<worktree name, without spaces>" && git -C "<path>" add -A &&
   git -C "<path>" commit -m "chore: salvage uncommitted worktree files"
 ```
 
-Look inside `.claude/` too: it can hold settings or skills. If `git worktree list` shows another
+In the first list, a line that starts with `!!` is an ignored file: removing the worktree deletes it, and `add -A`
+skips it. Look inside `.claude/` too: it can hold settings or skills. If `git worktree list` shows another
 worktree inside this one, leave this one alone: removing it deletes both. If git warns `adding
 embedded git repository`, that folder was not saved: move it out, then add and commit again. Do
 not push a salvage branch unread; it can hold secrets.
@@ -112,7 +117,8 @@ git for-each-ref --format='%(objectname) %(refname:lstrip=1)' refs/heads refs/re
   while read -r sha name; do git update-ref "$keep/$name" "$sha"; done
 git worktree list --porcelain | sed -n 's/^HEAD //p' |
   while read -r sha; do git update-ref "$keep/worktrees/$sha" "$sha"; done
-git for-each-ref "$keep"                       # read it: this is the manifest
+# read it: this is the manifest
+git for-each-ref "$keep"
 ```
 
 To restore: `git branch <name> <keep>/heads/<name>`, or for a remote branch `git push origin
@@ -121,9 +127,11 @@ To restore: `git branch <name> <keep>/heads/<name>`, or for a remote branch `git
 ### 6. Execute in order
 
 ```bash
-# worktrees first (frees their branches for deletion)
-git worktree remove "<path>"           # repeat; refused = go back to step 4, never --force
-git worktree prune -n -v               # only lists the entries whose folder is missing
+# worktrees first. That frees their branches for deletion
+# repeat for each one. Refused = go back to step 4, never --force
+git worktree remove "<path>"
+# only lists the entries whose folder is missing
+git worktree prune -n -v
 ```
 
 Leave a worktree that is locked or has submodules, and ask the user. Run `git worktree prune` only if
@@ -131,10 +139,12 @@ every folder listed is really gone; for a moved one, run `git worktree repair "<
 
 ```bash
 # then branches
-git branch -D <branch> ...             # -D (not -d): -d refuses squash-merged branches
-# remote branches: refused if somebody pushed after you checked <sha>
+# -D, not -d: -d refuses squash-merged branches
+git branch -D <branch> ...
+# remote branches: refused if somebody pushed after you checked
 git push --force-with-lease=<b1>:<sha> origin --delete <b1>
-git fetch --all --prune                # safe now: step 5 kept every tip
+# safe now: step 5 kept every tip
+git fetch --all --prune
 ```
 
 You cannot remove the worktree you are currently inside — hand the user that
@@ -143,9 +153,12 @@ one command. Removing it anyway breaks your shell: see [Also covers](#also-cover
 ## Verification
 
 ```bash
-git worktree list          # only the intended survivors
-git branch -a              # keepers + trunk + protected open-PR branches
-git fsck --connectivity-only --no-progress   # no corruption
+# only the intended survivors
+git worktree list
+# keepers + trunk + protected open-PR branches
+git branch -a
+# no corruption
+git fsck --connectivity-only --no-progress
 ```
 Confirm that the branch the user named, `main` and every open-PR branch survived.
 
@@ -161,7 +174,8 @@ ones can pass step 3 without asking the user.
 - **The cheapest check is a TREE comparison, and it needs no API call:**
 
   ```bash
-  git diff --quiet <branch head> <the squash commit on main> --   # exit 0 = identical
+  # exit 0 = identical
+  git diff --quiet <branch head> <the squash commit on main> --
   ```
 
   Exit 0 means the landed tree is byte-identical to the branch tip, so `-D` is safe. Exit 1

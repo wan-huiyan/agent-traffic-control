@@ -44,10 +44,14 @@ deploy until they have been re-verified. Its warning points back here. **Install
 
 ### 1. Find the worktree + leftover artifacts (cheap, do first)
 ```bash
-git -C "<repo>" worktree list               # find the named worktree + its branch/HEAD
-ls "<worktree>/tasks/" "<worktree>/"         # leftover plan (session_N_todo.md), baseline pngs
-git -C "<worktree>" status -sb               # uncommitted WIP from the killed run
-git -C "<worktree>" reflog -20               # what it did right before dying
+# find the named worktree + its branch/HEAD
+git -C "<repo>" worktree list
+# leftover plan, named session_N_todo.md, and baseline pngs
+ls "<worktree>/tasks/" "<worktree>/"
+# uncommitted WIP from the killed run
+git -C "<worktree>" status -sb
+# what it did right before dying
+git -C "<worktree>" reflog -20
 ```
 A leftover `tasks/session_N_todo.md` is gold — it's usually the killed session's (often advisor-vetted)
 plan with specific implementation notes. Read it FIRST; it may make transcript-mining optional.
@@ -60,7 +64,8 @@ transcript may not be under `~/.claude/projects/` where you looked. If the folde
 [Also covers](#also-covers).
 ```bash
 DIR=~/.claude/projects/<encoded-worktree-path>
-ls -lt "$DIR"/*.jsonl                        # newest = most likely the killed session
+# newest = most likely the killed session
+ls -lt "$DIR"/*.jsonl
 for f in "$DIR"/*.jsonl; do printf "%6s  %s\n" "$(wc -l < "$f")" "$(basename "$f")"; done
 ```
 The killed session is usually the **most-recently-modified** file; it's often abnormally SHORT (died
@@ -72,10 +77,10 @@ Each JSONL line is a JSON object; `user` content is a string, `assistant` conten
 text/tool_use blocks. Extract with `jq` (don't read whole multi-MB files into context):
 ```bash
 f=~/.claude/projects/<encoded-worktree-path>/<the file you picked>.jsonl
-# user messages (decisions, instructions) — content is a STRING for type=="user"
+# user messages: decisions and instructions. Content is a STRING for type==“user”
 jq -rc 'select(.type=="user" and (.message.content|type=="string")) | .message.content' "$f" \
   | grep -viE 'system-reminder|tool_result'
-# the last things that happened before death (cause)
+# the last things that happened before death, so the cause
 jq -rc 'select(.type=="assistant") | .message.content[]? |
   if .type=="text" then "TEXT:"+(.text[0:200]) elif .type=="tool_use" then "TOOL:"+.name else .type end' "$f" | tail -15
 ```
@@ -133,7 +138,8 @@ Search every directory for that project, not only the one named after the main c
 that uses worktrees can have dozens, and they stay after `git worktree remove`.
 
 ```bash
-ls ~/.claude/projects/ | grep -i "<project-keyword>"        # more than one line = worktrees
+# more than one line = worktrees
+ls ~/.claude/projects/ | grep -i "<project-keyword>"
 find ~/.claude/projects -name '*.jsonl' -not -path '*/subagents/*' -path '*<project-keyword>*' \
   -newermt "<earliest date>" -exec grep -ilE "<words from the conversation>" {} +
 ```

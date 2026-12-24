@@ -74,7 +74,8 @@ you reviewed, so a later push by the agent stops the merge too.
 ```bash
 gh pr checks <num> --repo <owner>/<repo> --watch --interval 20 &&
   gh pr merge <num> --repo <owner>/<repo> --squash --match-head-commit <sha>
-gh pr view <num> --repo <owner>/<repo> --json state,mergedAt      # must say MERGED
+# must say MERGED
+gh pr view <num> --repo <owner>/<repo> --json state,mergedAt
 gh issue view <issue-num> --repo <owner>/<repo> --json state --jq '.state'
 ```
 
@@ -115,7 +116,8 @@ This forces explicit verification before status flip.
 End-of-session sanity check:
 
 ```bash
-since=$(date -u -v-1d +%Y-%m-%d 2>/dev/null || date -u -d '1 day ago' +%Y-%m-%d)   # macOS || Linux
+# macOS or Linux
+since=$(date -u -v-1d +%Y-%m-%d 2>/dev/null || date -u -d '1 day ago' +%Y-%m-%d)
 gh pr list --repo <owner>/<repo> --state merged --limit 200 --search "merged:>=$since" \
     --json number,mergedAt,title --jq '.[] | "\(.mergedAt) #\(.number) \(.title)"'
 ```

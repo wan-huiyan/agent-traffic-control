@@ -39,8 +39,9 @@ The row says what it is in one line, what it is blocked on (or "nothing"), and i
 
 ```bash
 dir=docs/handoffs; index=next_session_prompt.md
+# briefs with no row
 comm -23 <(ls "$dir" | grep '\.md$' | grep -vx "$index" | sort) \
-         <(grep -oE '[A-Za-z0-9._-]+\.md' "$dir/$index" | sort -u)      # briefs with no row
+         <(grep -oE '[A-Za-z0-9._-]+\.md' "$dir/$index" | sort -u)
 
 grep -oE '#[0-9]+' "$dir/$index" | tr -d '#' | sort -un | while read -r n; do
   s=$(gh issue view "$n" --json state --jq .state) || { echo "could not read #$n"; continue; }

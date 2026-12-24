@@ -184,8 +184,9 @@ it its own checkout of one commit, in its prompt:
 
 ```bash
 git worktree add --detach <a new folder outside the repo> <sha>
-cd <that folder> && git rev-parse HEAD && git status --short     # must be <sha>, then nothing
-# ...run the tests here, then: git worktree remove <that folder>
+# must print the commit’s sha, then nothing
+cd <that folder> && git rev-parse HEAD && git status --short
+# ...run the tests here, then: git worktree remove that folder
 ```
 
 A count without the commit and an empty `git status --short` beside it says nothing about a branch.

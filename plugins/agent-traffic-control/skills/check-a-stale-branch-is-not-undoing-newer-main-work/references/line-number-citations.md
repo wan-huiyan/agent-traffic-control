@@ -13,9 +13,12 @@ Signs: both sides changed the length of a file others cite, a cited `path:NNN` o
 ## The check
 
 ```bash
-grep -n "<the cited text>" <cited file>            # the text stays, the address moves
-<test runner> <the tests that pin line numbers>    # on the merge commit, before the long tests
-git grep -nE "handler\.py:(970|1537|1560)"         # the numbers you just retired, in every file type: no hits
+# the text stays, the address moves
+grep -n "<the cited text>" <cited file>
+# on the merge commit, before the long tests
+<test runner> <the tests that pin line numbers>
+# the numbers you just retired, in every file type: no hits
+git grep -nE "handler\.py:(970|1537|1560)"
 ```
 
 Fix the number, not the code it points at. One exception: if the citing page must not be edited, because its owner has already answered on it, move your inserted block below the cited code and run the whole documentation test set again, since the move shifts every line in between.

@@ -93,15 +93,15 @@ themselves before reporting anything, not the monitor's own output.
 Require a value the running state cannot produce:
 
 ```bash
-# a terminal state from a closed set — not "the state field is populated"
+# a terminal state from a closed set — not “the state field is populated”
 case "$state" in
   SUCCEEDED|FAILED|CANCELLED) done=1 ;;
   RUNNING|PENDING|QUEUED)     done=0 ;;
-  *)                          done=unknown ;;   # everything else lands here
+  *)                          done=unknown ;;
 esac
 ```
 
-`done=1` means the job has stopped, not that it worked. Delete inputs or start the next stage only
+The last line, `*)`, catches everything else. `done=1` means the job has stopped, not that it worked. Delete inputs or start the next stage only
 on the success state.
 
 If the signal is a timestamp, **parse it**. A string that does not parse as a
@@ -289,9 +289,12 @@ every shell command of every session runs inside a wrapper shell that carries th
 so another session that only mentions your words is a match. Print the matches; never trust a count.
 
 ```bash
-pgrep -fl "<pattern>"                      # Linux: pgrep -fa. A line with "/bin/zsh -c" or "/bin/bash -c" is a wrapper
-lsof -a -p <pid> -d cwd -Fn                # the folder it runs in tells you whose it is
-ps -o lstart=,etime=,command= -p <pid>     # when it started; ids are reused
+# Linux: pgrep -fa. A line with “/bin/zsh -c” or “/bin/bash -c” is a wrapper
+pgrep -fl "<pattern>"
+# the folder it runs in tells you whose it is
+lsof -a -p <pid> -d cwd -Fn
+# when it started. Ids are reused
+ps -o lstart=,etime=,command= -p <pid>
 ```
 
 - Better: note the process id when you start the job (`$!`), and ask about that id and its start time.

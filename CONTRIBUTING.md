@@ -47,9 +47,12 @@ Measured on 2026-08-07, before this gate existed: **57 of 77 reference-only skil
 by no live skill**, so the real retrieval surface was 41 of 98 rather than 98 of 98.
 
 ```bash
-python3 scripts/check_skill_routes.py .            # exit 0 = every skill reachable
-python3 scripts/check_skill_routes.py . --list     # per-skill live-inbound counts
-python3 scripts/build_symptom_index.py .           # rebuild the symptom page
+# exit 0 = every skill reachable
+python3 scripts/check_skill_routes.py .
+# per-skill live-inbound counts
+python3 scripts/check_skill_routes.py . --list
+# rebuild the symptom page
+python3 scripts/build_symptom_index.py .
 ```
 
 ### The symptom page
@@ -137,7 +140,8 @@ warning anywhere. A description is trigger text, so every `use when the user say
 phrase past char 1535 is already dead: the skill cannot fire on it.
 
 ```bash
-python3 scripts/check_skill_descriptions.py . --no-color --triggers   # exit 0 = clean
+# exit 0 = clean
+python3 scripts/check_skill_descriptions.py . --no-color --triggers
 ```
 
 `--triggers` lists the quoted trigger phrases that fall past the cut. When trimming, compress
@@ -253,10 +257,14 @@ current holders when one is exceeded, because **promoting a skill means naming t
 displaces, in the same pull request.**
 
 ```bash
-python3 scripts/check_skill_tiers.py .                        # the CI invocation
-python3 scripts/check_skill_tiers.py . --why                  # the slate: size, live-inbound, usage
-python3 scripts/check_skill_tiers.py . --bytes-per-token 3    # the tighter budget
-python3 scripts/check_skill_tiers.py . --profile strict       # the 6,000-char target
+# the CI invocation
+python3 scripts/check_skill_tiers.py .
+# the slate: size, live-inbound, usage
+python3 scripts/check_skill_tiers.py . --why
+# the tighter budget
+python3 scripts/check_skill_tiers.py . --bytes-per-token 3
+# the 6,000-char target
+python3 scripts/check_skill_tiers.py . --profile strict
 ```
 
 **A new skill starts reference-only** (`disable-model-invocation: true`) **with its three
@@ -357,7 +365,8 @@ Three mechanics worth knowing before you edit either file:
 
 ```bash
 git config core.hooksPath .githooks
-cp .leakterms.example .leakterms      # then add YOUR real client / brand / project names
+# copy this file, then add YOUR real client, brand and project names to the copy
+cp .leakterms.example .leakterms
 ```
 
 To run the two pytest gates by hand without installing anything permanently:

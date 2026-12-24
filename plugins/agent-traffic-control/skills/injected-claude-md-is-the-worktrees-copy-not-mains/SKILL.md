@@ -141,11 +141,13 @@ hard reset of somebody else's work). If it is finished and no session is using
 it, check what a removal would throw away:
 
 ```bash
-git -C "<worktree>" status --porcelain --ignored                           # "!!" lines are ignored files: deleted without a warning
-git -C "<worktree>" log --oneline HEAD --not --branches --tags --remotes   # commits that only this folder points at
+git -C "<worktree>" status --porcelain --ignored
+# commits that only this folder points at
+git -C "<worktree>" log --oneline HEAD --not --branches --tags --remotes
 ```
 
-The first may list only files you can rebuild; the second must be empty. Then
+In the first list, a line that starts with `!!` is an ignored file: git deletes it without a warning. The first
+may list only files you can rebuild; the second must be empty. Then
 use plain `git worktree remove "<worktree>"`, never `--force`.
 
 ### Step 5 — Phrase the claim so it carries its own provenance
@@ -166,7 +168,8 @@ report identical bytes and the same last-changed commit:
 ```bash
 git fetch -q origin main && d="$(mktemp -d)/control" && git worktree add -q --detach "$d" origin/main \
   && { git show origin/main:CLAUDE.md | cmp -s - "$d/CLAUDE.md" && echo "CURRENT" || echo "STALE"
-       git worktree remove "$d"; }    # the folder you just made
+       # the folder you just made
+       git worktree remove "$d"; }
 ```
 
 A control that says STALE on a fresh checkout of the default branch is measuring
@@ -180,8 +183,8 @@ correction note is ideal, since a rewrite deletes those), and check both sides:
 
 ```bash
 git show origin/main:CLAUDE.md | grep -c "THE CENSUS THAT USED TO BE HERE IS GONE"
-# 0 on the current file; the retired copy contains it. Then look for the same
-# sentence in the text you were injected, and for the current file's own opening
+# 0 on the current file. The retired copy contains it. Then look for the same
+# sentence in the text you were injected, and for the current file’s own opening
 # line. Whichever you find is the copy you are reasoning from.
 ```
 

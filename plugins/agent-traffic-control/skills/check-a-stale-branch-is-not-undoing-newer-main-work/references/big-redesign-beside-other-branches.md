@@ -9,12 +9,14 @@ Auditing main is not enough. A long-running branch (a client variant, a release,
 ```bash
 git fetch origin
 set -- <planned file 1> <planned file 2>
-for p in "$@"; do git cat-file -e "origin/main:$p" 2>/dev/null || echo "NOT ON MAIN: $p"; done   # from the repo root; a mistyped path would count as 0
+# run this from the repo root. A mistyped path would count as 0
+for p in "$@"; do git cat-file -e "origin/main:$p" 2>/dev/null || echo "NOT ON MAIN: $p"; done
 git branch -r --no-merged origin/main --format='%(refname:short)' | while read -r b; do
   n=$(git rev-list --count "origin/main..$b" -- "$@") || { echo "COULD NOT READ $b"; continue; }
   [ "$n" -gt 0 ] && echo "$n commits touch planned files: $b (last: $(git log -1 --format=%ar "$b"))"
 done
-git log --oneline origin/main..<branch> -- <planned files>     # what they are
+# what they are
+git log --oneline origin/main..<branch> -- <planned files>
 ```
 
 Branches with commits in the last 30 days or an open pull request count. A branch whose content was squash-merged still shows up: read it before you worry. In a repo with several apps, run it once per app.
@@ -56,11 +58,13 @@ One run ported about a dozen components with 16 agents this way, with no two age
 One pull request moved a section from page X to page Y. Another, written before that landed, copied the old X into a new page Z. They touch different files, so git sees nothing, each page's tests pass, and the section is now on both Y and Z. Neither reviewer saw both changes.
 
 ```bash
-grep -rln '<the section id or heading>' <templates folder>      # more than one file: found it
+# more than one file: found it
+grep -rln '<the section id or heading>' <templates folder>
 ```
 
 ```bash
-gh pr list --state merged --limit 30 --json number,title,mergedAt --jq '.[] | "\(.mergedAt)  #\(.number)  \(.title)"'    # a "move" and a "copy" or "promote" close together
+# a “move” and a “copy” or “promote” close together
+gh pr list --state merged --limit 30 --json number,title,mergedAt --jq '.[] | "\(.mergedAt)  #\(.number)  \(.title)"'
 ```
 
 Then render each route and count the id: exactly one should show it. With Flask, for example, `app.test_client().get(route).data.decode().count("<id>")`. Delete the copy, usually in the newer page, with a comment that says where the section lives now. Update any test that asserted the copy, and check that scripts looking for the id still find it on the right page.

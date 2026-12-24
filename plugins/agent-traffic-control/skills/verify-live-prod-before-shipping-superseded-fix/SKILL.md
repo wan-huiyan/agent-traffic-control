@@ -95,7 +95,7 @@ git fetch origin main && git rev-parse origin/main
 
 # IMMEDIATELY before the verdict is written down:
 git fetch origin main && git log --oneline <that SHA>..origin/main && echo "checked"
-# only "checked" ⇒ the verdict still stands; no "checked" ⇒ the check did not run
+# only “checked” ⇒ the verdict still stands. No “checked” ⇒ the check did not run
 ```
 
 Anything that comes back is a commit your conclusion has never seen. Re-check the claims
@@ -138,12 +138,14 @@ without conflicts, the approved one. Those rules pick the easier merge, not the 
 diffs before you choose:
 
 ```bash
-d=$(mktemp -d)                 # outside the repo, so no commit picks the diffs up
+# outside the repo, so no commit picks the diffs up
+d=$(mktemp -d)
 for n in <A> <B>; do
   gh pr view $n --json number,state,mergeable,mergeStateStatus,createdAt,additions,deletions
   gh pr diff $n > "$d/pr-$n.diff"
 done
-ls -l "$d"                    # two files, neither empty
+# two files, neither empty
+ls -l "$d"
 grep -nE '^\+.*(def |function |func |except|catch|WARN|ERROR|validate|check)' "$d"/pr-*.diff
 ```
 

@@ -39,11 +39,16 @@ stage what it writes.
 
 ```bash
 gh pr view <PR#> --json mergeable,mergeStateStatus,baseRefName,headRefName
-git fetch origin main <your-branch>   # both: a reset to an old copy of your branch loses pushed work
-git log --oneline $(git merge-base HEAD origin/main)..origin/main     # what landed
-git diff --name-only $(git merge-base HEAD origin/main)..origin/main  # which files
-git rev-parse origin/<your-branch> && git log --oneline -5            # does local HEAD hold more than the PR?
-git log --oneline HEAD..origin/<your-branch>   # must be empty, see below
+# both: a reset to an old copy of your branch loses pushed work
+git fetch origin main <your-branch>
+# what landed
+git log --oneline $(git merge-base HEAD origin/main)..origin/main
+# which files
+git diff --name-only $(git merge-base HEAD origin/main)..origin/main
+# does local HEAD hold more than the PR?
+git rev-parse origin/<your-branch> && git log --oneline -5
+# must be empty, see below
+git log --oneline HEAD..origin/<your-branch>
 git show <local-only-sha> --stat
 git log origin/main --oneline --grep="<keyword from that commit's message>"
 ```
@@ -79,9 +84,11 @@ Then rebase and push:
 
 ```bash
 git rebase origin/main
+# the push at the end: never --force
 git merge-base --is-ancestor origin/<your-branch> "<backup name printed above>" \
-  && git push --force-with-lease origin <your-branch>     # never --force
-gh pr view <PR#> --json mergeable,mergeStateStatus   # MERGEABLE, CLEAN
+  && git push --force-with-lease origin <your-branch>
+# wait for MERGEABLE, CLEAN
+gh pr view <PR#> --json mergeable,mergeStateStatus
 ```
 
 - No push: the PR has commits you lack, or that is not today's backup.
@@ -96,13 +103,19 @@ gh pr view <PR#> --json mergeable,mergeStateStatus   # MERGEABLE, CLEAN
 
 A test total, skill count or coverage figure can be wrong on **both** sides: the merged tree has a
 third number nobody has measured. Resolve to a placeholder, finish the rebase, then measure once.
+During the rebase the row reads:
+
+```text
+| `pytest docs` | **PENDING-REMEASURE** collected |
+```
 
 ```bash
-#   | `pytest docs` | **PENDING-REMEASURE** collected |     ← during the rebase
 git add README.md && git rebase --continue
-pytest docs -q --co 2>&1 | tail -1        # AFTER the rebase completes, not between steps
+# AFTER the rebase completes, not between steps
+pytest docs -q --co 2>&1 | tail -1
 # put the measured number in and commit it, then:
-git grep -n "PENDING-REMEASURE" HEAD -- :/   # must be empty before you push
+# must be empty before you push
+git grep -n "PENDING-REMEASURE" HEAD -- :/
 ```
 
 ## Example

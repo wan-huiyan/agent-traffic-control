@@ -8,20 +8,29 @@ Read this before you trust a diff, a ledger or a shared file: the commands, the 
 
 ```sh
 git fetch origin main -q
-git diff --stat origin/main...HEAD                         # only files you meant to touch
-git diff --no-renames --diff-filter=D --name-only origin/main...HEAD   # only files you meant to delete or rename
+# only files you meant to touch
+git diff --stat origin/main...HEAD
+# only files you meant to delete or rename
+git diff --no-renames --diff-filter=D --name-only origin/main...HEAD
 ```
 
 Falsify a big number before acting on it:
 
 ```sh
-git show --stat HEAD                          # what your commit really changed
-gh pr view <N> --json files -q '.files[].path'   # what GitHub will merge
-gh pr diff <N> --name-only                    # same, authoritative
-gh pr diff <N> | grep -E '^\+def |^\+class '  # the ADDED hunks, not file context
-git log origin/main..<branch> --oneline       # how many commits the PR really has
-git rev-list --count HEAD..origin/main        # commits main has that you lack
-git rev-list --count origin/main..HEAD        # your commits
+# what your commit really changed
+git show --stat HEAD
+# what GitHub will merge
+gh pr view <N> --json files -q '.files[].path'
+# same, authoritative
+gh pr diff <N> --name-only
+# the ADDED hunks, not file context
+gh pr diff <N> | grep -E '^\+def |^\+class '
+# how many commits the PR really has
+git log origin/main..<branch> --oneline
+# commits main has that you lack
+git rev-list --count HEAD..origin/main
+# your commits
+git rev-list --count origin/main..HEAD
 gh pr view <N> --json mergeable,mergeStateStatus
 ```
 
@@ -80,7 +89,8 @@ is newer prose and yours the older copy, you are about to revert someone's edit.
 ```bash
 git show origin/main:path/to/affected.html | grep -nE 'newVal1|newVal2|newVal3'
 git show <PR-A-merge-commit>:path/to/affected.html | grep -nE 'newVal1|newVal2|newVal3'
-git diff <PR-A-merge-commit>..origin/main -- path/to/other-file.py   # empty = survived (a mistyped path is empty too)
+# empty = survived, but a mistyped path is empty too
+git diff <PR-A-merge-commit>..origin/main -- path/to/other-file.py
 ```
 
 N matches on A's merge commit and M < N on main means the regression is real. **Anchor every

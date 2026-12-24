@@ -13,7 +13,8 @@ recovery below restores the entry.
 
   ```bash
   git stash store -m "restored: <its old message>" <that id>
-  git stash list        # it is back
+  # it is back
+  git stash list
   ```
 
   If the id has scrolled away, `git fsck --unreachable --no-reflogs | grep commit` lists candidates;
@@ -25,8 +26,10 @@ Name only the files the pop touched: `git stash show -u --name-only <that id>` l
 holds your own uncommitted edits, copy it aside first.
 
 ```bash
-git reset -q HEAD -- <file1> <file2>   # unstage; also clears "both modified"
-git checkout -- <file1> <file2>        # leave out the files the pop created
+# unstage, also clears “both modified”
+git reset -q HEAD -- <file1> <file2>
+# leave out the files the pop created
+git checkout -- <file1> <file2>
 ```
 
 New files the pop created stay untracked; remove them by name. Do not drop the entry: another session
@@ -35,10 +38,13 @@ may want it.
 ## Avoid it
 
 ```bash
-git stash push -m "<why>"                    # "No local changes to save": stop, there is nothing to put back
-git rev-parse -q --verify refs/stash         # write this id down; a shell variable is gone in the next shell
+# “No local changes to save”: stop, there is nothing to put back
+git stash push -m "<why>"
+# write this id down. A shell variable is gone in the next shell
+git rev-parse -q --verify refs/stash
 # ...the risky step...
-git stash apply <the id you wrote down>      # by id: right even if another session stashed since
+# by id: right even if another session stashed since
+git stash apply <the id you wrote down>
 ```
 
 The entry stays in the list. To drop it, find its number with `git stash list --format='%gd %H'`. With

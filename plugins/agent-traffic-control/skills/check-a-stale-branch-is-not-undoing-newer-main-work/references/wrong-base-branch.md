@@ -20,10 +20,13 @@ Before opening or merging any pull request that claims to be docs only:
 
 ```bash
 git fetch origin main
-git log origin/main..HEAD --oneline             # only commits you meant to ship
-git diff --name-only origin/main...HEAD         # three dots: what the pull request proposes
+# only commits you meant to ship
+git log origin/main..HEAD --oneline
+# three dots: what the pull request proposes
+git diff --name-only origin/main...HEAD
 files=$(gh pr diff <n> --name-only) && [ -n "$files" ] || echo "COULD NOT CHECK"
-printf '%s\n' "$files" | grep -v '^docs/'       # anything printed is not docs
+# anything printed is not docs
+printf '%s\n' "$files" | grep -v '^docs/'
 ```
 
 Do not use "the merge base equals `origin/main`" as the test. It is also true for a branch cut from a feature branch that is itself up to date.
@@ -33,11 +36,13 @@ Do not use "the merge base equals `origin/main`" as the test. It is also true fo
 **The feature is not merged yet.** Take off everything the feature branch holds and put the rest on main:
 
 ```bash
-git fetch origin <docs branch> && git log --oneline <docs branch>..origin/<docs branch>   # must be empty: pushes you do not have
+# must be empty: pushes you do not have
+git fetch origin <docs branch> && git log --oneline <docs branch>..origin/<docs branch>
 bk="backup/<docs branch>-$(date +%Y%m%d-%H%M%S)"
 git branch "$bk" <docs branch> && echo "backup: $bk" \
   && git rebase --onto origin/main <feature branch> <docs branch>
-git log origin/main..HEAD --oneline             # all of your commits and no others; one missing? take it from the backup
+# all of your commits and no others. One missing? Take it from the backup
+git log origin/main..HEAD --oneline
 git diff --name-only origin/main...HEAD
 git merge-base --is-ancestor origin/<docs branch> "<backup name printed above>" \
   && git push --force-with-lease origin <docs branch>
@@ -61,7 +66,8 @@ Then run the check again, and correct the pull request's description if it liste
 Name the base every time:
 
 ```bash
-git checkout --no-track -b docs/handoff origin/main     # --no-track: otherwise a plain push may go to main
+# --no-track: otherwise a plain push may go to main
+git checkout --no-track -b docs/handoff origin/main
 git worktree add --no-track -b docs/handoff /absolute/path/docs-handoff origin/main
 ```
 

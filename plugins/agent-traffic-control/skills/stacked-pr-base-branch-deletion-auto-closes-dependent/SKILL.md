@@ -99,13 +99,13 @@ against `main`:
 git fetch origin
 git ls-remote --exit-code origin refs/heads/feature-pr2
 # must print a SHA: your work is still on the remote branch. Prints nothing? Stop, and
-# restore it first with step 1 of the variant below (use the dead PR's number).
+# restore it first with step 1 of the variant below: use the dead PR’s number.
 
-# 2. (Optional) Verify HEAD diff against main is what you expect
+# 2. Optional: verify that the HEAD diff against main is what you expect
 git log origin/main..origin/feature-pr2 --oneline | head
 
-# 3. Open a fresh PR with base=main; reuse the original PR's body
-#    (you can copy-paste from the closed PR; comments don't migrate).
+# 3. Open a fresh PR with base=main. Reuse the original PR’s body,
+# copied from the closed PR. Comments don’t migrate.
 gh pr create \
   --base main \
   --head feature-pr2 \
@@ -121,11 +121,11 @@ https://github.com/<owner>/<repo>/pull/<DEAD_PR_NUMBER>#issuecomment-<ID>
 EOF
 )"
 
-# 4. Merge main into it. Until then its diff also shows PR1's changes, because
-#    PR1 was squashed. This adds a merge commit; it is not a force push.
+# 4. Merge main into it. Until then its diff also shows PR1’s changes, because
+# PR1 was squashed. This adds a merge commit. It is not a force push.
 gh pr update-branch <NEW_PR>
 
-# 5. Read the diff: only PR2's work should be in it
+# 5. Read the diff: only PR2’s work should be in it
 gh pr diff <NEW_PR>
 ```
 
@@ -167,23 +167,23 @@ Recipe:
 ```bash
 # Verify: PR is CLOSED but never merged
 gh pr view <N> --json state,mergedAt,mergeCommit
-# {"state": "CLOSED", "mergedAt": null, "mergeCommit": null}
+# state CLOSED, mergedAt null, mergeCommit null
 
-# 1. Put the branch back at the PR's last commit. GitHub keeps that commit under
-#    refs/pull/<N>/head; your local branch can be older. If the branch exists again
+# 1. Put the branch back at the PR’s last commit. GitHub keeps that commit under
+# refs/pull/N/head. Your local branch can be older. If the branch exists again
 #    with newer commits, the push is refused.
 git fetch origin refs/pull/<N>/head &&
 git push origin FETCH_HEAD:refs/heads/<branch>
-#  * [new branch]  FETCH_HEAD -> <branch>
+# * [new branch] FETCH_HEAD → branch
 
 # 2. Reopen the PR — this works because PR was closed-not-merged
 gh pr reopen <N>
-# ✓ Reopened pull request ...#<N>
+# ✓ Reopened pull request ...#N
 
 # 3. Wait for mergeability to compute
 sleep 5
 gh pr view <N> --json mergeable,mergeStateStatus
-# {"mergeStateStatus": "CLEAN", "mergeable": "MERGEABLE"}
+# mergeStateStatus CLEAN, mergeable MERGEABLE
 
 # 4. Only if it says MERGEABLE: merge once the checks are green
 gh pr checks <N> --watch && gh pr merge <N> --squash --subject "..." --body "..."
@@ -238,8 +238,8 @@ The usual choice, and the only one once PR1 has merged:
 # 1. Squash-merge PR1
 gh pr checks <PR1> --watch && gh pr merge <PR1> --squash
 
-# 2. Only when PR1 reads MERGED: retarget PR2 (works because PR2 is still OPEN at
-#    this point), then merge main into it. Until then its diff also shows PR1's
+# 2. Only when PR1 reads MERGED: retarget PR2, works because PR2 is still OPEN at
+# this point, then merge main into it. Until then its diff also shows PR1’s
 #    changes. Do the same for any other PR based on feature-pr1.
 [ "$(gh pr view <PR1> --json state --jq .state)" = MERGED ] &&
   gh pr edit <PR2> --base main &&
@@ -255,15 +255,15 @@ reviewable throughout.
 After recovery, verify:
 
 ```bash
-# Old PR is closed-unmerged (intentional dead state)
+# Old PR is closed-unmerged, an intentional dead state
 gh pr view <DEAD_PR> --json state,mergedAt
-# {"state":"CLOSED","mergedAt":null}
+# state CLOSED, mergedAt null
 
 # New PR is open against main with the expected diff
 gh pr view <NEW_PR> --json state,baseRefName,headRefName
-# {"state":"OPEN","baseRefName":"main","headRefName":"feature-pr2"}
+# state OPEN, baseRefName main, headRefName feature-pr2
 
-# New PR's diff matches what you intended (none of PR1's changes in it)
+# New PR’s diff matches what you intended, with none of PR1’s changes in it
 gh pr diff <NEW_PR> | head -50
 ```
 
@@ -370,13 +370,18 @@ Give the reviewer each one's diff against **its own base**. A diff against `main
 request below it, so findings land on the wrong author.
 
 ```bash
-gh pr list --state open --json number,headRefName,baseRefName     # is it really a stack?
-d=$(mktemp -d)                                                    # outside the repo, so no commit picks these up
+# is it really a stack?
+gh pr list --state open --json number,headRefName,baseRefName
+# outside the repo, so no commit picks these up
+d=$(mktemp -d)
 for n in <bottom> <middle> <top>; do
-  gh pr diff $n > "$d/pr-$n.diff"                                 # already uses the declared base
-  gh pr view $n --json baseRefName,body > "$d/pr-$n.json"         # what the author meant
+  # already uses the declared base
+  gh pr diff $n > "$d/pr-$n.diff"
+  # what the author meant
+  gh pr view $n --json baseRefName,body > "$d/pr-$n.json"
 done
-ls -l "$d"                                                        # an empty file means gh failed
+# an empty file means gh failed
+ls -l "$d"
 ```
 
 - In the prompt, name the base of each diff ("#58, on top of #57's branch"), so that nobody reports code
