@@ -82,9 +82,9 @@ A check your repo keeps red on drafts is no exception: while it is red, no test 
 ```bash
 git fetch origin
 git merge-tree --write-tree --name-only origin/main <follow-up head>; echo "exit=$?"
-# only on exit=1. It stops if another branch is checked out, the tree is dirty, your copy differs from the forge’s, or old base head is not in the branch
+# only on exit=1. It stops if another branch is checked out, the tree is dirty, your copy differs from the forge’s, or the old base head is not in the branch
 b=<follow-up branch>; old=<old base head>; bk="backup/$b-$(date +%Y%m%d-%H%M%S)"
-# carries over only the follow-up’s own commits
+# the rebase carries over only the follow-up’s own commits
 [ "$(git branch --show-current)" = "$b" ] && [ -z "$(git status --porcelain)" ] && [ "$(git rev-parse "$b")" = "$(git rev-parse "origin/$b")" ] \
   && git merge-base --is-ancestor "$old" "$b" && git branch "$bk" "$b" && echo "backup: $bk" \
   && git rebase --onto origin/main "$old" "$b" \

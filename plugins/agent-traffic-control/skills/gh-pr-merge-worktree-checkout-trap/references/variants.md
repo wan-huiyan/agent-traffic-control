@@ -194,7 +194,7 @@ root cause (the same long-lived worktree was still on main).
   wt="../<feature-worktree>"
   [ -z "$(git -C "$wt" log --oneline HEAD --not --branches --tags --remotes 2>&1)" ] && git worktree remove "$wt" \
     || echo "KEPT $wt: commits on no branch, unsaved files, or not readable"
-  # kept if it has commits the PR never had
+  # the branch is kept if it has commits the PR never had
   git fetch origin refs/pull/<n>/head \
     && git merge-base --is-ancestor <feature-branch> FETCH_HEAD \
     && git branch -D <feature-branch>

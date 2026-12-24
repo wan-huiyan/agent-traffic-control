@@ -7,7 +7,7 @@ half lost, and new files can be swept into the other session's next `git add -A`
 ## Confirm
 
 ```bash
-# “checkout: moving from yours to other” that you never ran
+# “checkout: moving from A to B” that you never ran
 git reflog -5
 # your commits are still there
 git log <your-branch> --oneline -5

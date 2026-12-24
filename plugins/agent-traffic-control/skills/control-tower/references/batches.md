@@ -10,10 +10,10 @@ Read this when you choose a batch's members or build and test a batch. The one-l
 
 ```bash
 git fetch origin
-git merge-tree --write-tree --name-only origin/main <candidate head>
-# 0 = merges cleanly. 1 = conflicts, and the file names are listed. 1 with no list, or anything else = it did not run
-echo "exit=$?"
+git merge-tree --write-tree --name-only origin/main <candidate head>; echo "exit=$?"
 ```
+
+`exit=0` means it merges cleanly. `exit=1` with file names listed means conflicts. `exit=1` with no list, or any other number, means the probe did not run.
 
 **Why.** A probe of members against each other cannot see something that landed on main a minute ago. One member-against-member probe missed five pull requests that each conflicted with work that had just landed.
 

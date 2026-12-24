@@ -157,13 +157,13 @@ f="<large file, relative to this folder>"; base=<commit before the agent ran>
 decl='^[[:space:]]*([[:alnum:]_@()]+[[:space:]]+)*(struct|class|enum|protocol|extension|func|def|function|interface|type) '
 # an error here means nothing was compared
 git cat-file -e "${base}:./$f" && {
-  # every “under ” line must be a planned removal
   diff <(git show "${base}:./$f" | grep -E "$decl") <(grep -E "$decl" "$f")
   # deletions should match the plan’s size
   git diff --stat "$base" -- "$f"
 }
 ```
 
+In the first list, every line that starts with `<` is a declaration that is gone, and must be a planned removal.
 Anything missing that the plan did not remove is a stop: copy the file aside, restore it, and redo the
 change with a match that occurs once. Steps and the measured case: [references/replace-edit-deleted-blocks.md](references/replace-edit-deleted-blocks.md).
 

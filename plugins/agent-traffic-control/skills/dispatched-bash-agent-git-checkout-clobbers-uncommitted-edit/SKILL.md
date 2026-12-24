@@ -184,7 +184,7 @@ it its own checkout of one commit, in its prompt:
 
 ```bash
 git worktree add --detach <a new folder outside the repo> <sha>
-# must be sha, then nothing
+# must print the commit’s sha, then nothing
 cd <that folder> && git rev-parse HEAD && git status --short
 # ...run the tests here, then: git worktree remove that folder
 ```

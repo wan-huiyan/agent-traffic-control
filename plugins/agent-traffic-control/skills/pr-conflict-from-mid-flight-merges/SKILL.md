@@ -84,10 +84,10 @@ Then rebase and push:
 
 ```bash
 git rebase origin/main
-# never --force
+# the push at the end: never --force
 git merge-base --is-ancestor origin/<your-branch> "<backup name printed above>" \
   && git push --force-with-lease origin <your-branch>
-# MERGEABLE, CLEAN
+# wait for MERGEABLE, CLEAN
 gh pr view <PR#> --json mergeable,mergeStateStatus
 ```
 
@@ -103,9 +103,13 @@ gh pr view <PR#> --json mergeable,mergeStateStatus
 
 A test total, skill count or coverage figure can be wrong on **both** sides: the merged tree has a
 third number nobody has measured. Resolve to a placeholder, finish the rebase, then measure once.
+During the rebase the row reads:
+
+```text
+| `pytest docs` | **PENDING-REMEASURE** collected |
+```
 
 ```bash
-# or pytest docs or **PENDING-REMEASURE** collected or ← during the rebase
 git add README.md && git rebase --continue
 # AFTER the rebase completes, not between steps
 pytest docs -q --co 2>&1 | tail -1

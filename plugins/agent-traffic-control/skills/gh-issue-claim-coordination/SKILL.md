@@ -199,8 +199,9 @@ A handoff brief says it is the next one to take, but its work may already be mer
 tell you: the session that did the work is the one that should have updated it. Before you start:
 
 ```bash
-# then, for each issue it names:
+# the issues it names
 grep -oE '#[0-9]+' <brief>.md | sort -u
+# for each of them
 gh issue view <N> --json state,title
 gh pr list --state merged --search "<brief file name>" --json number,title,mergedAt
 ```

@@ -194,7 +194,7 @@ gcloud builds describe <BUILD_ID> --project=<PROJECT> \
 ### Step 2: download the build source tarball + inspect
 
 ```sh
-# a new empty folder: write its path for build below, so no older build is left in it
+# a new empty folder, so no older build is left in it. Use its path as the build folder below
 mktemp -d
 gcloud storage cp gs://<bucket>/<object> "<build>/source.tgz" --project=<PROJECT> \
   && tar -xzf "<build>/source.tgz" -C "<build>"
@@ -322,12 +322,12 @@ gcloud run revisions list --service=<SERVICE> --region=<REGION> \
   --project=<PROJECT> --limit=2
 
 # 2. Pull the new build’s source tarball + grep for the fix
-# pick yours: another session may have built since
+# in this list, pick your own build: another session may have built since
 gcloud builds list --project=<PROJECT> --limit=3 \
   --format="table(id,createTime,status,images[0])"
 SOURCE=$(gcloud builds describe <NEW_BUILD_ID> --project=<PROJECT> \
   --format="value(source.storageSource.bucket,source.storageSource.object)")
-# should now find it
+# the grep at the end should now find the fix
 NEW=$(mktemp -d) && gcloud storage cp gs://${SOURCE/$'\t'//} "$NEW/src.tgz" --project=<PROJECT> \
   && tar -xzf "$NEW/src.tgz" -C "$NEW" \
   && grep -n "<fix-marker>" "$NEW/<path/to/file>"
@@ -377,9 +377,10 @@ $ git log --all --oneline --format="%H" -- ...drivers.html | while read -r sha; 
       | diff -q - /tmp/build/templates/drivers.html >/dev/null \
       && echo "MATCH: $sha"
   done | head
-# PR #303, BEFORE PR #317
 MATCH: 53dbf71181...
 ```
+
+That commit is PR #303, from before PR #317.
 
 Worktree search:
 
@@ -389,9 +390,10 @@ $ for wt in .../.claude/worktrees/*/; do
       diff -q "$wt/...drivers.html" /tmp/build/templates/drivers.html >/dev/null \
       && echo "MATCH $(stat -f %Sm $wt/...drivers.html)  $wt"
   done
-# ← deploy mtime ~9:40 UTC
 MATCH May  7 10:40:47 2026  .../worktrees/monitor_poor/
 ```
+
+That time is about when the deploy ran (~9:40 UTC).
 
 `monitor_poor/` HEAD = `6149771d` (PR #311 squash, S140b's `/actions`
 redesign), **21 commits behind origin/main**, missing PRs #317, #318,

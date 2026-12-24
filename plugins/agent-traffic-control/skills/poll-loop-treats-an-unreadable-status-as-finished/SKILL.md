@@ -97,12 +97,11 @@ Require a value the running state cannot produce:
 case "$state" in
   SUCCEEDED|FAILED|CANCELLED) done=1 ;;
   RUNNING|PENDING|QUEUED)     done=0 ;;
-  # everything else lands here
   *)                          done=unknown ;;
 esac
 ```
 
-`done=1` means the job has stopped, not that it worked. Delete inputs or start the next stage only
+The last line, `*)`, catches everything else. `done=1` means the job has stopped, not that it worked. Delete inputs or start the next stage only
 on the success state.
 
 If the signal is a timestamp, **parse it**. A string that does not parse as a

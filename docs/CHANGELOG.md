@@ -2,7 +2,7 @@
 
 ## Version history
 
-- **v2.0.1** (2026-12-24) — **Commands can be pasted into zsh, the Mac's default shell.** Typed or pasted there, `#` does not start a comment, so a note at the end of a command line became part of the command. 298 notes moved out of the way: none shares a line with a command any more, and a test keeps it so. A line of its own that starts with `#` can still print `command not found: #`, which is harmless.
+- **v2.0.1** (2026-12-24) — **Notes no longer break commands pasted into zsh, the Mac's default shell.** Typed or pasted there, `#` does not start a comment, so a note at the end of a command line became part of the command. 298 notes moved to a line of their own or into the text, and a test keeps it so. zsh still prints `command not found: #` for a note on its own line; run `setopt interactivecomments` once to stop that. The test also rejects a note where that failed line would matter: before a command that prints `$?`, inside `case`, in a chain, or with a `!`, which zsh replaces with an earlier command.
 
   Two cases were worse than an error message:
 

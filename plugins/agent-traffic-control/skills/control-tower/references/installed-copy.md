@@ -13,7 +13,7 @@ Read this before you rely on this skill on a machine, or after a long gap. The o
 **How to check.**
 
 ```bash
-# the installed version: “plugin version”
+# prints the plugin’s name, then the installed version
 claude plugin details <plugin> | head -1
 jq -r '.plugins["<plugin>@<marketplace>"][] | .version + "  " + .installPath' ~/.claude/plugins/installed_plugins.json
 # the latest

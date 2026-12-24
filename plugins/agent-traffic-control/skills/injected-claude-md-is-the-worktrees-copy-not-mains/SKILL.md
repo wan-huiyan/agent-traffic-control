@@ -141,13 +141,13 @@ hard reset of somebody else's work). If it is finished and no session is using
 it, check what a removal would throw away:
 
 ```bash
-# “!!” lines are ignored files: deleted without a warning
 git -C "<worktree>" status --porcelain --ignored
 # commits that only this folder points at
 git -C "<worktree>" log --oneline HEAD --not --branches --tags --remotes
 ```
 
-The first may list only files you can rebuild; the second must be empty. Then
+In the first list, a line that starts with `!!` is an ignored file: git deletes it without a warning. The first
+may list only files you can rebuild; the second must be empty. Then
 use plain `git worktree remove "<worktree>"`, never `--force`.
 
 ### Step 5 — Phrase the claim so it carries its own provenance

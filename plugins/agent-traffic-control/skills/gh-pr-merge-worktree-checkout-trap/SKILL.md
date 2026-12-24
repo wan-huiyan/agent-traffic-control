@@ -71,7 +71,7 @@ After `MERGED`, clean up in this order (the worktree holds the branch, so it goe
 wt=".claude/worktrees/<your-feature-worktree>"
 [ -z "$(git -C "$wt" log --oneline HEAD --not --branches --tags --remotes 2>&1)" ] && git worktree remove "$wt" \
   || echo "KEPT $wt: commits on no branch, unsaved files, or not readable"
-# kept if it has commits the PR never had
+# the branch is kept if it has commits the PR never had
 git fetch origin refs/pull/<n>/head \
   && git merge-base --is-ancestor <feature-branch> FETCH_HEAD \
   && git branch -D <feature-branch>
@@ -93,7 +93,7 @@ delete in the same command block as the merge without a gate:
 # NO --delete-branch: it half-runs on error
 gh pr merge <n> --squash
 head=$(gh pr view <n> --json headRefOid -q .headRefOid)
-# merged, no open PR on it, not moved since
+# deletes only if it is merged, no open PR is based on it, and nobody pushed since
 test "$(gh api repos/<owner>/<repo>/pulls/<n> --jq .merged)" = "true" \
   && test "$(gh pr list --base <branch> --state open --json number -q length)" = "0" \
   && git push --force-with-lease="<branch>:$head" origin --delete <branch>

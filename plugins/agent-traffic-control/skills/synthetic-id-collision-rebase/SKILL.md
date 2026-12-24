@@ -131,7 +131,7 @@ git merge-base --is-ancestor origin/<branch> "<backup name printed in step 3>" \
 Only after the push succeeded:
 
 ```bash
-# --body replaces the whole description: paste the existing text in, gh pr view N --json body -q .body
+# --body replaces the whole description: paste the existing text in. To print it: gh pr view N --json body -q .body
 gh pr edit <N> --body "$(cat <<'EOF'
 <the existing text>
 

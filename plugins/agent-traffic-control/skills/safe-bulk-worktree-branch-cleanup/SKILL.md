@@ -93,7 +93,6 @@ Leave alone any worktree a live session is using. In each one you intend to remo
 step 1 did not list as 0, read what is there and commit it on its own **salvage branch**:
 
 ```bash
-# !! = ignored: removal deletes it, add -A skips it
 git -C "<path>" status --short --ignored
 # each ignored file worth keeping
 git -C "<path>" add -f "<file>"
@@ -101,7 +100,8 @@ git -C "<path>" switch -c "salvage/<worktree name, without spaces>" && git -C "<
   git -C "<path>" commit -m "chore: salvage uncommitted worktree files"
 ```
 
-Look inside `.claude/` too: it can hold settings or skills. If `git worktree list` shows another
+In the first list, a line that starts with `!!` is an ignored file: removing the worktree deletes it, and `add -A`
+skips it. Look inside `.claude/` too: it can hold settings or skills. If `git worktree list` shows another
 worktree inside this one, leave this one alone: removing it deletes both. If git warns `adding
 embedded git repository`, that folder was not saved: move it out, then add and commit again. Do
 not push a salvage branch unread; it can hold secrets.
@@ -128,7 +128,7 @@ To restore: `git branch <name> <keep>/heads/<name>`, or for a remote branch `git
 
 ```bash
 # worktrees first. That frees their branches for deletion
-# repeat. Refused = go back to step 4, never --force
+# repeat for each one. Refused = go back to step 4, never --force
 git worktree remove "<path>"
 # only lists the entries whose folder is missing
 git worktree prune -n -v
@@ -141,7 +141,7 @@ every folder listed is really gone; for a moved one, run `git worktree repair "<
 # then branches
 # -D, not -d: -d refuses squash-merged branches
 git branch -D <branch> ...
-# remote branches: refused if somebody pushed after you checked sha
+# remote branches: refused if somebody pushed after you checked
 git push --force-with-lease=<b1>:<sha> origin --delete <b1>
 # safe now: step 5 kept every tip
 git fetch --all --prune

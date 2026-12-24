@@ -51,7 +51,7 @@ offending diff and later edits first, and recover only what is missing into curr
 
 ```sh
 git fetch origin main -q
-# stay here: the checkouts below overwrite files
+# this ends in the new worktree. Stay there: the checkouts below overwrite files
 git worktree add --no-track -b fix/recover-A-after-B .claude/worktrees/recover-A-after-B origin/main \
   && cd .claude/worktrees/recover-A-after-B
 # A’s intended edits

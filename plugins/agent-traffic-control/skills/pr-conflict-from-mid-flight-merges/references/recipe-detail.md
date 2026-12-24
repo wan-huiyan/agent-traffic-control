@@ -65,9 +65,13 @@ collected **517**. Tests get deleted, renamed and moved between suites.
 
 The remedy is to make the value un-shippable until it is measured: resolve the conflict to a
 literal placeholder, finish the rebase, then measure the final tree **once** and replace it.
+During the rebase the row reads:
+
+```text
+| `pytest docs` | **PENDING-REMEASURE** collected |
+```
 
 ```bash
-# or pytest docs or **PENDING-REMEASURE** collected or ← during the rebase
 git add README.md && git rebase --continue
 # AFTER the rebase completes, not between steps
 pytest docs -q --co 2>&1 | tail -1

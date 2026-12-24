@@ -52,19 +52,28 @@ def comment_at(line, quote=""):
 
 
 def notes_zsh_trips_over(text):
-    """Notes in shell blocks that break a paste into interactive zsh, where # does not start a comment."""
+    """Notes in shell blocks that break a paste into interactive zsh, where # does not start a comment
+    and a note on its own line is a command that fails."""
     bad = []
-    for block in re.findall(r"^[ \t]*```(?:bash|sh|zsh|shell)\n(.*?)^[ \t]*```", text, re.M | re.S):
-        quote, here = "", None
-        for line in block.split("\n"):
+    fence = r"^[ \t>]*```[ \t]*(?:bash|sh|zsh|shell)\b[^\n]*\n(.*?)^[ \t>]*```"
+    for block in re.findall(fence, text, re.M | re.S):
+        lines = [re.sub(r"^[ \t]*>[ \t]?", "", line) for line in block.split("\n")]
+        quote, here, cases, before = "", None, 0, ""
+        for n, line in enumerate(lines):
             if here:
                 here = None if line.strip() == here else here
                 continue
             at, quote = comment_at(line, quote)
-            if at >= 0 and (line[:at].strip() or re.search(r"[^\w\s]*['\"`()<>|&;\\]", line[at:])) \
-                    and not line.lstrip().startswith("#!"):
-                bad.append(line.strip())
-            start = re.search(r"<<-?\s*['\"]?(\w+)", line[:at] if at >= 0 else line)
+            code = (line[:at] if at >= 0 else line).strip()
+            if at >= 0 and not line.lstrip().startswith("#!"):
+                after = next((x for x in lines[n + 1:] if x.strip() and not x.lstrip().startswith("#")), "")
+                if (code or cases or re.search(r"['\"`()<>|&;\\!]", line[at:])
+                        or re.search(r"(&&|\|\|?|\\)$", before)
+                        or re.match(r"[^;&|]*(\$\?|pipestatus|PIPESTATUS)", after)):
+                    bad.append(line.strip())
+            cases += len(re.findall(r"(?:^|[;&|(]|\bdo|\bthen)\s*case\s", code)) - len(re.findall(r"\besac\b", code))
+            before = code or before
+            start = re.search(r"(?<!<)<<-?\s*['\"]?([A-Za-z_]\w*)", re.sub(r"\$?\(\(.*?\)\)", "", code))
             here = start.group(1) if start and not quote else None
     return bad
 
@@ -179,7 +188,17 @@ class Commands(unittest.TestCase):
         self.assertIn("git log --oneline HEAD..origin/<your-branch>", text[:min(reset, rebase)])
 
     def test_no_note_shares_a_line_with_a_command(self):
-        self.assertEqual(len(notes_zsh_trips_over("```bash\ngit pull  # sync\n# don't\necho '# text'\n# fine: a = b?\n```\n")), 2)
+        def caught(block):
+            return len(notes_zsh_trips_over("```bash\n" + block + "\n```\n"))
+
+        for fine in ("# fine: a = b?\necho '# text'", "cat <<EOF\n# don't\nEOF", "echo $((1<<n)) ${#a}",
+                     "# a note\ngit x; echo \"exit=$?\"", "case $a in\n  x) ;;\nesac\n# after it\nls"):
+            self.assertEqual(caught(fine), 0, fine)
+        for bad in ("git pull  # sync", "# don't", "git x\n# a note\necho \"exit=$?\"", "# !! means ignored",
+                    "case $a in\n  # a note\n  x) ;;\nesac", "true &&\n# a note\nls", "ls |\n# a note\nwc",
+                    "read a <<<foo\ngit push  # a", "x=$((1<<n))\ngit push  # a"):
+            self.assertEqual(caught(bad), 1, bad)
+        self.assertEqual(len(notes_zsh_trips_over("```bash title=\"x\"\nls  # a\n```\n> ```bash\n> ls  # a\n> ```\n")), 2)
         bad = []
         for top in ("plugins", "docs", "README.md"):
             top = os.path.join(ROOT, top)
