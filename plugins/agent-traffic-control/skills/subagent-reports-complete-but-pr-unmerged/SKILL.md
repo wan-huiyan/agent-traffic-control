@@ -15,7 +15,8 @@ first_step: "Run `gh pr view <num> --json state,mergedAt` before marking anythin
 
 ## When to reach for this
 
-Catch the systematic gap between sub-agent "completed" status and the actual end state of a PR-merge orchestration task. Use when: (1) you've dispatched multiple parallel sub-agents (general-purpose or specialist) to open + review + merge PRs, (2) the parent receives `<task-notification>` with `status: completed` but the sub-agent's last action was waiting on CI, addressing a review finding, or pushing a rebased branch, (3) you're tempted to mark the parent task done based on the completion notification alone, (4) the parent has a TaskList tracking PR closure and you'd silently leave PRs OPEN. Root cause: sub-agents naturally terminate when they've kicked off the last asynchronous step (CI watcher, push command, reviewer dispatch), even if their brief required them to wait for that step's terminal state and then perform a follow-up (label, merge, delete-branch). The completion notification reflects sub-agent CONTEXT exhaustion, not orchestration COMPLETION. Observed 4/4 in one session. Fix: parent always runs a "verify PR state" check on each sub-agent completion — query `gh pr view <num>` for state/mergedAt/checks, finish the missing step (poll CI, add label, squash-merge, delete-branch) before marking the parent task done. Brief sub-agents to be more disciplined but DON'T trust them; treat sub-agent "completed" as "handed off to parent for finalization." Sister skills: `superpowers:subagent-driven-development` (workflow), `subagent-pre-existing-misattribution`, `subagent-bash-cd-wrong-worktree`.
+Catch the systematic gap between sub-agent "completed" status and the actual end state of a PR-merge orchestration task. Use when: (1) you've dispatched multiple parallel sub-agents (general-purpose or specialist) to open + review + merge PRs, (2) the parent receives `<task-notification>` with `status: completed` but the sub-agent's last action was waiting on CI, addressing a review finding, or pushing a rebased branch, (3) you're tempted to mark the parent task done based on the completion notification alone, (4) the parent has a TaskList tracking PR closure and you'd silently leave PRs OPEN. Root cause: sub-agents naturally terminate when they've kicked off the last asynchronous step (CI watcher, push command, reviewer dispatch), even if their brief required them to wait for that step's terminal state and then perform a follow-up (label, merge, delete-branch). The completion notification reflects sub-agent CONTEXT exhaustion, not orchestration COMPLETION. Observed 4/4 in one session. Fix: parent always runs a "verify PR state" check on each sub-agent completion — query `gh pr view <num>` for state/mergedAt/checks, finish the missing step (poll CI, add label, squash-merge, delete-branch) before marking the parent task done. Brief sub-agents to be more disciplined but DON'T trust them; treat sub-agent "completed" as "handed off to parent for finalization." Sister skills: `superpowers:subagent-driven-development` (workflow), `prove-test-failures-pre-existing-via-clean-worktree`,
+  `pre-dispatch-agent-isolation-parameter-not-prompt`.
 
 ## Problem
 
@@ -137,8 +138,8 @@ Without the verify-then-finish discipline, only #540 would have actually closed 
 
 - Session log: `the-project-repo` 2026-05-08 (`scan-bugs-parallel`) — closed 8 issues across 6 PRs; 4/4 sub-agents stopped before final merge.
 - Sister skill: `superpowers:subagent-driven-development` (workflow primer for sub-agent dispatch).
-- Sister skill: `subagent-pre-existing-misattribution` (different gap class — wrong baseline classification, not premature completion).
-- Sister skill: `subagent-bash-cd-wrong-worktree` (different gap class — wrong cwd).
+- Sister skill: `prove-test-failures-pre-existing-via-clean-worktree` (different gap class — wrong baseline classification, not premature completion).
+- Sister skill: `pre-dispatch-agent-isolation-parameter-not-prompt` (different gap class — wrong cwd).
 
 ## The same claim in the other direction: "not landed" when it merged hours ago
 

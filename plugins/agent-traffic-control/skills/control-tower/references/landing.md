@@ -79,7 +79,7 @@ git merge-tree --write-tree --name-only origin/main <follow-up head>; echo "exit
 git rebase --onto origin/main <old base head> <follow-up branch>   # carries over only the follow-up's own commits
 ```
 
-See `stacked-pr-review-per-base-diff-and-attach` for reviewing the stack while it is still stacked, and `pr-conflict-from-mid-flight-merges` for working out which commits are already on main under a different sha.
+See `stacked-pr-base-branch-deletion-auto-closes-dependent` for reviewing the stack while it is still stacked, and `pr-conflict-from-mid-flight-merges` for working out which commits are already on main under a different sha.
 
 <a id="lesson-34"></a>
 

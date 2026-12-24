@@ -17,7 +17,8 @@ applies to the skill listing.
    addresses — plus the **tracked** industry-vocabulary denylist in `.leakdomains`. A hit
    fails the check, and so does a missing `.leakdomains`. See *The two term files* below.
 4. `scripts/check_skill_routes.py` — the **route gate**: can the model get to a skill at all?
-   It also asserts that every **"N skills" claim** in the README and `docs/SKILLS.md` equals
+   It also fails on a link that would be dead after an install (plugins are copied one folder
+   at a time), asserts that every **"N skills" claim** in the README and `docs/SKILLS.md` equals
    the number of skill directories, that the symptom page is complete and current, and that
    **no markdown file cites a backticked skill name that resolves to nothing**.
 5. `scripts/check_skill_tiers.py` — the **tier gate**: does the listing still fit, by policy?
@@ -29,7 +30,7 @@ applies to the skill listing.
    in turn and fails if the suite does not notice.
 10. The same two steps for `hooks/leg-guard`.
 11. `tests/claim` (the issue claim, against a stand-in `gh`) and `tests/repo` (the symptom page,
-    README links and the recorded hook transcripts).
+    README links, the recorded transcripts and the claim race).
 
 **No total is written here on purpose.** A hand-maintained count is right on the day it is
 typed and quietly wrong afterwards — this line said "six" for three releases while CI ran
@@ -37,7 +38,7 @@ nine, and the README's front page said 98 skills against a tree of 99 for four. 
 
 ### The route gate
 
-Most of this repo is reference-only (`disable-model-invocation: true`). Those skills never
+Some skills here are reference-only (`disable-model-invocation: true`). Those skills never
 enter the listing and the Skill tool refuses them outright, so there are two ways in: the user
 types the name, or a skill the model **has** retrieved names it and the model opens the file.
 A reference-only skill that no *live* skill names is unreachable.
@@ -65,6 +66,17 @@ first_step: "The first thing to do."
 
 Anything in backticks or double quotes inside `symptom` must appear in the skill, word for word.
 Never edit the page by hand; the check compares it with the skills.
+
+A note that was merged into a longer skill, or retired with one check kept there, keeps its row in
+`scripts/moved_symptoms.json`: the old name, the file to open (`link`, relative to the skills
+folder), the area, the symptom and the first step. The check fails if the file or anchor is gone.
+
+### Retiring, merging or moving a skill
+
+Never delete one. Move its folder to `archive/<name>/` with a first line that says why, or move what
+it says into the skill that keeps it. Add the old name to `docs/MOVED.md`, and its symptom to
+`scripts/moved_symptoms.json` if something should still lead there. The route gate lets only
+`archive/`, the changelog and `docs/MOVED.md` cite a name listed in `docs/MOVED.md`.
 
 ### The index and the counts
 
@@ -166,11 +178,11 @@ length check can see it.
 > (That is the gate's own header line, `98 SKILL.md (21 model-invocable, 77 disabled)`. Re-read
 > it from a run rather than from here — it moves with every skill added, and it moved three
 > times in four days: 21/77, then 20/78 when v1.18.0 demoted `using-git-worktrees`, then back
-> to 21/77 when v1.20.0 promoted `git-diff-2dot-vs-3dot-merge-safety`.)
+> to 21/77 when v1.20.0 promoted a note on two-dot and three-dot diffs.)
 >
 > **A live consequence, found the hard way:** a disabled skill is invisible to this gate, so
-> its description is never checked. `subagent-pre-existing-misattribution` currently sits at
-> **1,548 chars against the 1,536 cap** and CI reports `over: False`, because the gate builds
+> its description is never checked. One disabled skill (since merged) sat at
+> **1,548 chars against the 1,536 cap** while CI reported `over: False`, because the gate builds
 > its lists as `live = [s for s in skills if not s.disabled]`. Harmless while disabled — and it
 > truncates mid-word the moment anyone promotes it. Disabling a skill disables the checks on it.
 > The text report's exit code is `1 if (over or corrupt) else 0`, where both lists are built
@@ -218,13 +230,10 @@ v1.17.0** — the 11 new suites only, 21 positives each — including four in
 `gh-issue-claim-coordination` that were verbatim quoted phrases out of its own description;
 all 29 were rephrased.
 
-**The two suites that predate v1.17.0 were never put through that rule, and it shows.**
-Re-applying it to the committed files: 0 of the 231 positives in the 11 new suites share a
-four-word run with the description they were scored against, against 8 of 25 in
-`cross-worktree-spec-handoff-via-checkout-paths` and 3 of 20 in `pre-dispatch-schema-probe`
-(renamed `inherited-scope-doc-names-may-not-exist` in v1.18.0). Those two also carry 25/15
-and 20/10 positives/negatives rather than 21/10. So read any figure covering "all 13 suites"
-as covering two different vintages, and re-run the rule before quoting a number from them.
+**Suites of skills that are gone.** A retired skill's suite moved with it into `archive/`; a merged
+skill's suite is in `scripts/eval/merged/`. The `pr-conflict-from-mid-flight-merges`,
+`gh-issue-claim-coordination` and `safe-bulk-worktree-branch-cleanup` suites each had one negative
+prompt that belongs to a note now merged into them; it counts as a positive since 2.0.0, and says so.
 
 `scripts/eval/baseline-2026-08-07.json` holds the separation of every description **before**
 the v1.18.0 rewrite, with the commit it was measured at. Separation is how much better a
@@ -275,7 +284,7 @@ symptom keys**, so it is on the symptom page from day one without costing the li
 Promote it only when it earns a class, and say what it displaces.
 
 **The character figures above are from v1.18.0.** Since v1.59.0 the listing is much smaller
-(21 live skills); run the gate for today's total.
+(21 live skills in `agent-traffic-control`); run the gate for today's total.
 
 **The strict profile does not pass today, deliberately.** It models a model given only
 6,000 chars of listing (rich ≤430, short ≤200, name-led ≤120). Some descriptions are over
@@ -310,18 +319,18 @@ plugins, and that is the whole of what it does. Never write "it fits, so the des
 visible" — write what was actually achieved (nothing truncated, the repo no longer dominates
 a shared budget) and what still depends on the machine (whether any one description survives).
 
-## Releasing: move all three manifests in one commit
+## Releasing: move every manifest in one commit
 
-`VERSION`, `.claude-plugin/marketplace.json` and
-`plugins/agent-traffic-control/.claude-plugin/plugin.json` all carry the version number, and
-**they must move together in the same commit.** `validate_plugins.py` cross-checks the
-marketplace entry against `plugin.json` precisely because that drift has reddened `main`
+`VERSION`, both entries in `.claude-plugin/marketplace.json` and each
+`plugins/*/.claude-plugin/plugin.json` carry the version number, and **they must move together in
+the same commit.** `validate_plugins.py` checks each `plugin.json` against `VERSION` and against its
+marketplace entry precisely because that drift has reddened `main`
 before: v1.5.0 shipped with a stale marketplace entry, and the same drift recurred on the
 v1.8.1 branch until review caught it.
 
 Two ways this goes wrong, both seen:
 
-- **Bumping two of the three.** A version number is copied into three files; there is no
+- **Bumping only some of them.** A version number is copied into several files; there is no
   single source. Grep the old number across the tree before you commit and expect zero hits.
 - **Truncating a manifest while editing it.** `open(p, 'w').write(open(p).read().replace(…))`
   evaluates the outer `open(p, 'w')` first, which truncates the file, so the inner read

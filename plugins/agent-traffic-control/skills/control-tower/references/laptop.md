@@ -39,7 +39,7 @@ When you lend the machine to a peer through a hold file and a text grant, read [
 
 **Why.** Without those three fields you cannot tell whether a hit was a real run or a search that happened to mention it.
 
-**How to check.** Run a harmless `grep <watched script name> /dev/null` while the guard is active. If the guard fires, it needs a narrower match. Read the guard's log for the parent process id and start time of the hit. See `waiter-pgrep-matches-its-own-command-line` for the same trap in wait loops.
+**How to check.** Run a harmless `grep <watched script name> /dev/null` while the guard is active. If the guard fires, it needs a narrower match. Read the guard's log for the parent process id and start time of the hit. See `poll-loop-treats-an-unreadable-status-as-finished` (process search) for the same trap in wait loops.
 
 <a id="lesson-16"></a>
 
@@ -110,7 +110,7 @@ If nothing is running and work is waiting, the next action is yours. Name what y
 
 **Rule.** When a subagent reports that it has finished, check whether any of its background shell loops are still running. A loop still waiting hours after its agent finished is almost always stuck. Before you stop one, confirm that the real job it waits on is gone. Then stop it by process ID (lesson 16). In briefs, tell agents to wait on a process ID (`kill -0 <pid>` in the loop condition) or on a marker file that the job itself writes, never on a name search or on a log line.
 
-**Why.** Two kinds of loop never end. One searches for the job by name with `pgrep -f`, and the name is also in the loop's own command line, so the loop finds itself (`waiter-pgrep-matches-its-own-command-line`). In one session nine such loops ran for 20 hours after the real test had finished. The other waits for a line in a log file that the job no longer writes, because the run was later split into several parts with their own logs. Both kinds hold no resources, but they keep the agent shown as "running", and the owner has to ask whether it is stuck.
+**Why.** Two kinds of loop never end. One searches for the job by name with `pgrep -f`, and the name is also in the loop's own command line, so the loop finds itself (`poll-loop-treats-an-unreadable-status-as-finished`). In one session nine such loops ran for 20 hours after the real test had finished. The other waits for a line in a log file that the job no longer writes, because the run was later split into several parts with their own logs. Both kinds hold no resources, but they keep the agent shown as "running", and the owner has to ask whether it is stuck.
 
 **How to check.** List long-running shells and read what each one waits for. Then look for the real job with a pattern that cannot match a shell:
 

@@ -26,7 +26,7 @@ Related skills:
 - `research-lanes:research-lane-coordinator` (a separate, optional plugin) splits research from the queue.
 - `gh-issue-claim-coordination` for claiming work so two peers do not pick up the same thing.
 - `pr-conflict-from-mid-flight-merges` for a pull request that went stale while it sat open.
-- `stacked-pr-review-per-base-diff-and-attach` for reviewing a stack of dependent pull requests.
+- `stacked-pr-base-branch-deletion-auto-closes-dependent` for reviewing and merging a stack of pull requests.
 - `poll-loop-treats-an-unreadable-status-as-finished` for a peer or runner that has gone quiet, and waits that mislead.
 - `usage-limit-handoff-one-page-with-paste-in-starters` for handing the whole desk to another account or another agent family.
 - `parallel-impl-agent-dies-mid-stream-verify-working-tree` for checking a builder agent's edit to a large shared file.

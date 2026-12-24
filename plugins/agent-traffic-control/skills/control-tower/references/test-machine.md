@@ -28,7 +28,7 @@ If more open than merge, the queue grows no matter how hard anyone works. Say so
 
 **Why.** Two submitters race each other, double-book the machine and leave jobs pinned to commits that no longer exist.
 
-**How to check.** Exactly one runner process is alive (search for it carefully: see `waiter-pgrep-matches-its-own-command-line`). Every write to the queue file takes the lock (`flock` or the platform equivalent). Rewriting a pull request's lines leaves no line naming its old head:
+**How to check.** Exactly one runner process is alive (search for it carefully: see `poll-loop-treats-an-unreadable-status-as-finished`). Every write to the queue file takes the lock (`flock` or the platform equivalent). Rewriting a pull request's lines leaves no line naming its old head:
 
 ```bash
 grep -c "<old head sha>" <queue file>   # expect 0 after the rewrite

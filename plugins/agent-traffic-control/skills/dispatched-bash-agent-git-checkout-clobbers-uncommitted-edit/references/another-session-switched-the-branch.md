@@ -49,7 +49,8 @@ process holds can corrupt the index.
   file is old. If it keeps coming back, git's background maintenance is making it: run your writes as
   `git -c gc.auto=0 -c maintenance.auto=false ...`.
 - **A post-commit hook that works in the background** (look in `.git/hooks/post-commit` for `&` or
-  `nohup`) races your next command, and may commit by itself. Stage named paths, do not amend, and
+  `nohup`) races your next command: a sibling worktree says `fatal: unable to read <sha>`, or a rebase
+  says it was rescheduled. It may also commit by itself. Stage named paths, do not amend, and
   run a long rebase with `git -c core.hooksPath=/dev/null rebase origin/main`.
 - **A notice that a file "was modified by the user or a linter"** put back a value you set on
   purpose. Read `git diff`, restore only those lines (not the whole file), and tell the user.

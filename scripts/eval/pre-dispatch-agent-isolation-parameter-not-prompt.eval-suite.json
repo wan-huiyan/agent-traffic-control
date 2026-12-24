@@ -136,28 +136,28 @@
       "prompt": "A collision already happened and two sessions clobbered one checkout",
       "should_trigger": false,
       "category": "negative",
-      "notes": "concurrent-session-checkout-clobbers-shared-worktree"
+      "notes": "dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit (was concurrent-session-checkout-clobbers-shared-worktree)"
     },
     {
       "id": "neg-2",
       "prompt": "Create a worktree for me with the manager script",
       "should_trigger": false,
       "category": "negative",
-      "notes": "git-worktree"
+      "notes": "git-worktree (retired in 2.0.0)"
     },
     {
       "id": "neg-3",
       "prompt": "Give the review agent an explicit budget so it does not socket close",
       "should_trigger": false,
       "category": "negative",
-      "notes": "db-access-review-subagent-needs-explicit-probe-budget"
+      "notes": "design-subagent-with-plan-schema-executes-and-deploys-live-infra (was db-access-review-subagent-needs-explicit-probe-budget)"
     },
     {
       "id": "neg-4",
       "prompt": "The fact check agent got a partial source and called a claim fabricated",
       "should_trigger": false,
       "category": "negative",
-      "notes": "factcheck-subagent-needs-complete-sources"
+      "notes": "code-review-subagent-fabricates-specifics-to-inflate-severity (was factcheck-subagent-needs-complete-sources)"
     },
     {
       "id": "neg-5",
@@ -185,14 +185,14 @@
       "prompt": "Verify the column names in the scope document before the overnight run",
       "should_trigger": false,
       "category": "negative",
-      "notes": "inherited-scope-doc-names-may-not-exist"
+      "notes": "inherited-scope-doc-names-may-not-exist (retired in 2.0.0)"
     },
     {
       "id": "neg-9",
       "prompt": "The slices share one file, structure the handoff so they still parallelize",
       "should_trigger": false,
       "category": "negative",
-      "notes": "shared-file-redesign-parallel-author-serial-integrate"
+      "notes": "check-a-stale-branch-is-not-undoing-newer-main-work (was shared-file-redesign-parallel-author-serial-integrate)"
     },
     {
       "id": "neg-10",

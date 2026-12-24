@@ -48,8 +48,7 @@ class Commands(unittest.TestCase):
 
     def guarded_deletes(self):
         trap = "gh-pr-merge-worktree-checkout-trap/"
-        notes = (trap + "SKILL.md", trap + "references/variants.md",
-                 "gh-pr-merge-unstable-state-needs-auto-and-watch-branch-deletes/SKILL.md")
+        notes = (trap + "SKILL.md", trap + "references/variants.md")
         found = []
         for rel in notes:
             if os.path.isfile(os.path.join(SKILLS, rel)):

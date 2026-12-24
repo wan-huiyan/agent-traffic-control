@@ -27,6 +27,9 @@
 #   · every public repo under the author's account, plus the public `superpowers`
 #     bundle — 9 names resolve there and are marked PUBLISHED with the repo.
 #
+# Since 2.0.0 (2026-12-24) many names below, and the notes the reasons point to, have been merged
+# or retired. docs/MOVED.md says where each one is now.
+#
 # THE RULE FOR NEW WORK. If you cite a name that is not a skill directory here, add
 # it below with its status in the same commit. Do not add a name to make a red gate
 # green without checking what it is: a confident wrong note is worse than an admitted
