@@ -2,17 +2,38 @@
 
 For people who run several [Claude Code](https://claude.com/claude-code) sessions or agents on one
 repository. It helps stop them colliding: two test runs at once, a push on work nobody reviewed, two
-sessions taking one issue, work lost in a squash merge. It is two hooks you can install and 124 skills
+sessions taking one issue, work lost in a squash merge. It is two hooks you can install and 27 skills
 written from failures met while doing this.
 
 [![license](https://img.shields.io/github/license/wan-huiyan/agent-traffic-control)](LICENSE)
 [![last commit](https://img.shields.io/github/last-commit/wan-huiyan/agent-traffic-control)](https://github.com/wan-huiyan/agent-traffic-control/commits)
 [![Claude Code](https://img.shields.io/badge/Claude_Code-plugin-orange)](https://claude.com/claude-code)
 
-**See it work:** both hooks are shown stopping something below.
-`python3 docs/demo/run_hooks.py` reruns it on your machine (needs pytest, installs nothing), and
-[docs/demo/hook-output.txt](docs/demo/hook-output.txt) is the full output of one run. The other session
-and the interrupted session in it are toys made for the demo.
+## See it work: two sessions, one issue
+
+Two sessions signed in to the same GitHub account look identical to an assignee and a label. The claim
+skill's script also writes the session's id in a comment and reads the comments back, so only one of
+two sessions that race for an issue goes on:
+
+```
+$ claim.py claim 7                  # in session-9c2e
+CLAIMED: issue #7 belongs to session session-9c2e. Go ahead.
+(exit code 0)
+
+$ claim.py claim 7                  # in session-a1f3, same GitHub login, at the same time
+STOP: do not start work on issue #7. Session session-9c2e claimed it first.
+(exit code 3)
+```
+
+This is the real script against a stand-in for `gh`, with made-up session ids; it has not been run
+against GitHub itself. `python3 docs/demo/run_claim_race.py` reruns it, and
+[claim-output.txt](docs/demo/claim-output.txt) is the full output of one run, including a count: one
+winner and one stop in 20 of 20 races. Which session wins is down to timing.
+[The tests](tests/claim/test_claim.py) check the same thing on every change.
+
+Both hooks are shown stopping something further down. `python3 docs/demo/run_hooks.py` reruns that
+(needs pytest, installs nothing), and [hook-output.txt](docs/demo/hook-output.txt) is the full output
+of one run. The other session and the interrupted session in it are toys made for the demo.
 
 Claude Code's own [worktrees](https://code.claude.com/docs/en/worktrees.md) keep sessions' files apart.
 This is about what is left over: the shared machine, the pull request queue, and what agents report.
@@ -97,10 +118,16 @@ The plugin does **not** install the hooks; they run only if you install them as 
 
 **Check that the installed copy is the latest.** A marketplace added from a personal GitHub repo, like this one, does not update by default, so an install can sit months behind while new lessons land here. Compare `claude plugin details agent-traffic-control | head -1` with the `version` in [`plugin.json`](plugins/agent-traffic-control/.claude-plugin/plugin.json). If it is behind, run `claude plugin marketplace update wan-huiyan-agent-traffic-control` and then `claude plugin update agent-traffic-control@wan-huiyan-agent-traffic-control`. To keep it current, run `/plugin`, open the Marketplaces tab, select this marketplace and switch auto-update on (an administrator can set `"autoUpdate": true` on its `extraKnownMarketplaces` entry in managed settings).
 
-Of the skills, 21 are listed for Claude, so it can pick them up by itself. The other 103 are hidden to
-keep the skill list short. Every hidden one is on one page you can search by error message or by what
-you see: **[What are you seeing?](plugins/agent-traffic-control/skills/find-by-symptom/SYMPTOMS.md)**.
+Of the skills, 21 are listed for Claude, so it can pick them up by itself. The other 6 are hidden to
+keep the skill list short. One page, which you can search by error message or by what you see, leads to
+the hidden ones and to single parts of the longer ones:
+**[What are you seeing?](plugins/agent-traffic-control/skills/find-by-symptom/SYMPTOMS.md)**.
 Claude reaches it through the `find-by-symptom` skill.
+
+**Version 2.0.0 removed and renamed skills.** Many short notes are now part of a longer skill, some
+moved to [`archive/`](archive/) (readable, not installed), and two moved to a second plugin.
+[docs/MOVED.md](docs/MOVED.md) says where every old name is, and the
+[changelog](docs/CHANGELOG.md) says how to get the old set back.
 
 | Listed skill | Reach for it when |
 |---|---|
@@ -126,19 +153,22 @@ Claude reaches it through the `find-by-symptom` skill.
 | `recover-killed-session-from-transcript-and-worktree` | a session crashed partway |
 | `usage-limit-handoff-one-page-with-paste-in-starters` | your usage limit is near and work is live |
 
-### Claiming an issue
+### A second, optional plugin: `research-lanes`
 
-Two sessions signed in to the same GitHub account look identical to an assignee and a label. The claim
-skill's script also writes the session's id in a comment and reads the comments back, so the second
-session gets `STOP`. [The tests](tests/claim/test_claim.py) run it against a stand-in for `gh`,
-including two sessions that both see the issue as free. It has not been run against GitHub itself.
+For work that runs as several lines of investigation: `research-lane-coordinator` keeps one record of
+evidence and handoffs across them, and `learning-loop` turns a failure or correction into one tested
+change. It is installed separately and nothing above needs it:
+
+```bash
+/plugin install research-lanes@wan-huiyan-agent-traffic-control
+```
 
 ## Check it yourself
 
 ```bash
 python3 -m unittest discover -s tests/claim        # the issue claim
 python3 -m unittest discover -s tests/repo         # the symptom page and these docs
-python3 scripts/check_skill_routes.py .            # every hidden skill can be reached
+python3 scripts/check_skill_routes.py .            # every hidden skill can be reached, no dead link
 python3 -m pytest plugins/agent-traffic-control/hooks/leg-guard/tests -q
 python3 -m pytest plugins/agent-traffic-control/hooks/resume-gate/tests -q
 ```
@@ -149,10 +179,10 @@ python3 -m pytest plugins/agent-traffic-control/hooks/resume-gate/tests -q
 - [Changelog](docs/CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)
 
-The `git-worktree` skill and its script come from
-[EveryInc/compound-engineering-plugin](https://github.com/EveryInc/compound-engineering-plugin), MIT,
-copyright (c) 2025 Every ([notice](plugins/agent-traffic-control/skills/git-worktree/LICENSE)).
+The retired `git-worktree` page and its script, in [`archive/git-worktree`](archive/git-worktree/SKILL.md),
+come from [EveryInc/compound-engineering-plugin](https://github.com/EveryInc/compound-engineering-plugin),
+MIT, copyright (c) 2025 Every ([notice](archive/git-worktree/LICENSE)).
 
 ## License
 
-MIT — see [LICENSE](LICENSE). The `git-worktree` folder carries its authors' notice as well.
+MIT — see [LICENSE](LICENSE). The `archive/git-worktree` folder carries its authors' notice as well.
