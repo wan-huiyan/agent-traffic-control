@@ -4,14 +4,29 @@ listing_tier: name-led
 description: |
   You deployed and merged fixes are broken again in production, or before deploying from one of several worktrees.
 author: Claude Code
-version: 1.2.0
-date: 2026-05-07
+version: 1.3.0
+date: 2026-12-24
 symptom_area: deploy
 symptom: "You deployed, and fixes that had already merged are broken again in production."
 first_step: "Move traffic back to the last good revision, then deploy from an up-to-date checkout."
 ---
 
 # Deploy from a stale worktree silently rolls back merged fixes
+
+Also covers: flask-debug-cross-worktree-edit-stale, harness-read-write-base-repo-path-in-worktree-stale-tree, merged-pr-not-deployed-gate-label-missing, multi-worktree-file-url-stale-content.
+
+## Which one is it?
+
+The change is merged or saved, and you still see the old version. Four causes look alike:
+
+| What you see | Cause | Go to |
+|---|---|---|
+| You deployed, and fixes that had merged are broken again | The build packed an old checkout | this page |
+| Merged with green CI, live service unchanged, the deploy run is `skipped` or missing | A label or path filter kept the deploy from running: `gh run list --workflow=<deploy workflow>.yml --branch <merged branch>` | [merged but not deployed](references/merged-but-not-deployed.md) |
+| A local dev server or a `file://` page shows the old version | It reads another worktree's files: `git worktree list`, then search both copies for a new string | [old content from another checkout](references/old-content-from-another-checkout.md) |
+| Read and grep disagree on line numbers | Your path misses `.claude/worktrees/<name>/` | [the same page](references/old-content-from-another-checkout.md#read-and-grep-disagree-on-line-numbers) |
+
+A docs or config pull request that carries a deploy label nobody added is the opposite trap, also in [merged but not deployed](references/merged-but-not-deployed.md#the-opposite-a-deploy-nobody-wanted).
 
 ## When to reach for this
 
@@ -126,7 +141,7 @@ skill covers the lock-file mechanism itself (and the
 This skill's variant is specifically the *silent* case where neither
 git nor the deploy script signals anything wrong.
 
-**Worked example (brief-runner s18b, 2026-05-27):** PR #84 merged
+**Worked example (a small web service, 2026-05-27):** PR #84 merged
 a favicon at `f90b952`. The deploy worktree (long-lived `main`
 checkout used by `gcloud builds submit`) had a stale
 `index.lock`. `git pull` printed `Updating 9774935..f90b952` but
@@ -418,6 +433,10 @@ good revision), then proper rebuild instructions handed back to user
 
 ## Changelog
 
+- **v1.3.0 (2026-12-24):** Took in four notes about the same symptom with
+  another cause: a deploy that was skipped, a dev server, a `file://`
+  page and a Read call that look at another checkout.
+
 - **v1.2.0 (2026-05-27):** Added "silent pull" variant — `git pull
   --ff-only` prints `Updating X..Y` and exits 0, but HEAD silently
   doesn't advance (stale `.git/worktrees/<name>/index.lock` from an
@@ -426,7 +445,7 @@ good revision), then proper rebuild instructions handed back to user
   catch this because the post-pull state shows clean. Two new
   preflight lines: `git log --oneline -1` (verify the SHA actually
   advanced) + `grep -F <sentinel> <expected-file>` (file-level proof
-  the working tree matches the commit). Source: brief-runner s18b
+  the working tree matches the commit). Source: a web service's
   PR #84 (favicon deployed at `00005-fvw` shipped without the SVG
   because the deploy worktree was silently stranded at the
   pre-favicon commit).
