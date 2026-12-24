@@ -41,21 +41,9 @@ gh pr view <number> --json state,mergedAt
 
 If `state` is `MERGED`: the PR is merged. The error was a local cleanup
 side-effect, not a merge failure. **You can stop here.** Optionally clean up
-local artifacts:
-
-```bash
-# delete the remote branch (gh's --delete-branch flag also failed silently)
-git push origin --delete <feature-branch-name>
-
-# remove the worktree you used to develop the feature (first: it holds the branch)
-git worktree remove .claude/worktrees/<your-feature-worktree>
-
-# delete the local feature branch (it's already orphaned by the merge)
-git branch -D <feature-branch-name>
-
-# prune stale worktree refs
-git worktree prune
-```
+with the two gated blocks in [../SKILL.md](../SKILL.md#the-check): the worktree
+first (it holds the branch), then the local branch, then the remote one, which
+`--delete-branch` also failed to delete.
 
 If `state` is `OPEN` or `CLOSED` (without merge): something else went wrong.
 The worktree error is masking a real failure. Re-run the merge
@@ -66,9 +54,13 @@ with the owner's yes for that merge.
 
 If you already know `gh pr merge` will fail — because you're always in a
 worktree where `main` is locked — skip `gh pr merge` entirely and call the
-GitHub REST API directly. This avoids the error and the verify-after dance:
+GitHub REST API directly. This avoids the error and the verify-after dance.
+It also skips the check in which `gh` itself refuses a `BLOCKED` or `BEHIND`
+pull request, so with admin rights it can merge past the rules, as `--admin`
+does. Keep the first line:
 
 ```bash
+test "$(gh pr view <number> --json mergeStateStatus -q .mergeStateStatus)" = "CLEAN" && \
 gh api repos/<owner>/<repo>/pulls/<number>/merge \
   --method PUT \
   --field merge_method=squash \
@@ -84,25 +76,26 @@ Expected response on success:
 `merge_method` accepts `squash`, `merge`, or `rebase`. The `commit_title` and
 `commit_message` fields only apply to the `squash` method.
 
-**Note**: this form does NOT delete the remote branch — add a separate
-`gh api -X DELETE repos/<owner>/<repo>/git/refs/heads/<branch>` if needed,
-or rely on the repo's auto-delete-head-branches setting.
+**Note**: this form does NOT delete the remote branch. Use the gated command in
+[../SKILL.md](../SKILL.md#the-check) if needed, or rely on the repo's
+auto-delete-head-branches setting.
 
 ### Step 2 (optional, prevent next time): Use a non-conflicting worktree
 
 If you frequently hit this, you have two options:
 
 **Option A — Don't keep a long-lived worktree on `main`.** When you need to
-sync local main, use a transient worktree (`git worktree add /tmp/main main`)
-or just `git fetch origin main` from the feature worktree without checking it
-out. This is the cleanest pattern.
+read main's files, use a worktree that holds no branch
+(`git worktree add --detach <new folder> origin/main`) or just
+`git fetch origin main` from the feature worktree without checking it out. This is the cleanest pattern.
 
 **Option B — Run `gh` from the worktree that already has `main` checked out.**
 That worktree's `git` is the one `gh` will succeed in checking out into.
 
 **Option C — Use `gh api PUT` directly** (Step 1b above) instead of `gh pr
-merge` whenever you're in a long-lived worktree session. Two-liner, no
-local checkout side-effect, no verify-after needed.
+merge` whenever you're in a long-lived worktree session. It has no local
+checkout side-effect. Still read `state` afterwards: the first line does
+nothing unless the pull request reads `CLEAN`.
 
 Most users won't bother with prevention — the post-failure `gh pr view`
 verification is two seconds and the merge already worked.
@@ -149,11 +142,10 @@ root cause (the same long-lived worktree was still on main).
 
 ## Notes
 
-- This is **NOT specific to `--delete-branch`.** Any post-merge action that
-  switches branches will hit it. The `--delete-branch` portion does seem to
-  also fail silently when the local checkout fails, so manually delete the
-  remote branch with `git push origin --delete <branch>` or
-  `gh api -X DELETE repos/<owner>/<repo>/git/refs/heads/<branch>` after.
+- The branch switch belongs to `--delete-branch`: without it, `gh pr merge` does no
+  local branch step (read in the source of `gh` 2.63.2). In that version a failed local
+  step also means the remote branch is never deleted, so delete the remote branch
+  afterwards with the gated command in [../SKILL.md](../SKILL.md#the-check).
 - **WARNING — stacked-PR consequence of the API delete workaround:** if the
   branch you are deleting is the `base` of an open dependent stacked PR
   (PR2 was opened with `--base <PR1-branch>` instead of `--base main`),
@@ -162,10 +154,10 @@ root cause (the same long-lived worktree was still on main).
   --base main` both fail because the base no longer exists. See
   [`stacked-pr-base-branch-deletion-auto-closes-dependent`](../../stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md)
   for the recovery (open a fresh PR) and the prevention pattern (retarget
-  the dependent PR to `main` BEFORE deleting the base branch, OR merge both
-  PRs before any cleanup).
+  the dependent PR to `main` BEFORE deleting the base branch, OR, while the
+  lower PR is still open, merge the dependent one into it first).
 - **WARNING — never run the API ref-delete after a merge that ERRORED (S233b
-  2026-06-03):** the `gh api -X DELETE …/refs/heads/<branch>` cleanup above is
+  2026-06-03):** deleting the remote branch is
   ONLY safe once the merge is *confirmed landed*. If the `gh pr merge` returned
   a transient GraphQL error — e.g. **"Base branch was modified. Review and try
   the merge again."** (common right after you push a follow-up commit and
@@ -175,12 +167,8 @@ root cause (the same long-lived worktree was still on main).
   the same auto-close mechanism as the stacked-PR warning above, but applied to
   the PR's *own* head, not a dependent's base. **Do not bundle the ref-delete in
   the same command block as the merge** — that's how it runs unconditionally
-  after a failed merge. Gate it:
-  ```bash
-  gh pr merge <n> --squash            # NO --delete-branch (it half-runs on error)
-  test "$(gh api repos/<owner>/<repo>/pulls/<n> --jq .merged)" = "true" \
-    && gh api -X DELETE repos/<owner>/<repo>/git/refs/heads/<branch>   # only if merged
-  ```
+  after a failed merge. Gate it, as in [../SKILL.md](../SKILL.md#the-check).
+
   Recovery if you already deleted the head of an unmerged PR: `git push -u
   origin <branch>` (re-creates the ref from your still-intact local commits) →
   `gh pr reopen <n>` → `gh pr merge <n> --squash` (no `--delete-branch`) →
@@ -202,8 +190,12 @@ root cause (the same long-lived worktree was still on main).
   ```bash
   git fetch origin
   git pull --ff-only                            # sync main locally
-  git worktree remove ../<feature-worktree>     # release the branch
-  git branch -D <feature-branch>                # now safe to delete
+  wt="../<feature-worktree>"
+  [ -z "$(git -C "$wt" log --oneline HEAD --not --branches --tags --remotes 2>&1)" ] && git worktree remove "$wt" \
+    || echo "KEPT $wt: commits on no branch, unsaved files, or not readable"
+  git fetch origin refs/pull/<n>/head \
+    && git merge-base --is-ancestor <feature-branch> FETCH_HEAD \
+    && git branch -D <feature-branch>           # kept if it has commits the PR never had
   ```
   If you swap steps 3 and 4, the branch-delete fails for the same reason
   the second error fired. The first error ("'main' is already used by
@@ -232,13 +224,10 @@ root cause (the same long-lived worktree was still on main).
   # then verify
   gh pr view 88 --json autoMergeRequest,state
   ```
-  Auto-merge enables; when checks pass the PR merges; then delete the
-  worktree + branch manually:
-  ```bash
-  git worktree remove .claude/worktrees/<feature-worktree>
-  git branch -D <feature-branch>   # may already be auto-deleted on
-                                   # remote depending on repo setting
-  ```
+  (Seen in May 2026. The source of `gh` 2.63.2 skips the local step when auto-merge is on, so a newer
+  `gh` may not do this.) Auto-merge enables; when checks pass the PR merges. Once `state` reads
+  `MERGED`, and not before, delete the worktree and branches with the gated
+  blocks in [../SKILL.md](../SKILL.md#the-check).
   Diagnostic difference from v1.0-1.2: with the post-merge variant,
   `gh pr view N --json state` returns `MERGED`. With this enable-time
   variant, `state` is still `OPEN` AND `autoMergeRequest` is `null`.
@@ -255,14 +244,49 @@ Two downstream consequences observed:
    when it is NOT an ancestor of main — it only resolves via the leftover branch and goes dead
    the moment someone prunes. Annotate such SHAs ("pre-squash branch commit, not on main") or
    cite the PR number instead.
-2. **Cleanup:** delete the remote ref explicitly and verify:
+2. **Cleanup:** delete the remote ref with the gated command in [../SKILL.md](../SKILL.md#the-check)
+   and verify:
    ```bash
-   gh api -X DELETE repos/<owner>/<repo>/git/refs/heads/<branch>
-   git ls-remote origin <branch> | wc -l   # expect 0
+   git ls-remote --exit-code origin refs/heads/<branch>; echo $?   # 2 = gone, 0 = still there, 128 = could not check
    ```
 
 After ANY `gh pr merge --delete-branch` that printed the worktree error, check the remote ref —
 don't assume only the local checkout failed.
+
+## Restore a deleted branch
+
+The pull request reads `CLOSED`, `mergedAt` is null and its own branch is gone: it was deleted before
+the merge happened. With the commits still in a local branch, `git push -u origin <branch>` and
+`gh pr reopen <n>`. Without a local copy, GitHub still has them:
+
+```bash
+SHA=$(gh pr view <n> --json headRefOid -q .headRefOid)
+git fetch origin refs/pull/<n>/head
+git push origin "${SHA:?no commit id}:refs/heads/<branch>"   # the same commit id, so the pull request links to it again
+gh pr reopen <n>
+gh pr checks <n> --watch && gh pr merge <n> --squash         # the push may start the checks again
+```
+
+Write `${SHA:?...}` with the braces. An empty `$SHA` would turn the push into a delete, and zsh reads
+the `:r` in `$SHA:refs` as a modifier. If it was a draft, ask whether that was a hold before you run
+`gh pr ready <n>` and merge.
+
+If the **base** branch of a stacked pull request was deleted instead, it cannot be reopened: see
+[`stacked-pr-base-branch-deletion-auto-closes-dependent`](../../stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md).
+
+This has happened with a draft: the merge was refused, but the clean-up script asked "does the branch
+exist?" and deleted it. Ask "is it merged?" instead, as in the gated command in
+[../SKILL.md](../SKILL.md).
+
+## Before you use `--auto`
+
+- It needs "Allow auto-merge" in the repository settings.
+- It waits only for **required** checks. In the source of `gh` (`pkg/cmd/pr/merge/merge.go`, read on
+  2026-12-24) `CLEAN`, `HAS_HOOKS` and `UNSTABLE` count as ready, so `--auto` merges at once there. In
+  a repo with no required checks that can merge a pull request whose tests are red or still running.
+- After it, `gh pr view <n> --json state,autoMergeRequest` shows `OPEN` with a request set, or `MERGED`.
+- A required check that never reports (a workflow with a `paths` filter that did not match) keeps the
+  pull request `BLOCKED` for ever. `gh pr checks <n>` shows which one.
 
 ## References
 

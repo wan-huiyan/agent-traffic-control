@@ -1,0 +1,127 @@
+# Old names: where each one is now
+
+Version 2.0.0 (2026-12-24) went from 124 skills to 27 in this plugin. Nothing was deleted: notes were
+merged into a longer skill, retired to [`archive/`](../archive/), or moved to a second plugin. If
+somebody's note cites one of the names below, this table says where to look.
+
+To get an old skill back as it was, see [the changelog entry for 2.0.0](CHANGELOG.md).
+
+## Merged into another skill (54)
+
+What each note taught is in the skill named on the right, rewritten shorter, in its main page or its
+`references/` folder. The old wording is at tag v1.60.0.
+
+| Old name | Now part of |
+|---|---|
+| `agent-replace-edit-silently-deletes-neighbouring-blocks` | [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/SKILL.md) |
+| `auto-merge-rearms-while-agent-live-kill-then-disarm-verify` | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/SKILL.md) |
+| `batch-member-cites-a-path-only-a-non-member-adds` | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/SKILL.md) |
+| `batch-merge-subject-is-not-evidence-a-member-landed` | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/SKILL.md) |
+| `ci-leg-skipping-moves-minutes-it-does-not-remove-them` | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/SKILL.md) |
+| `claude-code-projects-jsonl-worktree-fanout` | [`recover-killed-session-from-transcript-and-worktree`](../plugins/agent-traffic-control/skills/recover-killed-session-from-transcript-and-worktree/SKILL.md) |
+| `clean-merge-lands-line-guard-on-a-value-neither-branch-predicted` | [`check-a-stale-branch-is-not-undoing-newer-main-work`](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/SKILL.md) |
+| `concurrent-session-checkout-clobbers-shared-worktree` | [`dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit`](../plugins/agent-traffic-control/skills/dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/SKILL.md) |
+| `conflicted-pr-starts-no-ci-run-push-resolution-first` | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/SKILL.md) |
+| `credit-stall-mid-orchestration-revive-collision` | [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/SKILL.md) |
+| `db-access-review-subagent-needs-explicit-probe-budget` | [`design-subagent-with-plan-schema-executes-and-deploys-live-infra`](../plugins/agent-traffic-control/skills/design-subagent-with-plan-schema-executes-and-deploys-live-infra/SKILL.md) |
+| `docs-branch-off-feature-branch-smuggles-code` | [`check-a-stale-branch-is-not-undoing-newer-main-work`](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/SKILL.md) |
+| `executed-prompt-not-retired-sibling-redoes-it` | [`gh-issue-claim-coordination`](../plugins/agent-traffic-control/skills/gh-issue-claim-coordination/SKILL.md) |
+| `factcheck-subagent-needs-complete-sources` | [`code-review-subagent-fabricates-specifics-to-inflate-severity`](../plugins/agent-traffic-control/skills/code-review-subagent-fabricates-specifics-to-inflate-severity/SKILL.md) |
+| `fan-out-cost-control` | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/SKILL.md) |
+| `flask-debug-cross-worktree-edit-stale` | [`deploy-from-stale-worktree-silent-rollback`](../plugins/agent-traffic-control/skills/deploy-from-stale-worktree-silent-rollback/SKILL.md) |
+| `gh-pr-checks-exit-code-folds-a-by-design-red-wait-on-the-row` | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/SKILL.md) |
+| `gh-pr-merge-unstable-state-needs-auto-and-watch-branch-deletes` | [`gh-pr-merge-worktree-checkout-trap`](../plugins/agent-traffic-control/skills/gh-pr-merge-worktree-checkout-trap/SKILL.md) |
+| `git-diff-2dot-vs-3dot-merge-safety` | [`check-a-stale-branch-is-not-undoing-newer-main-work`](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/SKILL.md) |
+| `git-stash-pop-pulls-unrelated-stash` | [`dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit`](../plugins/agent-traffic-control/skills/dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/SKILL.md) |
+| `harness-read-write-base-repo-path-in-worktree-stale-tree` | [`deploy-from-stale-worktree-silent-rollback`](../plugins/agent-traffic-control/skills/deploy-from-stale-worktree-silent-rollback/SKILL.md) |
+| `isolate-subagent-verification-from-live-worktree` | [`dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit`](../plugins/agent-traffic-control/skills/dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/SKILL.md) |
+| `large-redesign-parallel-branch-collision-audit` | [`check-a-stale-branch-is-not-undoing-newer-main-work`](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/SKILL.md) |
+| `merge-conflict-generated-files` | [`pr-conflict-from-mid-flight-merges`](../plugins/agent-traffic-control/skills/pr-conflict-from-mid-flight-merges/SKILL.md) |
+| `merge-queue-thrash-stop-inflow-and-open-prs-as-drafts` | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/SKILL.md) |
+| `merged-pr-not-deployed-gate-label-missing` | [`deploy-from-stale-worktree-silent-rollback`](../plugins/agent-traffic-control/skills/deploy-from-stale-worktree-silent-rollback/SKILL.md) |
+| `multi-worktree-file-url-stale-content` | [`deploy-from-stale-worktree-silent-rollback`](../plugins/agent-traffic-control/skills/deploy-from-stale-worktree-silent-rollback/SKILL.md) |
+| `orchestrator-rule-too-strict-stalls-agent-silently` | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/SKILL.md) |
+| `parallel-gate-legs-killed-for-memory-count-cannot-see-ram` | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/SKILL.md) |
+| `parallel-pr-scope-overlap-tiebreaker-delta-check` | [`verify-live-prod-before-shipping-superseded-fix`](../plugins/agent-traffic-control/skills/verify-live-prod-before-shipping-superseded-fix/SKILL.md) |
+| `parallel-pr-template-fork-duplicates-moved-section` | [`check-a-stale-branch-is-not-undoing-newer-main-work`](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/SKILL.md) |
+| `parallel-session-coedit-via-source-mtime-and-idempotent-rebuild` | [`pr-conflict-from-mid-flight-merges`](../plugins/agent-traffic-control/skills/pr-conflict-from-mid-flight-merges/SKILL.md) |
+| `reland-work-that-missed-a-squash-merge` | [`verify-a-squash-merge-by-content-not-lineage`](../plugins/agent-traffic-control/skills/verify-a-squash-merge-by-content-not-lineage/SKILL.md) |
+| `scheduled-fallback-check-cites-stale-task-id` | [`poll-loop-treats-an-unreadable-status-as-finished`](../plugins/agent-traffic-control/skills/poll-loop-treats-an-unreadable-status-as-finished/SKILL.md) |
+| `session-context-runs-out-mid-brief-measure-first-hand-back-early` | [`usage-limit-handoff-one-page-with-paste-in-starters`](../plugins/agent-traffic-control/skills/usage-limit-handoff-one-page-with-paste-in-starters/SKILL.md) |
+| `session-handoff-number-collision-with-unmerged-sibling` | [`synthetic-id-collision-rebase`](../plugins/agent-traffic-control/skills/synthetic-id-collision-rebase/SKILL.md) |
+| `shared-file-redesign-parallel-author-serial-integrate` | [`check-a-stale-branch-is-not-undoing-newer-main-work`](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/SKILL.md) |
+| `shell-pinned-to-deleted-worktree-cwd-blocks-git` | [`safe-bulk-worktree-branch-cleanup`](../plugins/agent-traffic-control/skills/safe-bulk-worktree-branch-cleanup/SKILL.md) |
+| `stacked-pr-review-per-base-diff-and-attach` | [`stacked-pr-base-branch-deletion-auto-closes-dependent`](../plugins/agent-traffic-control/skills/stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md) |
+| `stale-batch-rebuild-from-members-not-merge-main` | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/SKILL.md) |
+| `subagent-bash-cd-wrong-worktree` | [`pre-dispatch-agent-isolation-parameter-not-prompt`](../plugins/agent-traffic-control/skills/pre-dispatch-agent-isolation-parameter-not-prompt/SKILL.md) |
+| `subagent-driven-branch-ref-froze-stranded-commits` | [`verify-a-squash-merge-by-content-not-lineage`](../plugins/agent-traffic-control/skills/verify-a-squash-merge-by-content-not-lineage/SKILL.md) |
+| `subagent-pre-existing-misattribution` | [`prove-test-failures-pre-existing-via-clean-worktree`](../plugins/agent-traffic-control/skills/prove-test-failures-pre-existing-via-clean-worktree/SKILL.md) |
+| `subagent-read-stale-worktree-needs-head-pin` | [`pre-dispatch-agent-isolation-parameter-not-prompt`](../plugins/agent-traffic-control/skills/pre-dispatch-agent-isolation-parameter-not-prompt/SKILL.md) |
+| `test-pass-tied-to-a-tree-survives-a-clean-main-merge` | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/SKILL.md) |
+| `verify-pytest-imports-worktree-not-primary-checkout` | [`worktree-does-not-isolate-shared-installed-artefacts`](../plugins/agent-traffic-control/skills/worktree-does-not-isolate-shared-installed-artefacts/SKILL.md) |
+| `waiter-pgrep-matches-its-own-command-line` | [`poll-loop-treats-an-unreadable-status-as-finished`](../plugins/agent-traffic-control/skills/poll-loop-treats-an-unreadable-status-as-finished/SKILL.md) |
+| `workflow-deterministic-compute-as-script-not-stall-prone-agent` | [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md) |
+| `workflow-run-deploy-gate-fork-pr-ref-name-escalation` | [`solo-repo-branch-protection-stable-gate-and-self-merge`](../plugins/agent-traffic-control/skills/solo-repo-branch-protection-stable-gate-and-self-merge/SKILL.md) |
+| `workflow-schema-agent-retry-cap-oversized-payload` | [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md) |
+| `workflow-schema-agents-empty-loop-under-ratelimit` | [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md) |
+| `workflow-standalone-schema-agent-crash-and-args-string` | [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md) |
+| `worktree-outer-ls-mistaken-for-main-state` | [`pre-dispatch-agent-isolation-parameter-not-prompt`](../plugins/agent-traffic-control/skills/pre-dispatch-agent-isolation-parameter-not-prompt/SKILL.md) |
+| `worktree-write-abs-path-lands-in-parent-checkout` | [`pre-dispatch-agent-isolation-parameter-not-prompt`](../plugins/agent-traffic-control/skills/pre-dispatch-agent-isolation-parameter-not-prompt/SKILL.md) |
+
+## Retired to `archive/` (41)
+
+Not installed by the plugin. Each page starts with one line saying why it was retired.
+
+| Old name | Read it at | One check kept in |
+|---|---|---|
+| `agent-refusal-with-evidence-beats-literal-compliance` | [archive/agent-refusal-with-evidence-beats-literal-compliance](../archive/agent-refusal-with-evidence-beats-literal-compliance/SKILL.md) | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/SKILL.md) |
+| `cjk-structured-llm-output-truncates-json-needs-2x-tokens` | [archive/cjk-structured-llm-output-truncates-json-needs-2x-tokens](../archive/cjk-structured-llm-output-truncates-json-needs-2x-tokens/SKILL.md) | nowhere |
+| `code-reviewer-subagent-no-bash-blocked-on-pr-diff` | [archive/code-reviewer-subagent-no-bash-blocked-on-pr-diff](../archive/code-reviewer-subagent-no-bash-blocked-on-pr-diff/SKILL.md) | [`code-review-subagent-fabricates-specifics-to-inflate-severity`](../plugins/agent-traffic-control/skills/code-review-subagent-fabricates-specifics-to-inflate-severity/SKILL.md) |
+| `cross-worktree-spec-handoff-via-checkout-paths` | [archive/cross-worktree-spec-handoff-via-checkout-paths](../archive/cross-worktree-spec-handoff-via-checkout-paths/SKILL.md) | nowhere |
+| `durable-script-copy-still-imports-the-session-scratchpad` | [archive/durable-script-copy-still-imports-the-session-scratchpad](../archive/durable-script-copy-still-imports-the-session-scratchpad/SKILL.md) | [`usage-limit-handoff-one-page-with-paste-in-starters`](../plugins/agent-traffic-control/skills/usage-limit-handoff-one-page-with-paste-in-starters/SKILL.md) |
+| `extract-workflow-markdown-from-output-json` | [archive/extract-workflow-markdown-from-output-json](../archive/extract-workflow-markdown-from-output-json/SKILL.md) | [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md) |
+| `flatten-workflow-parallel-arrays-before-collecting` | [archive/flatten-workflow-parallel-arrays-before-collecting](../archive/flatten-workflow-parallel-arrays-before-collecting/SKILL.md) | [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md) |
+| `gh-pr-create-orchestration-cwd-wrong-head` | [archive/gh-pr-create-orchestration-cwd-wrong-head](../archive/gh-pr-create-orchestration-cwd-wrong-head/SKILL.md) | [`pre-dispatch-agent-isolation-parameter-not-prompt`](../plugins/agent-traffic-control/skills/pre-dispatch-agent-isolation-parameter-not-prompt/SKILL.md) |
+| `gh-pr-pickup-designated-branch-supersede` | [archive/gh-pr-pickup-designated-branch-supersede](../archive/gh-pr-pickup-designated-branch-supersede/SKILL.md) | [`verify-live-prod-before-shipping-superseded-fix`](../plugins/agent-traffic-control/skills/verify-live-prod-before-shipping-superseded-fix/SKILL.md) |
+| `gh-squash-merge-closes-only-one-issue` | [archive/gh-squash-merge-closes-only-one-issue](../archive/gh-squash-merge-closes-only-one-issue/SKILL.md) | [`prep-pr-close-keyword-auto-closes-issue`](../plugins/agent-traffic-control/skills/prep-pr-close-keyword-auto-closes-issue/SKILL.md) |
+| `gha-pr-merge-ref-shows-upstream-changes` | [archive/gha-pr-merge-ref-shows-upstream-changes](../archive/gha-pr-merge-ref-shows-upstream-changes/SKILL.md) | [`pr-conflict-from-mid-flight-merges`](../plugins/agent-traffic-control/skills/pr-conflict-from-mid-flight-merges/SKILL.md) |
+| `git-auto-maintenance-recurring-worktree-index-lock` | [archive/git-auto-maintenance-recurring-worktree-index-lock](../archive/git-auto-maintenance-recurring-worktree-index-lock/SKILL.md) | [`dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit`](../plugins/agent-traffic-control/skills/dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/SKILL.md) |
+| `git-worktree` | [archive/git-worktree](../archive/git-worktree/SKILL.md) | [`safe-bulk-worktree-branch-cleanup`](../plugins/agent-traffic-control/skills/safe-bulk-worktree-branch-cleanup/SKILL.md) |
+| `guard-refuses-a-step-hand-it-to-the-person` | [archive/guard-refuses-a-step-hand-it-to-the-person](../archive/guard-refuses-a-step-hand-it-to-the-person/SKILL.md) | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/SKILL.md) |
+| `handoff-prompt-stale-user-hint-newer-state` | [archive/handoff-prompt-stale-user-hint-newer-state](../archive/handoff-prompt-stale-user-hint-newer-state/SKILL.md) | [`recover-killed-session-from-transcript-and-worktree`](../plugins/agent-traffic-control/skills/recover-killed-session-from-transcript-and-worktree/SKILL.md) |
+| `inherited-scope-doc-names-may-not-exist` | [archive/inherited-scope-doc-names-may-not-exist](../archive/inherited-scope-doc-names-may-not-exist/SKILL.md) | [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md) |
+| `job-reports-success-while-its-worker-was-oom-killed` | [archive/job-reports-success-while-its-worker-was-oom-killed](../archive/job-reports-success-while-its-worker-was-oom-killed/SKILL.md) | [`poll-loop-treats-an-unreadable-status-as-finished`](../plugins/agent-traffic-control/skills/poll-loop-treats-an-unreadable-status-as-finished/SKILL.md) |
+| `lesson-that-recurs-after-being-written-becomes-a-check` | [archive/lesson-that-recurs-after-being-written-becomes-a-check](../archive/lesson-that-recurs-after-being-written-becomes-a-check/SKILL.md) | [`learning-loop`](../plugins/research-lanes/skills/learning-loop/SKILL.md#when-the-same-mistake-comes-back), in the second plugin |
+| `main-bash-cwd-persists-nested-worktree` | [archive/main-bash-cwd-persists-nested-worktree](../archive/main-bash-cwd-persists-nested-worktree/SKILL.md) | [`pre-dispatch-agent-isolation-parameter-not-prompt`](../plugins/agent-traffic-control/skills/pre-dispatch-agent-isolation-parameter-not-prompt/SKILL.md) |
+| `multi-agent-skill-silent-phase-compression` | [archive/multi-agent-skill-silent-phase-compression](../archive/multi-agent-skill-silent-phase-compression/SKILL.md) | [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md) |
+| `multi-phase-skill-disk-reading-strategy` | [archive/multi-phase-skill-disk-reading-strategy](../archive/multi-phase-skill-disk-reading-strategy/SKILL.md) | [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md) |
+| `opus-ratelimit-fanout-retry-on-sonnet-throttled-waves` | [archive/opus-ratelimit-fanout-retry-on-sonnet-throttled-waves](../archive/opus-ratelimit-fanout-retry-on-sonnet-throttled-waves/SKILL.md) | [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md) |
+| `peer-cited-platform-limit-may-be-a-conflation` | [archive/peer-cited-platform-limit-may-be-a-conflation](../archive/peer-cited-platform-limit-may-be-a-conflation/SKILL.md) | [`code-review-subagent-fabricates-specifics-to-inflate-severity`](../plugins/agent-traffic-control/skills/code-review-subagent-fabricates-specifics-to-inflate-severity/SKILL.md) |
+| `peer-window-grant-copy-the-parser-and-stay-quiet-while-live` | [archive/peer-window-grant-copy-the-parser-and-stay-quiet-while-live](../archive/peer-window-grant-copy-the-parser-and-stay-quiet-while-live/SKILL.md) | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/SKILL.md) |
+| `pr-hijack-via-stale-worktree-branch-ref` | [archive/pr-hijack-via-stale-worktree-branch-ref](../archive/pr-hijack-via-stale-worktree-branch-ref/SKILL.md) | nowhere |
+| `pr-plan-bucket-triage-before-sizing` | [archive/pr-plan-bucket-triage-before-sizing](../archive/pr-plan-bucket-triage-before-sizing/SKILL.md) | nowhere |
+| `recover-from-an-async-post-commit-hook` | [archive/recover-from-an-async-post-commit-hook](../archive/recover-from-an-async-post-commit-hook/SKILL.md) | [`dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit`](../plugins/agent-traffic-control/skills/dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/SKILL.md) |
+| `relayed-claim-widens-and-two-relays-are-one-witness` | [archive/relayed-claim-widens-and-two-relays-are-one-witness](../archive/relayed-claim-widens-and-two-relays-are-one-witness/SKILL.md) | [`code-review-subagent-fabricates-specifics-to-inflate-severity`](../plugins/agent-traffic-control/skills/code-review-subagent-fabricates-specifics-to-inflate-severity/SKILL.md) |
+| `remote-queue-quiet-check-what-you-promised-it` | [archive/remote-queue-quiet-check-what-you-promised-it](../archive/remote-queue-quiet-check-what-you-promised-it/SKILL.md) | [`poll-loop-treats-an-unreadable-status-as-finished`](../plugins/agent-traffic-control/skills/poll-loop-treats-an-unreadable-status-as-finished/SKILL.md) |
+| `rule-cited-by-title-proposes-work-the-ledger-says-is-built` | [archive/rule-cited-by-title-proposes-work-the-ledger-says-is-built](../archive/rule-cited-by-title-proposes-work-the-ledger-says-is-built/SKILL.md) | [`verify-live-prod-before-shipping-superseded-fix`](../plugins/agent-traffic-control/skills/verify-live-prod-before-shipping-superseded-fix/SKILL.md) |
+| `running-job-queue-ignores-in-place-edits` | [archive/running-job-queue-ignores-in-place-edits](../archive/running-job-queue-ignores-in-place-edits/SKILL.md) | [`poll-loop-treats-an-unreadable-status-as-finished`](../plugins/agent-traffic-control/skills/poll-loop-treats-an-unreadable-status-as-finished/SKILL.md) |
+| `session-handoff-detect-prior-orphan-pr` | [archive/session-handoff-detect-prior-orphan-pr](../archive/session-handoff-detect-prior-orphan-pr/SKILL.md) | [`usage-limit-handoff-one-page-with-paste-in-starters`](../plugins/agent-traffic-control/skills/usage-limit-handoff-one-page-with-paste-in-starters/SKILL.md) |
+| `shared-mutable-index-rmw-race-use-marker-blob-per-item` | [archive/shared-mutable-index-rmw-race-use-marker-blob-per-item](../archive/shared-mutable-index-rmw-race-use-marker-blob-per-item/SKILL.md) | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/references/test-machine.md), lesson 2 |
+| `subagent-external-wait-orchestrator-takeover` | [archive/subagent-external-wait-orchestrator-takeover](../archive/subagent-external-wait-orchestrator-takeover/SKILL.md) | [`poll-loop-treats-an-unreadable-status-as-finished`](../plugins/agent-traffic-control/skills/poll-loop-treats-an-unreadable-status-as-finished/SKILL.md) |
+| `subagent-watchdog-stall-on-ui-template-track` | [archive/subagent-watchdog-stall-on-ui-template-track](../archive/subagent-watchdog-stall-on-ui-template-track/SKILL.md) | nowhere |
+| `task-framing-claims-need-subagent-grep-verify` | [archive/task-framing-claims-need-subagent-grep-verify](../archive/task-framing-claims-need-subagent-grep-verify/SKILL.md) | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/SKILL.md) |
+| `ui-test-fails-in-setup-before-launch-is-not-a-regression` | [archive/ui-test-fails-in-setup-before-launch-is-not-a-regression](../archive/ui-test-fails-in-setup-before-launch-is-not-a-regression/SKILL.md) | [`prove-test-failures-pre-existing-via-clean-worktree`](../plugins/agent-traffic-control/skills/prove-test-failures-pre-existing-via-clean-worktree/SKILL.md) |
+| `wip-branch-linter-revert-system-reminder-trap` | [archive/wip-branch-linter-revert-system-reminder-trap](../archive/wip-branch-linter-revert-system-reminder-trap/SKILL.md) | [`dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit`](../plugins/agent-traffic-control/skills/dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/SKILL.md) |
+| `workflow-agent-unreachable-mid-flight-check-output-not-brief` | [archive/workflow-agent-unreachable-mid-flight-check-output-not-brief](../archive/workflow-agent-unreachable-mid-flight-check-output-not-brief/SKILL.md) | [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md) |
+| `workflow-parallel-fanout-omits-sequential-phases` | [archive/workflow-parallel-fanout-omits-sequential-phases](../archive/workflow-parallel-fanout-omits-sequential-phases/SKILL.md) | [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md) |
+| `worktree-historical-test-replay-missing-dirs` | [archive/worktree-historical-test-replay-missing-dirs](../archive/worktree-historical-test-replay-missing-dirs/SKILL.md) | [`prove-test-failures-pre-existing-via-clean-worktree`](../plugins/agent-traffic-control/skills/prove-test-failures-pre-existing-via-clean-worktree/SKILL.md) |
+
+## Moved to the `research-lanes` plugin (2)
+
+Same marketplace, installed separately:
+`/plugin install research-lanes@wan-huiyan-agent-traffic-control`.
+
+| Old name | Now at |
+|---|---|
+| `learning-loop` | [plugins/research-lanes](../plugins/research-lanes/skills/learning-loop/SKILL.md) |
+| `research-lane-coordinator` | [plugins/research-lanes](../plugins/research-lanes/skills/research-lane-coordinator/SKILL.md) |

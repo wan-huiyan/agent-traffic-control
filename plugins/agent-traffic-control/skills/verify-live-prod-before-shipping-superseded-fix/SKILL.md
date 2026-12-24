@@ -4,8 +4,8 @@ listing_tier: name-led
 description: |
   Before deploying a fix to a shared live file or config that another session may already have changed.
 author: Claude Code
-version: 1.1.0
-date: 2026-06-22
+version: 1.2.0
+date: 2026-12-24
 symptom_area: deploy
 symptom: "Your fix is ready, but the live file or config already differs from what you started from."
 first_step: "Read what is deployed now before shipping; another session may have fixed it."
@@ -88,14 +88,14 @@ recommendation is stale unless they reconcile that new commit.
 ### Pin the base, and diff it before you publish the verdict
 
 ```bash
-# At assessment START — record this in the notes, not just in a shell variable:
-BASE=$(git rev-parse origin/main)
+# At assessment START: write this SHA in the notes. A shell variable is gone in the next shell.
+git fetch origin main && git rev-parse origin/main
 
 # ...the fan-out runs...
 
 # IMMEDIATELY before the verdict is written down:
-git fetch origin main
-git log --oneline "$BASE"..origin/main     # empty ⇒ the verdict still stands
+git fetch origin main && git log --oneline <that SHA>..origin/main && echo "checked"
+# only "checked" ⇒ the verdict still stands; no "checked" ⇒ the check did not run
 ```
 
 Anything that comes back is a commit your conclusion has never seen. Re-check the claims
@@ -126,3 +126,32 @@ a start-of-task check is already an hour old when the verdict is written.
   reassuring on the DIAGNOSIS but does not make your IMPLEMENTATION non-redundant — only one ships.
 - See also: `flicker-fix-verify-oscillation-and-prefix-baseline` (the verification discipline that was
   still correct), `feature-rebuild-arms-unattended-scheduled-retrain-promote`.
+
+## Also covers
+
+Also covers: parallel-pr-scope-overlap-tiebreaker-delta-check.
+
+### Two open pull requests do the same job
+
+Two open pull requests do the same job and a note says which one should win: the first one, the one
+without conflicts, the approved one. Those rules pick the easier merge, not the better code. Read both
+diffs before you choose:
+
+```bash
+d=$(mktemp -d)                 # outside the repo, so no commit picks the diffs up
+for n in <A> <B>; do
+  gh pr view $n --json number,state,mergeable,mergeStateStatus,createdAt,additions,deletions
+  gh pr diff $n > "$d/pr-$n.diff"
+done
+ls -l "$d"                    # two files, neither empty
+grep -nE '^\+.*(def |function |func |except|catch|WARN|ERROR|validate|check)' "$d"/pr-*.diff
+```
+
+- The note's facts may be old. If one has already merged, there is nothing to choose.
+- List what only one of them has. A new error path, a safer default, an input check, a different order
+  of steps or better tests count. Names, comments and formatting do not.
+- No real difference: follow the note. A real advantage in the loser: tell the user what it is and ask
+  before you go against the note, because this decides which code ships.
+
+How to sort the differences, close the loser without losing its work, and act when one of the two is
+already live: [references/two-pull-requests-same-job.md](references/two-pull-requests-same-job.md).

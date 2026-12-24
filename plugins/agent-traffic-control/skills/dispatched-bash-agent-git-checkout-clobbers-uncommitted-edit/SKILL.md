@@ -4,8 +4,8 @@ listing_tier: short
 description: |
   A review or audit agent with shell access says your edit is missing, or before sending one into a worktree with uncommitted work: its git checkout, restore or stash can revert your file.
 author: Claude Code
-version: 1.1.0
-date: 2026-06-08
+version: 1.2.0
+date: 2026-12-24
 symptom_area: sub
 symptom: "A review agent reports your edit as \"missing\" or \"not persisted\" although you just wrote it."
 first_step: "Run `git status --short`; an agent's `git checkout` or `git restore` may have reverted it. Re-apply it and commit."
@@ -15,7 +15,7 @@ first_step: "Run `git status --short`; an agent's `git checkout` or `git restore
 
 ## When to reach for this
 
-A verification/review/audit subagent YOU dispatched (Workflow agents, Explore, general-purpose, code-reviewer — anything with Bash) runs a file-level `git checkout <path>` / `git restore <path>` / `git stash` to compare your work against HEAD, and silently REVERTS your uncommitted working-tree edit in the shared worktree. The agent then reports that edit as "missing / not persisted / blocker", and sibling agents pile onto the phantom. Use when: (1) a review or verification agent reports a file/entry/line you KNOW you just wrote is "missing", "not in the file", "not persisted", or "only in the diff not the file"; (2) its evidence cites "a subsequent git checkout shows…" or "git diff shows it but the working tree doesn't"; (3) a harness "file was modified, either by the user or by a linter" reminder names a file you edited but didn't touch since; (4) your own passing test suite REQUIRES the thing the agent says is missing (the decisive tell — if tests that need it passed, it WAS there). Prevention: commit (or stash to your own ref) BEFORE dispatching Bash-capable agents onto a shared worktree. ALSO covers the SELF-INFLICTED variant: YOU run `git checkout -- <file>` / `git restore <file>` to RESTORE a source file after a mutation test (deliberately breaking a guard to prove a test reddens, then reverting) — but the file had UNCOMMITTED edits you needed to keep, so the checkout silently discards them and reintroduces failures. Safe only when the file is clean-vs-HEAD; if it has uncommitted edits, back up with `cp` (restore from the copy) or `git stash`.
+A verification/review/audit subagent YOU dispatched (Workflow agents, Explore, general-purpose, code-reviewer — anything with Bash) runs a file-level `git checkout <path>` / `git restore <path>` / `git stash` to compare your work against HEAD, and silently REVERTS your uncommitted working-tree edit in the shared worktree. The agent then reports that edit as "missing / not persisted / blocker", and sibling agents pile onto the phantom. Use when: (1) a review or verification agent reports a file/entry/line you KNOW you just wrote is "missing", "not in the file", "not persisted", or "only in the diff not the file"; (2) its evidence cites "a subsequent git checkout shows…" or "git diff shows it but the working tree doesn't"; (3) a harness "file was modified, either by the user or by a linter" reminder names a file you edited but didn't touch since; (4) your own passing test suite REQUIRES the thing the agent says is missing (the decisive tell — if tests that need it passed, it WAS there). Prevention: commit BEFORE dispatching Bash-capable agents onto a shared worktree. ALSO covers the SELF-INFLICTED variant: YOU run `git checkout -- <file>` / `git restore <file>` to RESTORE a source file after a mutation test (deliberately breaking a guard to prove a test reddens, then reverting) — but the file had UNCOMMITTED edits you needed to keep, so the checkout silently discards them and reintroduces failures. Safe only when the file is clean-vs-HEAD; if it has uncommitted edits, back up with `cp` and restore from the copy.
 
 ## Problem
 
@@ -35,10 +35,11 @@ same now-reverted file repeat the phantom — so a majority can "fail" on someth
 that was actually correct and committed-in-spirit.
 
 This is distinct from its siblings:
-- `concurrent-session-checkout-clobbers-shared-worktree` — an *unknown* session
+- Another session on the same folder (see [Also covers](#also-covers)) — an *unknown* session
   flips the *branch* (`git checkout <branch>` / `git switch`). Here the clobberer
   is *an agent you dispatched* running a *file-level* checkout/restore/stash.
-- `subagent-read-stale-worktree-needs-head-pin` — read agents return stale data
+- An agent that reads the wrong checkout
+  ([`pre-dispatch-agent-isolation-parameter-not-prompt`](../pre-dispatch-agent-isolation-parameter-not-prompt/SKILL.md)) — read agents return stale data
   from the *wrong worktree* (no mutation). Here a single shared worktree is
   *mutated* underneath you.
 
@@ -60,8 +61,8 @@ This is distinct from its siblings:
 1. **Don't trust the "missing" verdict — verify the current file state yourself:**
    `grep -c "<the thing>" <file>` and `git status --short`. If it's gone from a
    file you edited but didn't revert, an agent clobbered it.
-2. **Re-apply the reverted edit** (recover from your conversation context — the
-   content is never lost, only the working-tree state).
+2. **Re-apply the reverted edit.** Look in `git stash list` first: if the agent
+   ran `git stash`, the edit is there. Otherwise take it from your conversation.
 3. **Re-run the suite** to confirm green again, then **commit immediately** (stage
    explicit paths; `git add` any new untracked files the agents flagged).
 4. **Triage the rest of the review honestly:** separate the *phantom* findings
@@ -71,9 +72,9 @@ This is distinct from its siblings:
 
 ### Prevention (the real fix — sequencing)
 
-- **Commit (or `git stash` to your own ref) BEFORE dispatching any Bash-capable
-  review/verification agents onto a shared worktree.** Committed work cannot be
-  clobbered by a file-level checkout. This is the cheap, reliable fix.
+- **Commit BEFORE dispatching any Bash-capable review/verification agents onto a
+  shared worktree.** Committed work cannot be clobbered by a file-level checkout.
+  Do not stash instead: that takes your edits out of the files they should review.
 - Or **isolate**: give the agents a separate worktree/copy (`Agent`/`Workflow`
   `isolation: "worktree"`), or restrict them to read-only tools (no Bash) so they
   cannot run git mutations.
@@ -106,14 +107,19 @@ mutation test, it clobbers the new edit. "It worked the last three times" gives 
 confidence.
 
 **Prevention — pick by what you're protecting:**
-- **`cp` backup** (simplest, always correct): `cp file /tmp/bak && <mutate> && <test> && cp /tmp/bak file`. Restores the *exact* pre-mutation bytes regardless of commit state.
-- **Commit first**, then `git checkout` is safe (it restores to your just-committed state).
+- **`cp` backup** (simplest). It restores the *exact* pre-mutation bytes whatever the test returns:
+  ```bash
+  f="<file>"; b=$(mktemp) && cp "$f" "$b" && echo "backup: $b" && { ( <mutate>; <test> ); rc=$?; cp "$b" "$f"; echo "test exit: $rc"; }
+  ```
+  Keep the round brackets: without them a `cd` inside the test makes the restore write to another folder.
+  The test must fail, so never join the restore to it with `&&`. If the run is killed, copy the printed backup back by hand.
+- **Commit first**, and edit nothing in between, then `git checkout` is safe (it restores to your just-committed state).
 - A throwaway in-memory/`sed`-on-a-copy mutation never touches the real file.
 
 **Decisive tell** (same as the dispatched-agent case): a suite that *passed* moments
 ago now fails on edits you know you made → `grep -c` the file → the edits are gone →
-your last `git checkout`/`git restore`/`git stash` ate them. Recover by re-applying
-from conversation context (the content is never lost), re-run, then commit.
+your last `git checkout`/`git restore`/`git stash` ate them. Recover from `git stash list`
+or your conversation, re-run, then commit.
 
 ## Verification
 
@@ -138,14 +144,52 @@ findings (which ran real Python) were genuine.
 ## Notes
 
 - The mechanism is `git checkout <path>` reverting a *single file*, not a branch
-  switch — so `git reflog` (the concurrent-session skill's tell) shows nothing
+  switch — so `git reflog` (the tell when another session switched the branch) shows nothing
   unusual. Diagnose via current file content vs. your passing tests instead.
-- Background `run_in_background` agents can't write, but Bash-capable *foreground*
-  review agents (incl. Workflow `agent()` calls) can run git mutations.
-- Generalizes the prevention half of
-  `concurrent-session-checkout-clobbers-shared-worktree`: when YOU are the one
-  spawning the clobberer, you control the fix — commit first.
+- Any agent with Bash can run git mutations, foreground or background (incl.
+  Workflow `agent()` calls).
+- When YOU are the one spawning the clobberer, you control the fix — commit first.
 
 ## References / See also
-- `concurrent-session-checkout-clobbers-shared-worktree` — branch-switch variant by an unknown session.
-- `subagent-read-stale-worktree-needs-head-pin` — read-only stale-worktree variant (no mutation).
+- [references/another-session-switched-the-branch.md](references/another-session-switched-the-branch.md) — branch-switch variant by an unknown session.
+- [`pre-dispatch-agent-isolation-parameter-not-prompt`](../pre-dispatch-agent-isolation-parameter-not-prompt/SKILL.md) — read-only stale-worktree variant (no mutation), and how to give each agent its own checkout.
+
+## Also covers
+
+Also covers: concurrent-session-checkout-clobbers-shared-worktree, git-stash-pop-pulls-unrelated-stash, isolate-subagent-verification-from-live-worktree.
+
+### Another session switched the branch under you
+
+A file you just edited reverted, or `git branch --show-current` names a branch you never switched to.
+Run `git reflog -5`. A line `checkout: moving from <yours> to <other>` that you did not run means a
+second session shares this folder. Do not switch back: move your work to its own worktree. Steps, and
+the leftover `index.lock` that stops both sessions:
+[references/another-session-switched-the-branch.md](references/another-session-switched-the-branch.md).
+
+### `git stash pop` brought in files you do not recognise
+
+`git stash` on a clean tree prints `No local changes to save`, exits 0 and saves nothing. The
+`git stash pop` that follows then takes whatever was on top. The stash is one list, shared by all
+branches and worktrees, so that can be another session's work. Read `git stash list` before any pop.
+**Do not run `git stash drop` or `git checkout -- .` to tidy up**: a pop without conflicts has already
+removed the entry, so your folder may hold the only easy copy. How to put it back:
+[references/stash-pop-took-the-wrong-entry.md](references/stash-pop-took-the-wrong-entry.md).
+
+### A verifying agent's total does not match
+
+A verification agent's test total does not match the same command run before or after, with no merge
+in between. If you pointed it at the worktree you were editing, it measured the branch plus your
+uncommitted edits. Nothing fails and the numbers are real, but nobody will ever merge that tree. Give
+it its own checkout of one commit, in its prompt:
+
+```bash
+git worktree add --detach <a new folder outside the repo> <sha>
+cd <that folder> && git rev-parse HEAD && git status --short     # must be <sha>, then nothing
+# ...run the tests here, then: git worktree remove <that folder>
+```
+
+A count without the commit and an empty `git status --short` beside it says nothing about a branch.
+Or commit and push first, and dispatch afterwards. If you suspect an earlier number, measure again in
+such a checkout and say which number it replaces. A shared Python environment can still import your
+main checkout from there: see
+[`worktree-does-not-isolate-shared-installed-artefacts`](../worktree-does-not-isolate-shared-installed-artefacts/SKILL.md).

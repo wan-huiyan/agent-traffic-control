@@ -21,13 +21,16 @@ description: |
   --delete-branch` fails locally (same "main is already used by worktree"
   message) BEFORE the auto-merge intent is registered server-side —
   `gh pr view N --json autoMergeRequest` returns null. Workaround: drop
-  `--delete-branch` (`gh pr merge N --auto --squash`), then `git worktree
-  remove` + `git branch -D` manually after the merge lands. The post-merge
+  `--delete-branch` (`gh pr merge N --auto --squash`), then
+  clean up with the gated block in "The check" after the merge lands. The post-merge
   variant in v1.0-1.2 succeeds the merge first then chokes on cleanup;
   this v1.3 variant chokes BEFORE the server-side enable, so verifying
   with `--json autoMergeRequest` (not just `state`) is required.
+  v1.7.0 (2026-12-24) adds three refusals that are not about worktrees: "add
+  the `--auto` flag" with conflict advice when there is no conflict, a draft,
+  and a pull request that closed because its branch was deleted too early.
 author: Claude Code
-version: 1.6.0
+version: 1.7.0
 date: 2026-12-24
 disable-model-invocation: true
 symptom_area: pr
@@ -59,30 +62,41 @@ gh pr view <number> --json state,mergedAt,autoMergeRequest
 |---|---|
 | `state` is `MERGED` | Done. Only the local step failed. |
 | `OPEN`, `autoMergeRequest` set | Auto-merge is on; wait. |
-| `OPEN`, `autoMergeRequest` null, after `--auto --delete-branch` | Nothing was registered. Run `gh pr merge <n> --auto --squash` without `--delete-branch`. |
+| `OPEN`, `autoMergeRequest` null, after `--auto --delete-branch` | Nothing was registered. Run `gh pr merge <n> --auto --squash` without `--delete-branch`, after reading [Before you use `--auto`](references/variants.md#before-you-use---auto). |
 | not merged otherwise | A real failure: check branch protection and required checks. `--admin` overrides them, so only with the owner's yes. |
 
 After `MERGED`, clean up in this order (the worktree holds the branch, so it goes first):
 
 ```bash
-git worktree remove .claude/worktrees/<your-feature-worktree>
-git branch -D <feature-branch>
-git ls-remote origin <branch>     # the remote branch often survives the error
-git worktree prune
+wt=".claude/worktrees/<your-feature-worktree>"
+[ -z "$(git -C "$wt" log --oneline HEAD --not --branches --tags --remotes 2>&1)" ] && git worktree remove "$wt" \
+  || echo "KEPT $wt: commits on no branch, unsaved files, or not readable"
+git fetch origin refs/pull/<n>/head \
+  && git merge-base --is-ancestor <feature-branch> FETCH_HEAD \
+  && git branch -D <feature-branch>          # kept if it has commits the PR never had
+git ls-remote origin refs/heads/<branch>     # the remote branch often survives the error
 ```
 
-Deleting the remote branch has two traps. If an open stacked PR uses it as its base, that PR closes
+The first check matters for a worktree on a detached HEAD: its commits are on no branch, and removing it
+loses them without a message. Put a branch on them first. `git worktree remove` refuses while the worktree holds uncommitted or untracked files. Save those; do
+not add `--force`. It does delete ignored files such as `.env`, so copy out any you need. If the branch
+is kept, `git log FETCH_HEAD..<feature-branch>` shows what never reached the PR.
+
+Deleting the remote branch has three traps. If an open stacked PR uses it as its base, that PR closes
 and cannot be reopened: retarget it to `main` first. If the merge did not happen, deleting closes
-your own PR unmerged. So never put the delete in the same command block as the merge without a gate:
+your own PR unmerged. If somebody pushed after the merge, their commits go too. So never put the
+delete in the same command block as the merge without a gate:
 
 ```bash
 gh pr merge <n> --squash            # NO --delete-branch (it half-runs on error)
+head=$(gh pr view <n> --json headRefOid -q .headRefOid)
 test "$(gh api repos/<owner>/<repo>/pulls/<n> --jq .merged)" = "true" \
-  && gh api -X DELETE repos/<owner>/<repo>/git/refs/heads/<branch>   # only if merged
+  && test "$(gh pr list --base <branch> --state open --json number -q length)" = "0" \
+  && git push --force-with-lease="<branch>:$head" origin --delete <branch>   # merged, no open PR on it, not moved since
 ```
 
-To avoid the error altogether, merge through the API:
-`gh api repos/<owner>/<repo>/pulls/<number>/merge --method PUT --field merge_method=squash`.
+To avoid the error altogether, leave out `--delete-branch`: `gh` then does no local branch step (read
+in the source of `gh` 2.63.2).
 
 ## Example
 
@@ -94,3 +108,32 @@ one of them on `main`. `gh pr view 122 --json state,mergedAt` showed `MERGED`. N
 - [references/variants.md](references/variants.md): when the plain case does not match (the second
   error, `--auto` with pending checks, a branch already deleted from an unmerged PR, commit ids that
   only resolve through the leftover branch), or to stop hitting this.
+
+## Also covers
+
+Also covers: gh-pr-merge-unstable-state-needs-auto-and-watch-branch-deletes.
+
+### `gh pr merge` refuses, and no worktree is named
+
+`gh pr merge` says to add the `--auto` flag and "Run the following to resolve the merge conflicts
+locally", although you just pushed a clean resolution. `gh` prints the same two lines for three
+different states, so read the state, not the advice:
+
+```bash
+gh pr view <n> --json state,isDraft,mergeable,mergeStateStatus
+gh pr checks <n>
+```
+
+| `mergeStateStatus` | It means | Do |
+|---|---|---|
+| `BLOCKED` | a required check or review is missing, pending or failed | wait or fix it; `gh pr merge <n> --squash --auto` merges when the rules are met |
+| `BEHIND` | the branch must be brought up to date first | update it, or `--auto` |
+| `DIRTY` | a real conflict | resolve it |
+| `UNSTABLE` | no conflict, but a check that is not required is pending or red | read that check first: `gh` merges at once here, with or without `--auto` |
+| `CLEAN` | ready | merge |
+| `UNKNOWN` | GitHub is still computing, usually after a push | ask again in a few seconds |
+
+- `Pull Request is still a draft`: ask its author whether the draft is a hold. If not, `gh pr ready <n>`, then merge.
+- The state can change between the refusal and your next look.
+- A pull request that shows `CLOSED` with `mergedAt` null lost its branch before the merge. It can be
+  recovered, even without a local copy: [references/variants.md](references/variants.md#restore-a-deleted-branch).

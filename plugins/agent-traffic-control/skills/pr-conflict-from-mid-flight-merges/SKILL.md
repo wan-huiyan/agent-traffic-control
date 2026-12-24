@@ -7,10 +7,10 @@ description: |
   view N --json mergeable,mergeStateStatus` returns CONFLICTING and DIRTY, when your branch
   carries commits you do not recognise, or when some of yours are already on main under a
   different sha from a squash merge. Find which landed and which of yours are redundant, then
-  reset to the origin tip, rebase and force push with lease. Special case: a stated test count
-  both sides added. Not for generated output.
+  reset to the origin tip, rebase and force push with lease. Also: a stated test count both
+  sides added, or conflicts in generated files.
 author: Claude Code
-version: 1.2.0
+version: 1.3.0
 date: 2026-12-24
 symptom_area: pr
 symptom: "\"This branch has conflicts that must be resolved\" on a pull request that was clean when opened."
@@ -23,13 +23,17 @@ first_step: "Find which commits already landed, then rebase the rest and push wi
 A PR was clean when opened or last pushed. Other PRs then landed on `main`, and GitHub now says
 "This branch has conflicts that must be resolved": `mergeable: "CONFLICTING"`,
 `mergeStateStatus: "DIRTY"`. A further sign is commits on your branch that you do not recognise.
-Not for generated output.
+If the conflicting files are output a script generates, or another session is editing the same
+deliverable right now, use [references/generated-files.md](references/generated-files.md).
+
+Also covers: merge-conflict-generated-files, parallel-session-coedit-via-source-mtime-and-idempotent-rebuild.
 
 ## The rule
 
 Rebase only your real work. Find what already landed (a squash merge puts it on main under another
 sha) and which local commits are redundant before you rebase. Never settle a stated count by copying
-either side.
+either side. Never hand-merge generated output: resolve its sources, run the generator again and
+stage what it writes.
 
 ## The check
 
@@ -52,22 +56,35 @@ the message.
 
 ## Then
 
-If local HEAD holds commits the PR does not, reset to the PR's tip, but only when `git status` is
-clean and every one of them is confirmed redundant, because `reset --hard` discards both kinds of
-work. If any of them is not redundant, skip the reset and rebase as is.
+First make a backup branch. It keeps every commit you have now, and the push below checks against it.
+It needs a new name each time: an old backup does not hold today's commits.
 
 ```bash
-git reset --hard origin/<your-branch>
+bk="backup/<your-branch>-$(date +%Y%m%d-%H%M%S)"; git branch "$bk" && echo "backup: $bk"
 ```
+
+If local HEAD holds commits the PR does not, reset to the PR's tip, but only when every one of them is
+confirmed redundant. If any of them is not, skip the reset and rebase as is.
+
+```bash
+[ "$(git rev-parse "<backup name printed above>")" = "$(git rev-parse HEAD)" ] \
+  && git reset --keep origin/<your-branch>
+```
+
+`--keep` stops if it would overwrite an uncommitted edit; `--hard` would discard it. It does not protect an
+ignored file that the other commit tracks, or a staged version of a file you edited again: look at
+`git status --short --ignored` first, and copy or commit those.
 
 Then rebase and push:
 
 ```bash
 git rebase origin/main
-git push --force-with-lease origin <your-branch>     # never --force
+git merge-base --is-ancestor origin/<your-branch> "<backup name printed above>" \
+  && git push --force-with-lease origin <your-branch>     # never --force
 gh pr view <PR#> --json mergeable,mergeStateStatus   # MERGEABLE, CLEAN
 ```
 
+- No push: the PR has commits you lack, or that is not today's backup.
 - `warning: skipped previously applied commit <sha>` is expected: that change is already on main.
   Do not use `--reapply-cherry-picks` unless you have checked the two really differ.
 - Far more commits replaying than you expect: check the branch, and `git rebase --abort`.
@@ -84,7 +101,8 @@ third number nobody has measured. Resolve to a placeholder, finish the rebase, t
 #   | `pytest docs` | **PENDING-REMEASURE** collected |     ← during the rebase
 git add README.md && git rebase --continue
 pytest docs -q --co 2>&1 | tail -1        # AFTER the rebase completes, not between steps
-grep -rn "PENDING-REMEASURE" .            # must be empty before you push
+# put the measured number in and commit it, then:
+git grep -n "PENDING-REMEASURE" HEAD -- :/   # must be empty before you push
 ```
 
 ## Example
@@ -93,7 +111,13 @@ A one-commit README PR went DIRTY after two PRs landed. Local HEAD was one commi
 a changelog entry already on main through a release PR. Resetting to the PR's tip and rebasing ran
 cleanly, git skipping one already-applied commit. A follow-up commit added the missing version row.
 
+CI on `pull_request` tests your branch **merged with the current `main`**. A failure in a file you did
+not change, which passes locally on the same commit, usually means `main` moved: fetch and rebase.
+
 ## Read more
+
+[references/generated-files.md](references/generated-files.md): generated output in a conflict, and
+editing a built deliverable beside a live session.
 
 [references/recipe-detail.md](references/recipe-detail.md): when you cannot tell whether a local
 commit is redundant, when a count is in dispute, or when the real problem is a neighbour of this one

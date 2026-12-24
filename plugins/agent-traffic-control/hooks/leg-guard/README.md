@@ -24,7 +24,7 @@ commands inherit. The setting was tested by passing it to the hook directly, not
 
 ## Why it exists
 
-`parallel-gate-legs-killed-for-memory-count-cannot-see-ram` has said *"test for
+A note that is now part of the `control-tower` skill has said *"test for
 ZERO, not for under N"* and *"put the guard inside the command that starts the
 leg"* since 2026-09-17. On 2026-09-22, **four sessions ran the same pytest suite
 concurrently** on one laptop at load average 14, and one leg was killed at 537 s

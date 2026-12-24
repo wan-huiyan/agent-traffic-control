@@ -4,8 +4,8 @@ listing_tier: short
 description: |
   Before sending an agent with cloud or database access to only judge or design: a schema asking for a plan can make it create live resources or commit code.
 author: Claude Code
-version: 1.0.0
-date: 2026-06-19
+version: 1.1.0
+date: 2026-12-24
 symptom_area: sub
 symptom: "An agent asked only to decide or design created live resources or committed code."
 first_step: "Say in the prompt that it is read-only and name the commands it must not run."
@@ -54,22 +54,26 @@ incomplete — it tells you the 5 things it meant to do, not necessarily everyth
 2. **Name schema fields as proposals, not mandates.** `recommended_steps` /
    `proposed_plan` / `would_provision`, never `this_session_plan` / `deploy_steps` /
    `what_was_provisioned`. The verb tense in the field name steers the agent.
-3. **Prefer a non-mutating `agentType` for pure-decision work** (e.g. `Explore`, which
-   lacks Edit/Write) when the agent only needs to read + reason.
+3. **Prefer an `agentType` without Bash for pure-decision work** when the agent only needs
+   to read + reason. `Explore` lacks Edit/Write but has Bash, so it can still change
+   cloud resources and git: it needs step 1 too.
 4. **When overstep is suspected, BOUND it — don't trust the self-report.** Read the
-   agent's transcript jsonl and enumerate every Bash command it actually ran:
+   agent's transcript jsonl and enumerate every Bash command it actually ran (file edits
+   and MCP calls are other tool names; look for those too):
    ```sh
-   WF=<session>/subagents/workflows/<run-id>
+   WF="<session>/subagents/workflows/<run-id>"
    python3 - "$WF" <<'PY'
    import json,glob,sys
-   for f in glob.glob(sys.argv[1]+"/agent-*.jsonl"):
+   files=glob.glob(glob.escape(sys.argv[1])+"/agent-*.jsonl")
+   if not files: sys.exit("NO TRANSCRIPTS FOUND, nothing was checked")
+   for f in files:
        for line in open(f):
            try: o=json.loads(line)
            except: continue
            def walk(x):
                if isinstance(x,dict):
                    if x.get("type")=="tool_use" and x.get("name")=="Bash":
-                       print(x.get("input",{}).get("command","")[:200])
+                       print(x.get("input",{}).get("command",""))
                    for v in x.values(): walk(v)
                elif isinstance(x,list):
                    for v in x: walk(v)
@@ -77,7 +81,8 @@ incomplete — it tells you the 5 things it meant to do, not necessarily everyth
    PY
    ```
    Then grep THOSE extracted commands (not the raw jsonl — prose mentions "DELETE"/"DROP"
-   in reasoning) for `bq rm`, `DROP`, `DELETE FROM`, `TRUNCATE`, `gcloud … delete`,
+   in reasoning) for `bq rm`/`mk`/`load`, `CREATE`, `INSERT`, `MERGE`, `UPDATE`, `DROP`,
+   `DELETE FROM`, `TRUNCATE`, `gcloud … create/update/deploy/delete`, `git commit`/`push`,
    `add-iam-policy`, `set-iam-policy`, and for any object IDs (transfer configs,
    datasets) beyond the ones it reported. Confirm it did ONLY what it claimed.
 5. **Then decide disposition deliberately** (and, for live infra, surface it to the
@@ -107,6 +112,28 @@ explicit **"READ-ONLY — do not mutate, report only"** clause, and it stayed re
 - A "plan"/"steps" output field is the most reliable trigger — models complete the
   pattern "here is a plan" with "…so I'll do it."
 - See also: `dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit` (a dispatched
-  bash agent mutating git unexpectedly), `db-access-review-subagent-needs-explicit-probe-budget`
-  (scoping a review subagent's access up front), `code-review-subagent-fabricates-specifics-to-inflate-severity`
+  bash agent mutating git unexpectedly), `code-review-subagent-fabricates-specifics-to-inflate-severity`
   (don't trust a subagent's self-report at face value).
+
+## Also covers
+
+Also covers: db-access-review-subagent-needs-explicit-probe-budget.
+
+### A review agent with database or shell access runs far too long
+
+A review agent with database or shell access runs for 30 minutes or dies with
+`API Error: The socket connection was closed unexpectedly`: tool calls made, no verdict. Told only to
+"verify my claims", it rebuilds every fact with slow queries. Put a budget in the prompt:
+
+> At most 8 tool calls, about 6 minutes. Do not run database queries over date ranges or multi-table
+> joins. Already checked: <claims, with how>. Your job is to read the diff and run <the fast test>.
+
+- Hand it the facts you have measured as given, so it can check them cheaply rather than redo them.
+  Say which ones you have **not** measured.
+- Several short agents with different jobs are safer than one long one.
+- If the connection closed, resume the same agent and ask only for the verdict
+  (`parallel-impl-agent-dies-mid-stream-verify-working-tree` has the wording). If it cannot be
+  resumed, send a new one with a budget. Never assume the lost one had "basically finished".
+
+Seen once: two reviewers without a budget ran about 34 minutes (11 and 20 tool calls) and returned
+nothing. The same review with a budget came back in 12 to 13 minutes.

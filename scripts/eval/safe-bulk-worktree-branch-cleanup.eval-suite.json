@@ -136,7 +136,7 @@
       "prompt": "Create a new isolated checkout for this feature",
       "should_trigger": false,
       "category": "negative",
-      "notes": "git-worktree"
+      "notes": "git-worktree (retired in 2.0.0)"
     },
     {
       "id": "neg-2",
@@ -150,14 +150,14 @@
       "prompt": "A push from an old checkout overwrote someone else's open pull request",
       "should_trigger": false,
       "category": "negative",
-      "notes": "pr-hijack-via-stale-worktree-branch-ref"
+      "notes": "pr-hijack-via-stale-worktree-branch-ref (retired in 2.0.0)"
     },
     {
       "id": "neg-4",
       "prompt": "Every shell command fails saying it cannot read the current working directory",
-      "should_trigger": false,
-      "category": "negative",
-      "notes": "shell-pinned-to-deleted-worktree-cwd-blocks-git"
+      "should_trigger": true,
+      "category": "positive",
+      "notes": "was a negative for shell-pinned-to-deleted-worktree-cwd-blocks-git, which is part of this skill since 2.0.0"
     },
     {
       "id": "neg-5",
@@ -178,7 +178,7 @@
       "prompt": "The rebase conflicts are all in generated output files",
       "should_trigger": false,
       "category": "negative",
-      "notes": "merge-conflict-generated-files"
+      "notes": "pr-conflict-from-mid-flight-merges (was merge-conflict-generated-files)"
     },
     {
       "id": "neg-8",
@@ -192,14 +192,14 @@
       "prompt": "Audit long running branches before rewriting the shared templates",
       "should_trigger": false,
       "category": "negative",
-      "notes": "large-redesign-parallel-branch-collision-audit"
+      "notes": "check-a-stale-branch-is-not-undoing-newer-main-work (was large-redesign-parallel-branch-collision-audit)"
     },
     {
       "id": "neg-10",
       "prompt": "Pull the spec file across from another branch without merging it",
       "should_trigger": false,
       "category": "negative",
-      "notes": "cross-worktree-spec-handoff-via-checkout-paths"
+      "notes": "cross-worktree-spec-handoff-via-checkout-paths (retired in 2.0.0)"
     }
   ]
 }

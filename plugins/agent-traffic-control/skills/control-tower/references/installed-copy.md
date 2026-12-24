@@ -36,4 +36,4 @@ Then turn on auto-update: run `/plugin`, open the Marketplaces tab, select the m
 }
 ```
 
-A refreshed plugin loads after `/reload-plugins` or in the next session. The same gap applies to any rule written down for an agent: see `lesson-that-recurs-after-being-written-becomes-a-check`.
+A refreshed plugin loads after `/reload-plugins` or in the next session. The same gap applies to any rule written down for an agent: one that is broken again after being written down belongs in a hook or a check, not in more words.

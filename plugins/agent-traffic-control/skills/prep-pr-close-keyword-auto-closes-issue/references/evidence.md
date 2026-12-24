@@ -29,7 +29,9 @@ Read this when you want to judge how often this fires, filter false matches in a
 
   ```yaml
   # .github/workflows/prep-pr-close-keyword-lint.yml
-  on: pull_request
+  on:
+    pull_request:
+      types: [opened, edited, reopened, synchronize]   # edited: the title or body changed
   jobs:
     lint:
       runs-on: ubuntu-latest
@@ -43,9 +45,9 @@ Read this when you want to judge how often this fires, filter false matches in a
           run: |
             CLOSING=$(printf '%s %s' "$PR_TITLE" "$PR_BODY" \
               | grep -Eio '\b(close[sd]?|closing|fix(e[sd]|ing)?|resolve[sd]?|resolving)\b[ \t:]*#[0-9]+' || true)
-            FILES=$(gh pr view ${{ github.event.pull_request.number }} --json files --jq '[.files[].path] | join(" ")')
-            DOCS_ONLY=$(echo "$FILES" | tr ' ' '\n' | grep -v '^docs/' | wc -l)
-            if [[ -n "$CLOSING" && "$DOCS_ONLY" -eq 0 ]]; then
+            FILES=$(gh pr view ${{ github.event.pull_request.number }} --json files --jq '.files[].path')
+            NOT_DOCS=$(echo "$FILES" | grep -vc '^docs/' || true)
+            if [[ -n "$CLOSING" && "$NOT_DOCS" -eq 0 ]]; then
               echo "::error::PR has close-keyword '$CLOSING' but diff is docs-only — likely the prep-PR trap. Use bare #N reference instead."
               exit 1
             fi
@@ -130,12 +132,13 @@ before reopening:
 
 ```bash
 # Is there ANY merged non-docs PR that mentions the issue?
-gh pr list --repo "$REPO" --state merged --limit 30 \
+gh pr list --repo "$REPO" --state merged --limit 200 \
   --search "in:title,body $ISSUE_NUM" \
   --json number,title,files \
   | jq '[.[] | select((.files // []) | map(.path) | any(startswith("docs/") | not))] | .[] | .number'
 ```
 
+Run the search once with `| jq length` instead: 200 means some are missing, so narrow it first.
 If any non-docs PR is returned, the implementation probably shipped via
 that PR; mark the audit row TRUE-POSITIVE (correctly closed in spirit)
 instead of FALSE-POSITIVE. Reserve the reopen action for pairs where
@@ -152,8 +155,6 @@ this audit is not the right priority surface.
 
 ## References
 
-- Sister skill `gh-squash-merge-closes-only-one-issue` v1.0.0 — different
-  failure mode (multi-issue keyword binding on one PR).
 - Sister skill `stacked-pr-base-branch-deletion-auto-closes-dependent`
   v1.0.0 — different auto-close trap (stacked PR base deletion side-effect).
 - GitHub docs on linking PRs to issues:

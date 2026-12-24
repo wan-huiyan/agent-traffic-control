@@ -37,7 +37,7 @@ git show <local-only-sha> --stat
 git log origin/main --oneline --grep="<keyword from that commit's message>"
 ```
 
-If main already has that content, the local commit is redundant. Read the diff; a commit message that sounds the same is not enough, and the next step is a `reset --hard`.
+If main already has that content, the local commit is redundant. Read the diff; a commit message that sounds the same is not enough, and the next step drops the commit from your branch. To settle it, try the commit on main: [is this local commit already on main?](../../check-a-stale-branch-is-not-undoing-newer-main-work/references/checks.md#is-this-local-commit-already-on-main)
 
 ## A count: do not copy either side's number
 
@@ -66,14 +66,12 @@ literal placeholder, finish the rebase, then measure the final tree **once** and
 #   | `pytest docs` | **PENDING-REMEASURE** collected |     ← during the rebase
 git add README.md && git rebase --continue
 pytest docs -q --co 2>&1 | tail -1        # AFTER the rebase completes, not between steps
-grep -rn "PENDING-REMEASURE" .            # must be empty before you push
+# put the measured number in and commit it, then:
+git grep -n "PENDING-REMEASURE" HEAD -- :/   # must be empty before you push
 ```
 
-A half-plausible number survives by inertia — nobody re-checks a value that already looks
-like a value. Full treatment, including why this fires in a skill about *generated* files
-when nothing here is generated, in
-[`merge-conflict-generated-files`](https://github.com/wan-huiyan/agent-traffic-control/blob/main/plugins/agent-traffic-control/skills/merge-conflict-generated-files/SKILL.md)
-§*Variant — the derived thing is a VALUE inside a hand-authored file*.
+A half-plausible number survives by inertia: nobody re-checks a value that already looks
+like a value. The placeholder fails a search and a reviewer's eye.
 
 ## After the push
 
@@ -106,7 +104,7 @@ Step 2 revealed two PRs had landed on main: #37 (the dedup base this branch was 
 
 Step 3 revealed local HEAD was 1 commit ahead of `origin/docs/readme-panel-p0-fixes` — a `51bbaa0 docs: changelog entry for v3.1.0` commit that didn't belong (its content was already on main via PR #39's release commit).
 
-Step 4: `git reset --hard origin/docs/readme-panel-p0-fixes` dropped 51bbaa0.
+Step 4: resetting to `origin/docs/readme-panel-p0-fixes` dropped 51bbaa0.
 
 Step 5: `git rebase origin/main` ran cleanly, with `warning: skipped previously applied commit 6e1d28a` confirming the dedup commit was correctly recognized as already on main.
 
@@ -123,7 +121,7 @@ Step 7: `git push --force-with-lease` succeeded, `gh pr edit` refreshed the body
 ## Notes
 
 - **Never use `git rebase --reapply-cherry-picks`** unless you've verified the "previously applied" commit is genuinely different from the one on main. The default skip behavior is correct in 99% of mid-flight-merge scenarios.
-- **If the rebase replays MANY more commits than you expect** (e.g., you committed 1 thing but rebase says "Rebasing 1/14"), you're probably on the wrong branch or your branch accumulated work from a sibling. Verify with `git branch --show-current` before continuing. Abort with `git rebase --abort` if the count is suspicious.
+- **If the rebase replays MANY more commits than you expect** (e.g., you committed 1 thing but rebase says "Rebasing 1/14"), you're probably on the wrong branch or your branch accumulated work from a sibling. Verify with `git status`, which names the branch being rebased, before continuing. Abort with `git rebase --abort` if the count is suspicious.
 - **The `warning: skipped previously applied commit` line is your friend** — it's git telling you the rebase identified a squash-merge equivalence via `git patch-id`. If you don't see this warning when you expected to (i.e., your branch was based on an unmerged branch that has now squash-merged), check whether that base branch's content is actually on main via `git log origin/main --grep` or `git diff <merge-base>..origin/main -- <file>`.
 - **Refreshing the PR description after rebase is non-optional.** The original body may contain claims that are no longer true (e.g., "builds on unmerged branch X"). Reviewers will be confused unless you strike through outdated notes and add a "rebased onto current main" line.
 - **Adjacent skill:** `verify-a-squash-merge-by-content-not-lineage` covers a related but different symptom ("untracked working tree files would be overwritten by merge"). Use that one when the conflict is about uncommitted local changes vs. an incoming merge, not about a feature branch needing rebase.
@@ -139,25 +137,22 @@ Step 7: `git push --force-with-lease` succeeded, `gh pr edit` refreshed the body
 
 ## Related skills in this toolkit
 
-Most are hidden from the skill list (`disable-model-invocation: true`), so the Skill tool
-refuses them: open the file with Read when one matches what you are looking at.
+`gh-pr-merge-worktree-checkout-trap` is hidden from the skill list, so the Skill tool refuses it:
+open the file with Read.
 
 - [`verify-a-squash-merge-by-content-not-lineage`](../../verify-a-squash-merge-by-content-not-lineage/SKILL.md) — checking whether an upstream commit survived a propagation PR (ancestry says no, content says yes), or `gh pr merge --squash` printing far more files than your PR touched
-- [`reland-work-that-missed-a-squash-merge`](../../reland-work-that-missed-a-squash-merge/SKILL.md) — commits pushed to an open PR branch never reached main because it was squash-merged between pushes
-- [`recover-from-an-async-post-commit-hook`](../../recover-from-an-async-post-commit-hook/SKILL.md) — a background hook's own follow-up commit is orphaned by the squash
-- [`gh-pr-merge-unstable-state-needs-auto-and-watch-branch-deletes`](../../gh-pr-merge-unstable-state-needs-auto-and-watch-branch-deletes/SKILL.md) — `gh pr merge` fails in a way that looks like a conflict but is an UNSTABLE mergeStateStatus
-- [`gha-pr-merge-ref-shows-upstream-changes`](../../gha-pr-merge-ref-shows-upstream-changes/SKILL.md) — CI fails on a file you never changed because it tested the merge ref, not your branch
-- [`git-diff-2dot-vs-3dot-merge-safety`](../../git-diff-2dot-vs-3dot-merge-safety/SKILL.md) — a false "this PR deletes files on main" alarm from using two-dot instead of three-dot diff
+- [`gh-pr-merge-worktree-checkout-trap`](../../gh-pr-merge-worktree-checkout-trap/SKILL.md) — `gh pr merge` fails in a way that looks like a conflict but is an UNSTABLE mergeStateStatus
+- [two dots against three](../../check-a-stale-branch-is-not-undoing-newer-main-work/references/checks.md#two-dots-three-dots) — a false "this PR deletes files on main" alarm from using two-dot instead of three-dot diff
 - [`check-a-stale-branch-is-not-undoing-newer-main-work`](../../check-a-stale-branch-is-not-undoing-newer-main-work/SKILL.md) — a PR from an old branch point silently reverts files that landed on main afterwards, or `git diff main...<branch>` reports dozens of upstream files because the local `main` ref is stale
-- [`stale-batch-rebuild-from-members-not-merge-main`](../../stale-batch-rebuild-from-members-not-merge-main/SKILL.md) — the stale branch is a BATCH of several member pull requests and merging main into it conflicts in dozens of files: rebuild it from the members on current main, replaying the old resolutions and re-deriving counted pins from the code
-- [`test-pass-tied-to-a-tree-survives-a-clean-main-merge`](../../test-pass-tied-to-a-tree-survives-a-clean-main-merge/SKILL.md) — before you resolve anything, ask whether the merge of main is clean: a clean merge can keep a recorded test pass, a resolved conflict (even by a tool) cannot
+- [`control-tower` lesson 68](../../control-tower/references/batches.md#lesson-68) — the stale branch is a BATCH of several member pull requests and merging main into it conflicts in dozens of files: rebuild it from the members on current main, replaying the old resolutions and re-deriving counted pins from the code
+- [`control-tower` lesson 76](../../control-tower/references/landing.md#lesson-76) — before you resolve anything, ask whether the merge of main is clean: a clean merge can keep a recorded test pass, a resolved conflict (even by a tool) cannot
 
-Two more about the churn itself rather than the conflict it produces. Reach for these
+More about the churn itself rather than the conflict it produces. Reach for these
 when the PRs are `BEHIND` rather than `DIRTY` — there is nothing to resolve and nothing
 lands anyway:
 
-- [`merge-queue-thrash-stop-inflow-and-open-prs-as-drafts`](../../merge-queue-thrash-stop-inflow-and-open-prs-as-drafts/SKILL.md) — main moves faster than the slowest CI leg, so every branch goes stale before its own run finishes; stop the inflow, land one at a time, and open pull requests as drafts by default
-- [`auto-merge-rearms-while-agent-live-kill-then-disarm-verify`](../../auto-merge-rearms-while-agent-live-kill-then-disarm-verify/SKILL.md) — holding one pull request out of that queue: a disarm does not hold while the PR's own agent is still running, and a draft does
-- [`batch-merge-subject-is-not-evidence-a-member-landed`](../../batch-merge-subject-is-not-evidence-a-member-landed/SKILL.md) — a batch's squash subject names a member that never landed, because the batch was assembled before the member's last push
-- [`batch-member-cites-a-path-only-a-non-member-adds`](../../batch-member-cites-a-path-only-a-non-member-adds/SKILL.md) — the other direction of the same batch check: a member's added comment or tracker row cites a repository path that only a NON-member adds, so the batch merges green and the target branch points at a file it does not have. Overlap asks who touches a file; this asks who NAMES one. Since 1.1.0 it also carries the mirror — a rule, ruling or ledger every session must obey, sitting where the default reader cannot reach it.
-- [`conflicted-pr-starts-no-ci-run-push-resolution-first`](../../conflicted-pr-starts-no-ci-run-push-resolution-first/SKILL.md) — while the PR is CONFLICTED no CI run exists or can start, so two of its three status fields are non-facts; push the resolution before your local legs finish
+- [`control-tower` lesson 69](../../control-tower/references/ci.md#lesson-69) — main moves faster than the slowest CI leg, so every branch goes stale before its own run finishes; stop the inflow, land one at a time, and open pull requests as drafts by default
+- [`control-tower` lesson 75](../../control-tower/references/landing.md#lesson-75) — holding one pull request out of that queue: a disarm does not hold while the PR's own agent is still running, and a draft does
+- [`control-tower` lesson 34](../../control-tower/references/landing.md#lesson-34) — a batch's squash subject names a member that never landed, because the batch was assembled before the member's last push
+- [`control-tower` lesson 67](../../control-tower/references/batches.md#lesson-67) — the other direction of the same batch check: a member's added comment or tracker row cites a repository path that only a NON-member adds, so the batch merges green and the target branch points at a file it does not have. Overlap asks who touches a file; this asks who NAMES one. It also carries the mirror — a rule, ruling or ledger every session must obey, sitting where the default reader cannot reach it.
+- [`control-tower` lesson 70](../../control-tower/references/ci.md#lesson-70) — while the PR is CONFLICTED no new CI run can start, so two of its three status fields are non-facts; push the resolution before your local legs finish

@@ -27,6 +27,9 @@
 #   · every public repo under the author's account, plus the public `superpowers`
 #     bundle — 9 names resolve there and are marked PUBLISHED with the repo.
 #
+# Since 2.0.0 (2026-12-24) many names below, and the notes the reasons point to, have been merged
+# or retired. docs/MOVED.md says where each one is now.
+#
 # THE RULE FOR NEW WORK. If you cite a name that is not a skill directory here, add
 # it below with its status in the same commit. Do not add a name to make a red gate
 # green without checking what it is: a confident wrong note is worse than an admitted
@@ -129,7 +132,6 @@ flicker-fix-verify-oscillation-and-prefix-baseline                   # unpublish
 gha-auto-deploy-never-ran-skipped-mask                               # unpublished note; not in this repo's history nor any public repo (checked 2026-08-12)
 gha-billing-failure-fast-fail-pattern                                # unpublished note; not in this repo's history nor any public repo (checked 2026-08-12)
 git-add-all-sweeps-untracked-artifacts-into-commit                   # unpublished note; not in this repo's history nor any public repo (checked 2026-08-12)
-git-recover-lost-branch                                              # unpublished note; not in this repo's history nor any public repo (checked 2026-08-12)
 in-memory-job-registry-orphans-cloud-result-on-restart               # unpublished note; not in this repo's history nor any public repo (checked 2026-08-12)
 label-gated-deploy-pull-request-closed-needs-branches-filter         # unpublished note; not in this repo's history nor any public repo (checked 2026-08-12)
 lint-allowlist-substring-stale-after-rewrite                         # unpublished note; not in this repo's history nor any public repo (checked 2026-08-12)

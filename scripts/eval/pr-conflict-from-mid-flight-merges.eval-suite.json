@@ -134,16 +134,16 @@
     {
       "id": "neg-1",
       "prompt": "The conflicting files are all generated from one source script, regenerate them",
-      "should_trigger": false,
-      "category": "negative",
-      "notes": "merge-conflict-generated-files"
+      "should_trigger": true,
+      "category": "positive",
+      "notes": "was a negative for merge-conflict-generated-files, which is part of this skill since 2.0.0"
     },
     {
       "id": "neg-2",
       "prompt": "Give me an isolated worktree to work in",
       "should_trigger": false,
       "category": "negative",
-      "notes": "git-worktree"
+      "notes": "git-worktree (retired in 2.0.0)"
     },
     {
       "id": "neg-3",
@@ -157,7 +157,7 @@
       "prompt": "Audit unmerged branches before starting the multi pull request redesign",
       "should_trigger": false,
       "category": "negative",
-      "notes": "large-redesign-parallel-branch-collision-audit"
+      "notes": "check-a-stale-branch-is-not-undoing-newer-main-work (was large-redesign-parallel-branch-collision-audit)"
     },
     {
       "id": "neg-5",
@@ -171,7 +171,7 @@
       "prompt": "Review a stack of dependent pull requests against their own bases",
       "should_trigger": false,
       "category": "negative",
-      "notes": "stacked-pr-review-per-base-diff-and-attach"
+      "notes": "stacked-pr-base-branch-deletion-auto-closes-dependent (was stacked-pr-review-per-base-diff-and-attach)"
     },
     {
       "id": "neg-7",
@@ -199,7 +199,7 @@
       "prompt": "Finish someone else's draft pull request from a designated branch name",
       "should_trigger": false,
       "category": "negative",
-      "notes": "gh-pr-pickup-designated-branch-supersede"
+      "notes": "gh-pr-pickup-designated-branch-supersede (retired in 2.0.0)"
     }
   ]
 }

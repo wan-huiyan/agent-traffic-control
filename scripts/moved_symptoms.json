@@ -1,0 +1,618 @@
+[
+ {
+  "old": "auto-merge-rearms-while-agent-live-kill-then-disarm-verify",
+  "link": "control-tower/references/landing.md#lesson-75",
+  "area": "pr",
+  "symptom": "A pull request you disarmed merged anyway: the agent that opened it switched auto-merge back on.",
+  "first_step": "Convert the pull request to a draft. A draft cannot be merged."
+ },
+ {
+  "old": "batch-member-cites-a-path-only-a-non-member-adds",
+  "link": "control-tower/references/batches.md#lesson-67",
+  "area": "pr",
+  "symptom": "A merged batch points at a file that is not on `main`, or a session redid work that was already ruled out on an unmerged branch.",
+  "first_step": "List the paths the batch will really leave on the target branch; search unmerged branches too."
+ },
+ {
+  "old": "batch-merge-subject-is-not-evidence-a-member-landed",
+  "link": "control-tower/references/landing.md#lesson-34",
+  "area": "pr",
+  "symptom": "A batch commit names your pull request in its subject, so you are about to close it or delete its branch.",
+  "first_step": "Compare the member's files with the target branch, file by file, before closing anything."
+ },
+ {
+  "old": "ci-leg-skipping-moves-minutes-it-does-not-remove-them",
+  "link": "control-tower/references/ci.md#lesson-72",
+  "area": "pr",
+  "symptom": "Someone quotes a CI saving from skipping a job on pull requests.",
+  "first_step": "Find every trigger that still runs that job (merge, push, nightly) before pricing the saving."
+ },
+ {
+  "old": "conflicted-pr-starts-no-ci-run-push-resolution-first",
+  "link": "control-tower/references/ci.md#lesson-70",
+  "area": "pr",
+  "symptom": "A pull request with a conflict gets no new CI run; the newest run is old and still red.",
+  "first_step": "Ask git with `git merge-tree`, resolve, push, then read the new run."
+ },
+ {
+  "old": "fan-out-cost-control",
+  "link": "control-tower/references/agents.md#lesson-13",
+  "area": "sub",
+  "symptom": "A fan-out costs far more than expected, or agents run on the parent's expensive model.",
+  "first_step": "Name the model for every agent, bound its context and limit nested calls."
+ },
+ {
+  "old": "gh-pr-checks-exit-code-folds-a-by-design-red-wait-on-the-row",
+  "link": "control-tower/references/ci.md#lesson-71",
+  "area": "wait",
+  "symptom": "A wait loop on `gh pr checks` reports failure although every job that ran passed.",
+  "first_step": "Read the named check's own row instead of the command's exit code."
+ },
+ {
+  "old": "merge-queue-thrash-stop-inflow-and-open-prs-as-drafts",
+  "link": "control-tower/references/ci.md#lesson-69",
+  "area": "pr",
+  "symptom": "Several pull requests sit at `BEHIND` with auto-merge on and none of them merges.",
+  "first_step": "Stop merging anything else and land one at a time; open new ones as drafts."
+ },
+ {
+  "old": "orchestrator-rule-too-strict-stalls-agent-silently",
+  "link": "control-tower/references/agents.md#lesson-73",
+  "area": "sub",
+  "symptom": "An agent has run for a long time with no result and no error.",
+  "first_step": "Check whether its safety rule can ever be true; limit the rule to the one branch or file it protects."
+ },
+ {
+  "old": "parallel-gate-legs-killed-for-memory-count-cannot-see-ram",
+  "link": "control-tower/references/laptop.md#lesson-74",
+  "area": "wait",
+  "symptom": "A test run stops with no summary and \"stopped because the system is running low on memory\".",
+  "first_step": "Do not report it red. Check what else is running and rerun when the machine is free."
+ },
+ {
+  "old": "stale-batch-rebuild-from-members-not-merge-main",
+  "link": "control-tower/references/batches.md#lesson-68",
+  "area": "git",
+  "symptom": "Merging `main` into a batch branch conflicts in dozens of files.",
+  "first_step": "Do not resolve it; rebuild the batch from current `main`, one member at a time."
+ },
+ {
+  "old": "test-pass-tied-to-a-tree-survives-a-clean-main-merge",
+  "link": "control-tower/references/landing.md#lesson-76",
+  "area": "pr",
+  "symptom": "`main` moved after a branch passed its tests and you are about to queue a second full run.",
+  "first_step": "Probe with `git merge-tree`; if the merge is clean, the pass usually still counts."
+ },
+ {
+  "old": "clean-merge-lands-line-guard-on-a-value-neither-branch-predicted",
+  "link": "check-a-stale-branch-is-not-undoing-newer-main-work/references/line-number-citations.md",
+  "area": "git",
+  "symptom": "A merge was clean, but a test or page that cites a file by line number now points at the wrong line.",
+  "first_step": "Search the merged file for the anchor text and read the new line number off the result."
+ },
+ {
+  "old": "docs-branch-off-feature-branch-smuggles-code",
+  "link": "check-a-stale-branch-is-not-undoing-newer-main-work/references/wrong-base-branch.md",
+  "area": "git",
+  "symptom": "A docs pull request also contains source files, or `git log origin/main..HEAD` shows commits you did not write today.",
+  "first_step": "Replant the branch with `git rebase --onto origin/main`."
+ },
+ {
+  "old": "git-diff-2dot-vs-3dot-merge-safety",
+  "link": "check-a-stale-branch-is-not-undoing-newer-main-work/references/checks.md#two-dots-three-dots",
+  "area": "git",
+  "symptom": "`git diff origin/main..branch` shows your branch deleting files it never touched.",
+  "first_step": "Use three dots: `origin/main...branch`."
+ },
+ {
+  "old": "large-redesign-parallel-branch-collision-audit",
+  "link": "check-a-stale-branch-is-not-undoing-newer-main-work/references/big-redesign-beside-other-branches.md#before-the-plan-which-open-branches-touch-these-files",
+  "area": "claim",
+  "symptom": "A redesign or migration is about to replace shared templates while other branches are open.",
+  "first_step": "List unmerged branches that touch those files before fixing the plan."
+ },
+ {
+  "old": "parallel-pr-template-fork-duplicates-moved-section",
+  "link": "check-a-stale-branch-is-not-undoing-newer-main-work/references/big-redesign-beside-other-branches.md#afterwards-the-same-section-on-two-pages",
+  "area": "git",
+  "symptom": "After two clean merges, the same section shows on two pages.",
+  "first_step": "One change moved it and another copied the old version; delete the copy."
+ },
+ {
+  "old": "shared-file-redesign-parallel-author-serial-integrate",
+  "link": "check-a-stale-branch-is-not-undoing-newer-main-work/references/big-redesign-beside-other-branches.md#several-pieces-of-work-one-shared-file",
+  "area": "claim",
+  "symptom": "Several planned slices all edit one file.",
+  "first_step": "Let them be written in parallel and merge them one at a time, lowest risk first."
+ },
+ {
+  "old": "flask-debug-cross-worktree-edit-stale",
+  "link": "deploy-from-stale-worktree-silent-rollback/references/old-content-from-another-checkout.md#a-local-dev-server-keeps-serving-the-old-page",
+  "area": "wt",
+  "symptom": "You edited a template or view, but the local dev server still serves the old page.",
+  "first_step": "The server runs from another worktree; merge your branch there or run the server from yours."
+ },
+ {
+  "old": "harness-read-write-base-repo-path-in-worktree-stale-tree",
+  "link": "deploy-from-stale-worktree-silent-rollback/references/old-content-from-another-checkout.md#read-and-grep-disagree-on-line-numbers",
+  "area": "wt",
+  "symptom": "Read and grep disagree on line numbers, or a file you wrote never appears in the worktree's `git status`.",
+  "first_step": "Your path is missing `.claude/worktrees/<name>/`; use the worktree's full path."
+ },
+ {
+  "old": "merged-pr-not-deployed-gate-label-missing",
+  "link": "deploy-from-stale-worktree-silent-rollback/references/merged-but-not-deployed.md",
+  "area": "deploy",
+  "symptom": "The pull request merged with green CI, but the live service has not changed.",
+  "first_step": "Look for a deploy run marked `skipped`: a label or path filter may have stopped it."
+ },
+ {
+  "old": "multi-worktree-file-url-stale-content",
+  "link": "deploy-from-stale-worktree-silent-rollback/references/old-content-from-another-checkout.md#a-file-bookmark-still-shows-the-old-page-after-the-merge",
+  "area": "wt",
+  "symptom": "A `file://` bookmark still shows the old page after the fix was merged.",
+  "first_step": "Check the path: it points into another worktree's checkout."
+ },
+ {
+  "old": "merge-conflict-generated-files",
+  "link": "pr-conflict-from-mid-flight-merges/references/generated-files.md#the-merge-conflict-is-in-files-a-script-generates",
+  "area": "git",
+  "symptom": "The merge conflict is in files a script generates.",
+  "first_step": "Resolve the sources, run the generator again and stage its output."
+ },
+ {
+  "old": "parallel-session-coedit-via-source-mtime-and-idempotent-rebuild",
+  "link": "pr-conflict-from-mid-flight-merges/references/generated-files.md#another-session-is-editing-the-same-deliverable-right-now",
+  "area": "claim",
+  "symptom": "Another session is editing the same deliverable right now.",
+  "first_step": "Edit the source files, not the built output, and stay out of the files whose modification times are moving."
+ },
+ {
+  "old": "agent-replace-edit-silently-deletes-neighbouring-blocks",
+  "link": "parallel-impl-agent-dies-mid-stream-verify-working-tree/references/replace-edit-deleted-blocks.md",
+  "area": "sub",
+  "symptom": "An agent's diff deletes far more lines than planned, or a function you never mentioned is gone.",
+  "first_step": "Compare the file's list of declarations before and after the edit; restore what disappeared."
+ },
+ {
+  "old": "credit-stall-mid-orchestration-revive-collision",
+  "link": "parallel-impl-agent-dies-mid-stream-verify-working-tree/references/stalled-agents-that-wake-up.md",
+  "area": "sub",
+  "symptom": "Agents froze on a billing or connection failure and you are about to start replacements.",
+  "first_step": "Check each old agent's transcript modification time first; the originals can wake up."
+ },
+ {
+  "old": "claude-code-projects-jsonl-worktree-fanout",
+  "link": "recover-killed-session-from-transcript-and-worktree/SKILL.md",
+  "area": "claim",
+  "symptom": "An earlier session's transcript is not under `~/.claude/projects/` where you looked.",
+  "first_step": "Search every directory for that project: each worktree gets its own."
+ },
+ {
+  "old": "concurrent-session-checkout-clobbers-shared-worktree",
+  "link": "dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/references/another-session-switched-the-branch.md",
+  "area": "wt",
+  "symptom": "A file you just edited reverted, or `git branch --show-current` names a branch you never switched to.",
+  "first_step": "Read `git reflog -5`, then move your work to its own worktree."
+ },
+ {
+  "old": "git-stash-pop-pulls-unrelated-stash",
+  "link": "dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/references/stash-pop-took-the-wrong-entry.md",
+  "area": "git",
+  "symptom": "`No local changes to save`, then `git stash pop` brings in files and conflicts you do not recognise.",
+  "first_step": "The stash is shared by all branches and worktrees. Read `git stash list` before any pop."
+ },
+ {
+  "old": "isolate-subagent-verification-from-live-worktree",
+  "link": "dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/SKILL.md",
+  "area": "sub",
+  "symptom": "A verification agent's test total does not match the same command run before or after.",
+  "first_step": "It ran in the tree you were editing; give it a detached checkout of one commit."
+ },
+ {
+  "old": "db-access-review-subagent-needs-explicit-probe-budget",
+  "link": "design-subagent-with-plan-schema-executes-and-deploys-live-infra/SKILL.md",
+  "area": "sub",
+  "symptom": "A review agent with database or shell access runs for 30 minutes or dies with `API Error: The socket connection was closed unexpectedly`.",
+  "first_step": "Give it a tool-call and time budget and list the checks not to repeat."
+ },
+ {
+  "old": "executed-prompt-not-retired-sibling-redoes-it",
+  "link": "gh-issue-claim-coordination/references/handoff-briefs.md",
+  "area": "claim",
+  "symptom": "A handoff brief says it is the next one to take, but its work may already be merged.",
+  "first_step": "Check the issue and merged pull requests first; after doing a brief, retire it in the file and in the index."
+ },
+ {
+  "old": "factcheck-subagent-needs-complete-sources",
+  "link": "code-review-subagent-fabricates-specifics-to-inflate-severity/SKILL.md",
+  "area": "sub",
+  "symptom": "A fact-check agent calls a claim \"unsupported\" or \"fabricated\".",
+  "first_step": "Check the passage is not missing from the sources you gave it; give complete originals."
+ },
+ {
+  "old": "gh-pr-merge-unstable-state-needs-auto-and-watch-branch-deletes",
+  "link": "gh-pr-merge-worktree-checkout-trap/references/variants.md",
+  "area": "pr",
+  "symptom": "`gh pr merge` says to add the `--auto` flag and resolve conflicts, although you just pushed a clean resolution.",
+  "first_step": "Read `mergeStateStatus` first; `UNSTABLE` is not a conflict. Do not delete the branch until the pull request is merged."
+ },
+ {
+  "old": "parallel-pr-scope-overlap-tiebreaker-delta-check",
+  "link": "verify-live-prod-before-shipping-superseded-fix/references/two-pull-requests-same-job.md",
+  "area": "pr",
+  "symptom": "Two open pull requests do the same job and a note says which one should win.",
+  "first_step": "Read both diffs before choosing."
+ },
+ {
+  "old": "reland-work-that-missed-a-squash-merge",
+  "link": "verify-a-squash-merge-by-content-not-lineage/references/work-that-missed-the-squash.md",
+  "area": "git",
+  "symptom": "A fixed bug is back after the merge, or the squash commit holds only your first commit.",
+  "first_step": "Compare your branch with `main` by content and open a new pull request for what is missing."
+ },
+ {
+  "old": "subagent-driven-branch-ref-froze-stranded-commits",
+  "link": "verify-a-squash-merge-by-content-not-lineage/references/work-that-missed-the-squash.md",
+  "area": "git",
+  "symptom": "The pull request merged, but whole files or later commits are missing from `main`.",
+  "first_step": "Before merging, check that `HEAD`, the branch and `origin/<branch>` are the same commit."
+ },
+ {
+  "old": "scheduled-fallback-check-cites-stale-task-id",
+  "link": "poll-loop-treats-an-unreadable-status-as-finished/SKILL.md",
+  "area": "wait",
+  "symptom": "A scheduled check or peer asks about a background task id from an earlier run.",
+  "first_step": "Find what is running now before acting on the id."
+ },
+ {
+  "old": "waiter-pgrep-matches-its-own-command-line",
+  "link": "poll-loop-treats-an-unreadable-status-as-finished/references/process-search.md",
+  "area": "wait",
+  "symptom": "A wait loop never ends, or a process search says busy when nothing is running.",
+  "first_step": "Print what matched with `pgrep -fl`; a shell that only mentions the words is not the job."
+ },
+ {
+  "old": "session-context-runs-out-mid-brief-measure-first-hand-back-early",
+  "link": "usage-limit-handoff-one-page-with-paste-in-starters/SKILL.md",
+  "area": "sub",
+  "symptom": "A dispatched session will run out of context before it finishes its brief.",
+  "first_step": "Measure the unknown facts first and send them as you go."
+ },
+ {
+  "old": "session-handoff-number-collision-with-unmerged-sibling",
+  "link": "synthetic-id-collision-rebase/SKILL.md",
+  "area": "claim",
+  "symptom": "Two sessions wrote the same handoff number because neither had merged.",
+  "first_step": "Check all branches for the highest number before writing."
+ },
+ {
+  "old": "shell-pinned-to-deleted-worktree-cwd-blocks-git",
+  "link": "safe-bulk-worktree-branch-cleanup/SKILL.md",
+  "area": "wt",
+  "symptom": "Every command fails with `fatal: Unable to read current working directory: Operation not permitted`.",
+  "first_step": "The shell's worktree was removed; start a new shell. Changing directory does not fix it."
+ },
+ {
+  "old": "stacked-pr-review-per-base-diff-and-attach",
+  "link": "stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md",
+  "area": "pr",
+  "symptom": "You are asked to review a stack of dependent pull requests.",
+  "first_step": "Diff each against its own base, not against `main`."
+ },
+ {
+  "old": "subagent-bash-cd-wrong-worktree",
+  "link": "pre-dispatch-agent-isolation-parameter-not-prompt/references/wrong-checkout.md",
+  "area": "sub",
+  "symptom": "An agent reports a commit id that is not on the target worktree's branch.",
+  "first_step": "Each agent command starts in the launch folder; use `git -C <absolute path>`."
+ },
+ {
+  "old": "subagent-read-stale-worktree-needs-head-pin",
+  "link": "pre-dispatch-agent-isolation-parameter-not-prompt/references/wrong-checkout.md",
+  "area": "sub",
+  "symptom": "An agent's file and line numbers do not match what you read, or it says a feature is missing that exists.",
+  "first_step": "Give it the absolute worktree path and the commit it must see."
+ },
+ {
+  "old": "worktree-outer-ls-mistaken-for-main-state",
+  "link": "pre-dispatch-agent-isolation-parameter-not-prompt/references/wrong-checkout.md",
+  "area": "wt",
+  "symptom": "You are about to say a file is on `main` because `ls` showed it in the outer checkout.",
+  "first_step": "Ask git: `git show origin/main:<path>`."
+ },
+ {
+  "old": "worktree-write-abs-path-lands-in-parent-checkout",
+  "link": "pre-dispatch-agent-isolation-parameter-not-prompt/references/wrong-checkout.md",
+  "area": "wt",
+  "symptom": "A file you wrote does not show in `git status` on your branch.",
+  "first_step": "The absolute path skipped the worktree folder; write inside the worktree."
+ },
+ {
+  "old": "subagent-pre-existing-misattribution",
+  "link": "prove-test-failures-pre-existing-via-clean-worktree/SKILL.md",
+  "area": "sub",
+  "symptom": "Agents keep reporting the same number of \"pre-existing\" test failures, task after task.",
+  "first_step": "Make them compare with a named commit on `origin/main`, not their own tree."
+ },
+ {
+  "old": "verify-pytest-imports-worktree-not-primary-checkout",
+  "link": "worktree-does-not-isolate-shared-installed-artefacts/SKILL.md",
+  "area": "wt",
+  "symptom": "Tests in a worktree pass or fail as if your edits were not there.",
+  "first_step": "Print where the package is imported from; an editable install may point at the main checkout."
+ },
+ {
+  "old": "workflow-deterministic-compute-as-script-not-stall-prone-agent",
+  "link": "parallel-subagent-fanout-rate-limit-recover-from-disk/references/workflow-failures.md",
+  "area": "wf",
+  "symptom": "`API Error: Response stalled mid-stream` in a workflow agent doing heavy compute.",
+  "first_step": "Move the fixed computation into a script and have the agent write files as it goes."
+ },
+ {
+  "old": "workflow-schema-agent-retry-cap-oversized-payload",
+  "link": "parallel-subagent-fanout-rate-limit-recover-from-disk/references/workflow-failures.md",
+  "area": "wf",
+  "symptom": "`StructuredOutput retry cap (5) exceeded` and the agent's result is empty.",
+  "first_step": "Recover the work from the agent's transcript and return smaller pieces."
+ },
+ {
+  "old": "workflow-schema-agents-empty-loop-under-ratelimit",
+  "link": "parallel-subagent-fanout-rate-limit-recover-from-disk/references/workflow-failures.md",
+  "area": "wf",
+  "symptom": "Workflow agents call `StructuredOutput` dozens of times with no fields, then die with a rate-limit error.",
+  "first_step": "Count the empty calls in the transcripts, then rerun only those agents in small batches."
+ },
+ {
+  "old": "workflow-standalone-schema-agent-crash-and-args-string",
+  "link": "parallel-subagent-fanout-rate-limit-recover-from-disk/references/workflow-failures.md",
+  "area": "wf",
+  "symptom": "`subagent completed without calling StructuredOutput` or a `TypeError` kills the whole workflow.",
+  "first_step": "Catch errors around single agent calls and pass arguments as real JSON values."
+ },
+ {
+  "old": "workflow-run-deploy-gate-fork-pr-ref-name-escalation",
+  "link": "solo-repo-branch-protection-stable-gate-and-self-merge/references/deploy-after-ci-fork-trap.md",
+  "area": "deploy",
+  "symptom": "A `workflow_run` deploy job trusts the triggering branch name `main`.",
+  "first_step": "Also require a push event from your own repository; a fork can name its branch `main`."
+ },
+ {
+  "old": "agent-refusal-with-evidence-beats-literal-compliance",
+  "link": "control-tower/references/agents.md#rules-for-briefs-and-shared-windows",
+  "area": "sub",
+  "symptom": "An agent reports that it did not do what your brief asked, or says \"not needed\" without measuring anything.",
+  "first_step": "Judge it on its evidence; in the next brief say which deviation is allowed and ask for the measurement."
+ },
+ {
+  "old": "code-reviewer-subagent-no-bash-blocked-on-pr-diff",
+  "link": "code-review-subagent-fabricates-specifics-to-inflate-severity/SKILL.md",
+  "area": "sub",
+  "symptom": "A review agent comes back blocked because it has no shell, or it reviewed `main` instead of the pull request.",
+  "first_step": "Blocked is not clean: write the diff to a file and give the agent a checkout of the branch."
+ },
+ {
+  "old": "durable-script-copy-still-imports-the-session-scratchpad",
+  "link": "usage-limit-handoff-one-page-with-paste-in-starters/SKILL.md",
+  "area": "other",
+  "symptom": "A saved script cannot find a helper it used to import from the scratch folder.",
+  "first_step": "Run the copy from its new place and bring what it imports."
+ },
+ {
+  "old": "extract-workflow-markdown-from-output-json",
+  "link": "parallel-subagent-fanout-rate-limit-recover-from-disk/references/workflow-failures.md",
+  "area": "wf",
+  "symptom": "A workflow returned a long document that is cut off in the notification.",
+  "first_step": "Read the `.output` file it names and write the field out with a JSON parser."
+ },
+ {
+  "old": "flatten-workflow-parallel-arrays-before-collecting",
+  "link": "parallel-subagent-fanout-rate-limit-recover-from-disk/references/workflow-failures.md",
+  "area": "wf",
+  "symptom": "A review workflow reports \"0 confirmed, 0 refuted\" although its verify agents ran.",
+  "first_step": "Your collector drops bare arrays; handle both shapes."
+ },
+ {
+  "old": "gh-pr-create-orchestration-cwd-wrong-head",
+  "link": "pre-dispatch-agent-isolation-parameter-not-prompt/references/wrong-checkout.md",
+  "area": "pr",
+  "symptom": "`gh pr create` opened the pull request from the orchestrator's branch, not the feature branch.",
+  "first_step": "Pass `--head` explicitly."
+ },
+ {
+  "old": "gh-pr-pickup-designated-branch-supersede",
+  "link": "verify-live-prod-before-shipping-superseded-fix/references/two-pull-requests-same-job.md",
+  "area": "pr",
+  "symptom": "You must finish someone's open draft pull request but may only push to a different branch name.",
+  "first_step": "Base your branch on its head and push with the branch name written out."
+ },
+ {
+  "old": "gh-squash-merge-closes-only-one-issue",
+  "link": "prep-pr-close-keyword-auto-closes-issue/SKILL.md",
+  "area": "pr",
+  "symptom": "A squash merge that listed several issues after one \"Closes\" closed only the first.",
+  "first_step": "Write one closing keyword per issue; close the others by hand."
+ },
+ {
+  "old": "gha-pr-merge-ref-shows-upstream-changes",
+  "link": "pr-conflict-from-mid-flight-merges/SKILL.md",
+  "area": "pr",
+  "symptom": "CI fails on a file you did not change, and the same commit passes locally.",
+  "first_step": "CI tests your branch merged with current `main`; fetch and read what landed since you pushed."
+ },
+ {
+  "old": "git-auto-maintenance-recurring-worktree-index-lock",
+  "link": "dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/references/another-session-switched-the-branch.md",
+  "area": "git",
+  "symptom": "`index.lock: File exists` comes back after you delete the lock.",
+  "first_step": "Check its age and that no git command is running in this repo, then turn off git's background maintenance for your writes."
+ },
+ {
+  "old": "git-worktree",
+  "link": "safe-bulk-worktree-branch-cleanup/SKILL.md",
+  "area": "wt",
+  "symptom": "You are about to delete a duplicate clone or worktree.",
+  "first_step": "Check ignored files too: `git worktree remove` deletes them without asking."
+ },
+ {
+  "old": "guard-refuses-a-step-hand-it-to-the-person",
+  "link": "control-tower/references/agents.md#rules-for-briefs-and-shared-windows",
+  "area": "other",
+  "symptom": "A safety hook refuses a step the user asked for.",
+  "first_step": "Stop. Say which guard refused what, and give the person the command to run."
+ },
+ {
+  "old": "handoff-prompt-stale-user-hint-newer-state",
+  "link": "recover-killed-session-from-transcript-and-worktree/SKILL.md",
+  "area": "claim",
+  "symptom": "The user says to run an older plan and adds that newer issues or pull requests have landed.",
+  "first_step": "Read the current state of each one and ask before changing anything."
+ },
+ {
+  "old": "inherited-scope-doc-names-may-not-exist",
+  "link": "parallel-subagent-fanout-rate-limit-recover-from-disk/references/workflow-failures.md",
+  "area": "claim",
+  "symptom": "A plan from an earlier session names datasets, tables or columns for a long batch run.",
+  "first_step": "Check each name exists before starting the run."
+ },
+ {
+  "old": "job-reports-success-while-its-worker-was-oom-killed",
+  "link": "poll-loop-treats-an-unreadable-status-as-finished/SKILL.md",
+  "area": "wait",
+  "symptom": "A job is listed as succeeded and its own output says a worker died.",
+  "first_step": "Read the job's own output; the out-of-memory killer can take a worker while the parent exits 0."
+ },
+ {
+  "old": "main-bash-cwd-persists-nested-worktree",
+  "link": "pre-dispatch-agent-isolation-parameter-not-prompt/references/wrong-checkout.md",
+  "area": "wt",
+  "symptom": "`git worktree list` shows a worktree nested inside another worktree.",
+  "first_step": "Pass an absolute path to `git worktree add`."
+ },
+ {
+  "old": "multi-agent-skill-silent-phase-compression",
+  "link": "parallel-subagent-fanout-rate-limit-recover-from-disk/references/workflow-failures.md",
+  "area": "wf",
+  "symptom": "A review panel report looks complete, but the debate or blind-final rounds never ran.",
+  "first_step": "Make each phase write its output to a file and check the files exist."
+ },
+ {
+  "old": "multi-phase-skill-disk-reading-strategy",
+  "link": "parallel-subagent-fanout-rate-limit-recover-from-disk/references/workflow-failures.md",
+  "area": "wf",
+  "symptom": "The last agent of a long multi-phase skill fails to launch or returns nothing useful.",
+  "first_step": "Have late agents read earlier output from files instead of receiving it in the prompt."
+ },
+ {
+  "old": "opus-ratelimit-fanout-retry-on-sonnet-throttled-waves",
+  "link": "parallel-subagent-fanout-rate-limit-recover-from-disk/references/workflow-failures.md",
+  "area": "wf",
+  "symptom": "A fan-out mostly dies with \"Server is temporarily limiting requests (not your usage limit)\".",
+  "first_step": "Run only the missing ones again, in batches of at most 5, on a smaller model if it can do the task."
+ },
+ {
+  "old": "peer-cited-platform-limit-may-be-a-conflation",
+  "link": "code-review-subagent-fabricates-specifics-to-inflate-severity/SKILL.md",
+  "area": "other",
+  "symptom": "A peer says an option is impossible on the platform and names no source.",
+  "first_step": "Ask for the source before dropping the option."
+ },
+ {
+  "old": "peer-window-grant-copy-the-parser-and-stay-quiet-while-live",
+  "link": "control-tower/references/agents.md#rules-for-briefs-and-shared-windows",
+  "area": "claim",
+  "symptom": "A grant you wrote for another agent's exclusive window on a shared machine was refused or stopped.",
+  "first_step": "Copy the field labels from the program that reads it, and post nothing while the window is live."
+ },
+ {
+  "old": "recover-from-an-async-post-commit-hook",
+  "link": "dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/references/another-session-switched-the-branch.md",
+  "area": "git",
+  "symptom": "Right after a commit, a sibling worktree says `fatal: unable to read` or a rebase says it was rescheduled.",
+  "first_step": "Look for a post-commit hook working in the background, and wait for it."
+ },
+ {
+  "old": "relayed-claim-widens-and-two-relays-are-one-witness",
+  "link": "code-review-subagent-fabricates-specifics-to-inflate-severity/SKILL.md",
+  "area": "other",
+  "symptom": "You are about to repeat \"nothing does X\" from somebody's summary.",
+  "first_step": "Search for it yourself; two people quoting one summary are one witness."
+ },
+ {
+  "old": "remote-queue-quiet-check-what-you-promised-it",
+  "link": "poll-loop-treats-an-unreadable-status-as-finished/SKILL.md",
+  "area": "wait",
+  "symptom": "A peer or remote runner has gone quiet.",
+  "first_step": "Reread what you promised to send it before calling it stalled."
+ },
+ {
+  "old": "rule-cited-by-title-proposes-work-the-ledger-says-is-built",
+  "link": "verify-live-prod-before-shipping-superseded-fix/references/two-pull-requests-same-job.md",
+  "area": "claim",
+  "symptom": "You are about to build something because a rule requires it, quoting the rule's title.",
+  "first_step": "Read the rule's full text on `main`, then look for the thing itself."
+ },
+ {
+  "old": "running-job-queue-ignores-in-place-edits",
+  "link": "poll-loop-treats-an-unreadable-status-as-finished/SKILL.md",
+  "area": "wait",
+  "symptom": "A `sed -i` change to a running job queue had no effect, or a job never ran.",
+  "first_step": "Only append to a live queue; for anything else rebuild it from the runner's own log."
+ },
+ {
+  "old": "session-handoff-detect-prior-orphan-pr",
+  "link": "usage-limit-handoff-one-page-with-paste-in-starters/SKILL.md",
+  "area": "claim",
+  "symptom": "Writing a handoff, `git` says the branch already exists or is checked out elsewhere.",
+  "first_step": "Look for the earlier run's branch, worktree and pull request before making new ones."
+ },
+ {
+  "old": "subagent-external-wait-orchestrator-takeover",
+  "link": "poll-loop-treats-an-unreadable-status-as-finished/SKILL.md",
+  "area": "wait",
+  "symptom": "An agent that finished its work keeps sending short notifications while it waits for CI or a deploy.",
+  "first_step": "Stop the agent and do the waiting yourself in one background command."
+ },
+ {
+  "old": "task-framing-claims-need-subagent-grep-verify",
+  "link": "control-tower/references/agents.md#rules-for-briefs-and-shared-windows",
+  "area": "sub",
+  "symptom": "Your brief tells an agent what the code does or lacks, and you have not checked.",
+  "first_step": "Tell the agent to verify each claim and mark what it corrected."
+ },
+ {
+  "old": "ui-test-fails-in-setup-before-launch-is-not-a-regression",
+  "link": "prove-test-failures-pre-existing-via-clean-worktree/SKILL.md",
+  "area": "other",
+  "symptom": "A block of UI or device tests fails at once.",
+  "first_step": "Read each first failure message; setup that refused before launch did not test your change."
+ },
+ {
+  "old": "wip-branch-linter-revert-system-reminder-trap",
+  "link": "dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/references/another-session-switched-the-branch.md",
+  "area": "git",
+  "symptom": "A notice says a file was modified by the user or a linter, and a value you set on purpose went back.",
+  "first_step": "Read `git diff`, restore only those lines and tell the user."
+ },
+ {
+  "old": "workflow-agent-unreachable-mid-flight-check-output-not-brief",
+  "link": "parallel-subagent-fanout-rate-limit-recover-from-disk/references/workflow-failures.md",
+  "area": "wf",
+  "symptom": "Something changed and a running workflow agent cannot be told.",
+  "first_step": "Check its output against the new fact; next time use a plain subagent when the premise may move."
+ },
+ {
+  "old": "workflow-parallel-fanout-omits-sequential-phases",
+  "link": "parallel-subagent-fanout-rate-limit-recover-from-disk/references/workflow-failures.md",
+  "area": "wf",
+  "symptom": "You asked for a debate and the run shows only review, verify and judge.",
+  "first_step": "Feed one round's output into the next round's prompts."
+ },
+ {
+  "old": "worktree-historical-test-replay-missing-dirs",
+  "link": "prove-test-failures-pre-existing-via-clean-worktree/SKILL.md",
+  "area": "wt",
+  "symptom": "`pytest` exits 4 with \"file or directory not found\" in a worktree at an old commit.",
+  "first_step": "Pass only the test folders that exist at that commit."
+ }
+]

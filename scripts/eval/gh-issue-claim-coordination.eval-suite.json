@@ -143,14 +143,14 @@
       "prompt": "Squash merging closed only one of the three issues I listed",
       "should_trigger": false,
       "category": "negative",
-      "notes": "gh-squash-merge-closes-only-one-issue"
+      "notes": "gh-squash-merge-closes-only-one-issue (retired in 2.0.0)"
     },
     {
       "id": "neg-3",
       "prompt": "Finish someone else's draft pull request on a designated branch",
       "should_trigger": false,
       "category": "negative",
-      "notes": "gh-pr-pickup-designated-branch-supersede"
+      "notes": "gh-pr-pickup-designated-branch-supersede (retired in 2.0.0)"
     },
     {
       "id": "neg-4",
@@ -164,7 +164,7 @@
       "prompt": "Create an isolated checkout for this feature",
       "should_trigger": false,
       "category": "negative",
-      "notes": "git-worktree"
+      "notes": "git-worktree (retired in 2.0.0)"
     },
     {
       "id": "neg-6",
@@ -178,7 +178,7 @@
       "prompt": "Another session is live editing the same file as me",
       "should_trigger": false,
       "category": "negative",
-      "notes": "parallel-session-coedit-via-source-mtime-and-idempotent-rebuild"
+      "notes": "pr-conflict-from-mid-flight-merges (was parallel-session-coedit-via-source-mtime-and-idempotent-rebuild)"
     },
     {
       "id": "neg-8",
@@ -190,16 +190,16 @@
     {
       "id": "neg-9",
       "prompt": "An executed brief was never retired and a sibling redid the work",
-      "should_trigger": false,
-      "category": "negative",
-      "notes": "executed-prompt-not-retired-sibling-redoes-it"
+      "should_trigger": true,
+      "category": "positive",
+      "notes": "was a negative for executed-prompt-not-retired-sibling-redoes-it, which is part of this skill since 2.0.0"
     },
     {
       "id": "neg-10",
       "prompt": "Audit the parallel branches before starting the redesign",
       "should_trigger": false,
       "category": "negative",
-      "notes": "large-redesign-parallel-branch-collision-audit"
+      "notes": "check-a-stale-branch-is-not-undoing-newer-main-work (was large-redesign-parallel-branch-collision-audit)"
     }
   ]
 }

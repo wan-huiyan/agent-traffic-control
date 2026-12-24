@@ -2,16 +2,31 @@
 name: deploy-from-stale-worktree-silent-rollback
 listing_tier: name-led
 description: |
-  You deployed and merged fixes are broken again in production, or before deploying from one of several worktrees.
+  You deployed and merged fixes are broken again in production, or a merged change is not live, or before deploying from one of several worktrees.
 author: Claude Code
-version: 1.2.0
-date: 2026-05-07
+version: 1.3.0
+date: 2026-12-24
 symptom_area: deploy
 symptom: "You deployed, and fixes that had already merged are broken again in production."
 first_step: "Move traffic back to the last good revision, then deploy from an up-to-date checkout."
 ---
 
 # Deploy from a stale worktree silently rolls back merged fixes
+
+Also covers: flask-debug-cross-worktree-edit-stale, harness-read-write-base-repo-path-in-worktree-stale-tree, merged-pr-not-deployed-gate-label-missing, multi-worktree-file-url-stale-content.
+
+## Which one is it?
+
+The change is merged or saved, and you still see the old version. Four causes look alike:
+
+| What you see | Cause | Go to |
+|---|---|---|
+| You deployed, and fixes that had merged are broken again | The build packed an old checkout | this page |
+| Merged with green CI, live service unchanged, the deploy run is `skipped` or missing | A label or path filter kept the deploy from running: `gh run list --workflow=<deploy workflow>.yml --branch <merged branch>` | [merged but not deployed](references/merged-but-not-deployed.md) |
+| A local dev server or a `file://` page shows the old version | It reads another worktree's files: `git worktree list`, then search both copies for a new string | [old content from another checkout](references/old-content-from-another-checkout.md) |
+| Read and grep disagree on line numbers | Your path misses `.claude/worktrees/<name>/` | [the same page](references/old-content-from-another-checkout.md#read-and-grep-disagree-on-line-numbers) |
+
+A docs or config pull request that carries a deploy label nobody added is the opposite trap, also in [merged but not deployed](references/merged-but-not-deployed.md#the-opposite-a-deploy-nobody-wanted).
 
 ## When to reach for this
 
@@ -61,45 +76,47 @@ the build. It costs ~1s and catches every variant of this trap without
 needing to inspect Cloud Build tarballs after the fact.
 
 ```sh
-cd <main-repo-root>           # the dir whose path the deploy script feeds to gcloud builds submit
-git fetch origin main
-git status -sb                # FIRST line — if not "## main", switch before pulling
-git rev-list --count HEAD..origin/main   # must be 0 to deploy
-git status --porcelain        # must be empty (uncommitted = will deploy)
-git log --oneline -1          # v1.2.0 — actually verify HEAD advanced (don't trust git pull's "Updating X..Y" line)
-grep -F "<sentinel-string-from-latest-commit>" <expected-file>   # v1.2.0 — file-level proof the working tree matches the commit
+# the dir whose path the deploy script feeds to gcloud builds submit
+cd "<main-repo-root>" && git fetch origin main && {
+  git status -sb                           # FIRST line: if not "## main", see the table below
+  git rev-list --count HEAD..origin/main   # must be 0 to deploy
+  git status --porcelain                   # must be empty (uncommitted = will deploy)
+  git log --oneline -1                     # verify HEAD advanced (don't trust git pull's "Updating X..Y" line)
+  grep -F "<sentinel-string-from-latest-commit>" "<expected-file>"   # proof the working tree matches the commit
+}
 ```
 
+No `##` line means the folder or the fetch failed: stop.
+
 The branch line of `git status -sb` (the very first line of output)
-is the authoritative tell. Three cases:
+is the authoritative tell:
 
 | `git status -sb` first line                                    | What it means                                  | Action                                                                             |
 |----------------------------------------------------------------|------------------------------------------------|------------------------------------------------------------------------------------|
-| `## main...origin/main`                                        | Clean, up-to-date                              | Proceed                                                                            |
+| `## main...origin/main`                                        | Same commit as origin/main                     | Proceed if `git status --porcelain` is empty                                       |
 | `## main...origin/main [behind N]`                             | On main but stale                              | `git pull --ff-only origin main`                                                   |
 | `## main...origin/main [ahead N]` or `[ahead N, behind M]`     | Local main has unmerged commits                | Stop. Rebase or push first, never deploy local-only commits silently               |
-| **`## <any-other-branch>`**                                    | **Main repo root parked on a feature branch**  | `git checkout main && git pull --ff-only` (see Variant below for the fuller story) |
+| **`## <any-other-branch>`**                                    | **Main repo root parked on a feature branch**  | Leave the branch alone; deploy from a new worktree (see Fix and Notes below)       |
+| `## HEAD (no branch)`                                          | The new worktree from Fix below, or a detached checkout | Proceed only if `git rev-list --count HEAD..origin/main` and `git rev-list --count origin/main..HEAD` both print 0 and `git status --porcelain` is empty |
 
 If you don't recognise the first-line format, **stop and read it** —
 this is the one sentence whose misread costs you a silent rollback.
 
 ### Variant — `git pull` printed "Updating X..Y" but HEAD silently didn't advance (v1.2.0)
 
-`git status -sb` can show `## main...origin/main` (clean, up-to-date)
-**after a pull that didn't actually update anything**, leaving the
-working tree stranded at the old commit. The pull's stdout claim
-("Updating 9774935..f90b952") is not authoritative — it represents
-the operation that *was attempted*, not the result.
+`git pull` can print "Updating 9774935..f90b952" and leave HEAD and the
+working tree at the old commit. That line says what was *attempted*, not
+the result.
 
-**Root cause:** a stale `.git/worktrees/<name>/index.lock` from an
-interrupted async post-commit hook blocks the index update. Git silently
-skips the working-tree write but still prints the "Updating ..." line
-based on the fetched ref. `git status` then shows clean — because
-the index DID get reset, just to the old tree.
+**A cause you can check:** a leftover `index.lock` from an interrupted git
+command or background hook blocks the index update. Git then prints
+`Unable to create '.../index.lock': File exists` beside the "Updating"
+line and exits 1. Both are easy to miss when the output is cut short or
+the next command runs regardless.
 
-**Symptoms — all three together:**
+**Symptoms:**
 
-1. `git pull --ff-only origin main` reports `Updating <old>..<new>` and exits 0.
+1. `git pull --ff-only origin main` reports `Updating <old>..<new>`.
 2. `git log --oneline -1` shows `<old>`, not `<new>`. **This is the canonical tell.**
 3. A file you know is in `<new>` is missing from disk or has the pre-`<new>` content.
 
@@ -116,17 +133,17 @@ recent merge — a function name, a comment, a hex value. If the
 working tree is at the right commit the grep succeeds; if it's
 stranded the grep returns non-zero and you stop before the build runs.
 
-**Fix when caught:** `find .git/worktrees -name index.lock -delete`,
-then re-pull. The lock file is always empty (`0` bytes) — verify
-with `ls -la` that no process holds it before deleting.
+**Fix when caught:** act only on the lock of this checkout, the path
+`git rev-parse --git-path index.lock` prints. Another session's git may
+hold it, so do the checks in
+[`index.lock`: File exists](../dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/references/another-session-switched-the-branch.md#unable-to-create-indexlock-file-exists)
+first, remove that one file, then pull again. Never delete the locks of
+all worktrees at once.
 
-**Cross-reference:** the `recover-from-an-async-post-commit-hook`
-skill covers the lock-file mechanism itself (and the
-`fatal: unable to read <sha>` errors when the corruption is worse).
-This skill's variant is specifically the *silent* case where neither
-git nor the deploy script signals anything wrong.
+**Related:** a post-commit hook that works in the background can leave the same lock, or fail loudly
+with `fatal: unable to read <sha>`. Here the deploy script signals nothing wrong.
 
-**Worked example (brief-runner s18b, 2026-05-27):** PR #84 merged
+**Worked example (a small web service, 2026-05-27):** PR #84 merged
 a favicon at `f90b952`. The deploy worktree (long-lived `main`
 checkout used by `gcloud builds submit`) had a stale
 `index.lock`. `git pull` printed `Updating 9774935..f90b952` but
@@ -147,9 +164,9 @@ Three steps. Each one rules out alternatives.
 ### Step 1: identify the deployed image and its build
 
 ```sh
-# What revision is serving traffic?
+# What revision is serving traffic? (after a rollback it is not the latest ready one)
 gcloud run services describe <SERVICE> --region=<REGION> --project=<PROJECT> \
-  --format="value(status.latestReadyRevisionName,spec.template.spec.containers[0].image)"
+  --format="yaml(status.traffic)"
 
 # Recent revisions (look for who deployed and when)
 gcloud run revisions list --service=<SERVICE> --region=<REGION> --project=<PROJECT> \
@@ -170,12 +187,12 @@ gcloud builds describe <BUILD_ID> --project=<PROJECT> \
 ### Step 2: download the build source tarball + inspect
 
 ```sh
-gcloud storage cp gs://<bucket>/<object> /tmp/build_source.tgz \
-  --project=<PROJECT>
-mkdir -p /tmp/build && tar -xzf /tmp/build_source.tgz -C /tmp/build
+mktemp -d      # a new empty folder: write its path for <build> below, so no older build is left in it
+gcloud storage cp gs://<bucket>/<object> "<build>/source.tgz" --project=<PROJECT> \
+  && tar -xzf "<build>/source.tgz" -C "<build>"
 
 # Inspect the file the user reports as broken (e.g. a template, a Python module)
-grep -n "<unique-string-from-the-fix>" /tmp/build/<path/to/file>
+grep -n "<unique-string-from-the-fix>" "<build>/<path/to/file>"
 ```
 
 If the fix is missing from the tarball, **the image was built from stale
@@ -183,8 +200,8 @@ code**. Confirm by comparing against git: find which commit's version
 of the file matches the deployed one byte-for-byte:
 
 ```sh
-git log --all --oneline --format="%H" -- <path/to/file> | while read sha; do
-  if git show "$sha:<path/to/file>" 2>/dev/null | diff -q - /tmp/build/<path/to/file> >/dev/null 2>&1; then
+git log --all --oneline --format="%H" -- <path/to/file> | while read -r sha; do
+  if git show "${sha}:<path/to/file>" 2>/dev/null | diff -q - "<build>/<path/to/file>" >/dev/null 2>&1; then
     echo "MATCH: $sha"
     git log -1 --format="  %cI %s" "$sha"
   fi
@@ -198,11 +215,12 @@ deploy ran. Now find the worktree.
 
 ```sh
 # Find worktrees whose copy of the file matches the deployed (stale) version
-for wt in <repo-root> <repo-root>/.claude/worktrees/*/ <other-checkouts>/; do
+# Run it in the repo, and once in each separate clone
+git worktree list --porcelain | sed -n 's/^worktree //p' | while IFS= read -r wt; do
   f="$wt/<path/to/file>"
   [[ -f "$f" ]] || continue
-  if diff -q "$f" /tmp/build/<path/to/file> >/dev/null 2>&1; then
-    mtime=$(stat -f "%Sm" "$f")
+  if diff -q "$f" "<build>/<path/to/file>" >/dev/null 2>&1; then
+    mtime=$(stat -f "%Sm" "$f")      # macOS; on Linux: stat -c %y "$f"
     echo "MATCH  $mtime  $wt"
   fi
 done
@@ -212,9 +230,10 @@ The worktree with mtime closest to (but before) the build timestamp is
 the one the user deployed from. Confirm by checking how far behind it is:
 
 ```sh
-cd <suspect-worktree>
-git rev-list --count HEAD..origin/main      # commits missing
-git merge-base --is-ancestor <fix-commit> HEAD && echo "fix present" || echo "FIX MISSING"
+cd "<suspect-worktree>" && git fetch origin main && {
+  git rev-list --count HEAD..origin/main      # commits missing
+  git merge-base --is-ancestor <fix-commit> HEAD && echo "fix present" || echo "FIX MISSING"
+}
 ```
 
 ## Fix
@@ -228,48 +247,59 @@ gcloud run services update-traffic <SERVICE> \
 ```
 
 This restores prior state in ~30 seconds with no rebuild. Use when the
-user wants the regression unwound NOW; defer the proper rebuild.
+user wants the regression unwound NOW; defer the proper rebuild. It also
+pins traffic: a later deploy serves nobody until you run `--to-latest`.
 
 ### Proper — rebuild from current main checkout
 
 ```sh
-cd <repo-root>                              # NOT a feature worktree
-git checkout main && git pull --ff-only origin main
-git status --porcelain                      # confirm no uncommitted changes
-git rev-list --count HEAD..origin/main     # confirm zero behind
-bash <path-to-deploy-script> --force
+git fetch origin main \
+  && git worktree add --detach "<new folder>" origin/main \
+  && cd "<new folder>" && git log --oneline -1
 ```
 
-Then verify with the diagnostic (Step 2) — the new build's tarball
-should contain the fix.
+A new folder is clean, current and disturbs nobody, but it has no ignored
+files. Copy in the ones the deploy script reads, such as `.env`. Then:
+
+```sh
+cd "<new folder>" && bash "<path-to-deploy-script>"      # the copy in the new folder
+```
+
+Verify with the diagnostic (Step 2): the new build's tarball should contain
+the fix. After a rollback, send traffic to the new revision:
+
+```sh
+gcloud run services update-traffic <SERVICE> \
+  --region=<REGION> --project=<PROJECT> --to-latest
+```
 
 ## Prevention — guard the deploy script
 
-Add this near the top of the deploy script:
+Add this near the top of the (bash) deploy script:
 
 ```sh
-# Refuse to deploy from anything other than a current main checkout.
-GIT_BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
-GIT_BEHIND=$(git rev-list --count HEAD..origin/main 2>/dev/null || echo "?")
-GIT_DIRTY=$(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')
-
-if [[ "${GIT_BRANCH}" != "main" ]]; then
-  echo "ERROR: not on main (currently on '${GIT_BRANCH}'). Refusing to deploy."
-  echo "  cd to the main checkout, or pass --i-know-what-im-doing to override."
-  [[ "${1:-}" == "--i-know-what-im-doing" ]] || exit 1
+# Refuse to deploy anything but a clean checkout of the current origin/main.
+# SCRIPT_DIR must be the folder the build packs, wherever the script is called from.
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+PROBLEM=""
+if ! git -C "${SCRIPT_DIR}" fetch --quiet origin main; then
+  PROBLEM="cannot fetch origin/main"
+elif [[ "$(git -C "${SCRIPT_DIR}" rev-parse HEAD)" != "$(git -C "${SCRIPT_DIR}" rev-parse origin/main)" ]]; then
+  PROBLEM="HEAD is not origin/main ($(git -C "${SCRIPT_DIR}" status -sb | head -1))"
+elif [[ -n "$(git -C "${SCRIPT_DIR}" status --porcelain)" ]]; then
+  PROBLEM="uncommitted changes would be deployed"
 fi
-if [[ "${GIT_BEHIND}" != "0" ]]; then
-  echo "ERROR: ${GIT_BEHIND} commits behind origin/main. Run 'git pull' first."
+if [[ -n "${PROBLEM}" ]]; then
+  echo "ERROR: ${PROBLEM}. Refusing to deploy from ${SCRIPT_DIR}."
+  echo "  Use a clean checkout of origin/main, or pass --i-know-what-im-doing to override."
   [[ "${1:-}" == "--i-know-what-im-doing" ]] || exit 1
-fi
-if [[ "${GIT_DIRTY}" != "0" ]]; then
-  echo "WARNING: working tree has uncommitted changes — they will be deployed."
 fi
 ```
 
 Equivalent for Dockerfile / Cloud Build YAML projects: bake the
 `git rev-parse HEAD` into a build arg + image label, then assert at
-deploy time that the label matches `git rev-parse origin/main`.
+deploy time, after a `git fetch`, that the label matches
+`git rev-parse origin/main`.
 
 ## Verification
 
@@ -281,13 +311,13 @@ gcloud run revisions list --service=<SERVICE> --region=<REGION> \
   --project=<PROJECT> --limit=2
 
 # 2. Pull the new build's source tarball + grep for the fix
-NEW_BUILD_ID=$(gcloud builds list --project=<PROJECT> --limit=1 \
-  --format="value(id)")
-SOURCE=$(gcloud builds describe "$NEW_BUILD_ID" --project=<PROJECT> \
+gcloud builds list --project=<PROJECT> --limit=3 \
+  --format="table(id,createTime,status,images[0])"     # pick yours: another session may have built since
+SOURCE=$(gcloud builds describe <NEW_BUILD_ID> --project=<PROJECT> \
   --format="value(source.storageSource.bucket,source.storageSource.object)")
-gcloud storage cp gs://${SOURCE/$'\t'//} /tmp/new_build.tgz --project=<PROJECT>
-mkdir -p /tmp/new_build && tar -xzf /tmp/new_build.tgz -C /tmp/new_build
-grep -n "<fix-marker>" /tmp/new_build/<path/to/file>   # should now find it
+NEW=$(mktemp -d) && gcloud storage cp gs://${SOURCE/$'\t'//} "$NEW/src.tgz" --project=<PROJECT> \
+  && tar -xzf "$NEW/src.tgz" -C "$NEW" \
+  && grep -n "<fix-marker>" "$NEW/<path/to/file>"      # should now find it
 ```
 
 ## Worked example (a client analytics dashboard, 2026-05-07)
@@ -328,8 +358,8 @@ it with. **The image was built from pre-#317 code.**
 Match against git:
 
 ```sh
-$ git log --all --oneline --format="%H" -- ...drivers.html | while read sha; do
-    git show "$sha:<analytics_pkg>/.../drivers.html" 2>/dev/null \
+$ git log --all --oneline --format="%H" -- ...drivers.html | while read -r sha; do
+    git show "${sha}:<analytics_pkg>/.../drivers.html" 2>/dev/null \
       | diff -q - /tmp/build/templates/drivers.html >/dev/null \
       && echo "MATCH: $sha"
   done | head
@@ -379,13 +409,10 @@ good revision), then proper rebuild instructions handed back to user
   checked out there — NOT origin/main. The trap fires silently because
   the operator's mental model is "the main repo dir is on main." **Fix:**
   always run `git status -sb` from the deploy directory FIRST (see
-  Pre-deploy preflight above) — if the first line isn't
-  `## main...origin/main`, you have a feature branch. Then
-  `git checkout main && git pull --ff-only origin main` before invoking
-  the build. Untracked files (often the operator's in-progress docs)
-  follow the branch switch fine *unless* origin/main has the same path,
-  so verify via `git ls-tree -r origin/main --name-only | grep -F <path>`
-  before checkout when the working dir has untracked content. This
+  Pre-deploy preflight above) — if the first line names
+  another branch, the folder is parked on a feature branch. Leave it there,
+  because someone may be working in that folder, and deploy from a new
+  worktree at `origin/main` (see Fix above). This
   variant is more common than the `.claude/worktrees/<feature>/` case
   because the main repo dir reads as "the canonical one" — operators
   don't think to check its branch.
@@ -405,28 +432,21 @@ good revision), then proper rebuild instructions handed back to user
 
 ## Sister skills
 
-- `recover-from-an-async-post-commit-hook` — the underlying
-  lock-file mechanism the v1.2 "silent pull" variant depends on.
-  That skill covers the LOUD case (`fatal: unable to read <sha>`
-  errors); this skill's v1.2 variant covers the SILENT case (no
-  error, pull's "Updating X..Y" line lies, deploy ships old code).
 - `gh-pr-merge-worktree-checkout-trap` — different worktree pitfall
   (gh CLI refusing to delete branch checked out in another worktree).
-- `subagent-bash-cd-wrong-worktree` — subagent context, not deploy.
-- `worktree-historical-test-replay-missing-dirs` — running historical
-  tests against a worktree missing newer dirs.
+- `pre-dispatch-agent-isolation-parameter-not-prompt` — a subagent in the wrong checkout, not a deploy.
 
 ## Changelog
 
-- **v1.2.0 (2026-05-27):** Added "silent pull" variant — `git pull
-  --ff-only` prints `Updating X..Y` and exits 0, but HEAD silently
-  doesn't advance (stale `.git/worktrees/<name>/index.lock` from an
-  interrupted async post-commit hook blocks the index update). The
-  v1.1 preflight (`git status -sb` + ahead/behind counts) does NOT
-  catch this because the post-pull state shows clean. Two new
+- **v1.3.0 (2026-12-24):** Took in four notes about the same symptom with
+  another cause: a deploy that was skipped, a dev server, a `file://`
+  page and a Read call that look at another checkout.
+
+- **v1.2.0 (2026-05-27):** Added "silent pull" variant: `git pull
+  --ff-only` prints `Updating X..Y` but HEAD does not advance. Two new
   preflight lines: `git log --oneline -1` (verify the SHA actually
   advanced) + `grep -F <sentinel> <expected-file>` (file-level proof
-  the working tree matches the commit). Source: brief-runner s18b
+  the working tree matches the commit). Source: a web service's
   PR #84 (favicon deployed at `00005-fvw` shipped without the SVG
   because the deploy worktree was silently stranded at the
   pre-favicon commit).

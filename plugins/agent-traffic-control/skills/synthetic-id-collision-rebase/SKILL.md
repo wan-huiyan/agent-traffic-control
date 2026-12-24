@@ -16,9 +16,11 @@ description: |
   variant where git splits the conflict boundary mid-argument-list of a multi-line
   Python function call, leaving an orphaned partial call that causes a SyntaxError
   far from the conflict site — requires ast.parse() verification after resolution.
+  Also for two sessions that wrote the same handoff or session number, where git
+  shows no conflict at all because the file names differ or neither has merged.
 author: Claude Code
-version: 1.1.2
-date: 2026-05-13
+version: 1.2.0
+date: 2026-12-24
 disable-model-invocation: true
 symptom_area: git
 symptom: "A rebase conflicts because both branches took the same next number or id."
@@ -34,8 +36,8 @@ You opened a PR that adds an entry to an append-only register — `Item("cat7-7b
 Meanwhile, a parallel session — or a co-author, or your own work in another worktree — also picked the same ID. **Their PR merged first.** Now your PR is `mergeable: CONFLICTING / DIRTY`, and even after reading their version, the conflict isn't really about content alignment — it's that **the synthetic ID itself is taken**. A 3-way merge that "accepts both sides" produces two rows with identical IDs, which violates the file's primary key.
 
 This is a particularly nasty failure because:
-1. The conflict resolution `--theirs` keeps their entry under the ID you wanted; your work is silently dropped.
-2. The conflict resolution `--ours` overwrites their already-merged entry; your work shows up under their ID, blowing away their data.
+1. In a rebase, `--ours` is main: it keeps their entry under the ID you wanted, and your work is silently dropped.
+2. In a rebase, `--theirs` is your own commit: it overwrites their already-merged entry, and your work shows up under their ID. (In a `git merge` of main the two names swap.)
 3. The naive "merge both" appends two `cat7-7bg` rows; tooling that keys on the ID picks the first, hides the second.
 
 ## Context / Trigger Conditions
@@ -71,18 +73,18 @@ If you see your `Item("cat7-7bg", ...)` and their `Item("cat7-7bg", ...)` in the
 
 ```bash
 # For tracker/Item-style files
-grep -oE "cat7-7b[a-z]" docs/generate_roadmap_backlog.py | sort -u
+git show origin/main:docs/generate_roadmap_backlog.py | grep -oE "cat7-7b[a-z]" | sort -u
 # Pick the next letter alphabetically: if ..bj is taken, you take bk
 
 # For ADR files
-ls docs/decisions/ | grep -oE "^[0-9]{4}" | sort -u | tail -3
+git ls-tree --name-only origin/main:docs/decisions | grep -oE "^[0-9]{4}" | sort -u | tail -3
 # Pick max+1
 
 # For migrations
-ls db/migrations/ | grep -oE "^V[0-9]+" | sort -V | tail -3
+git ls-tree --name-only origin/main:db/migrations | grep -oE "^V[0-9]+" | sort -V | tail -3
 
 # For lessons.md
-grep -E "^## [0-9]+" .claude-memory/lessons.md | tail -3
+git show origin/main:.claude-memory/lessons.md | grep -oE "^## [0-9]+" | sort -k2 -n | tail -3
 # Pick max+1
 ```
 
@@ -94,11 +96,16 @@ The cleanest path is to reset to current main and cherry-pick only the substanti
 
 ```bash
 git rebase --abort                                      # back out of the conflict
-git reset --hard origin/main                            # clean slate
-git cherry-pick <your-substantive-commit-sha>           # the actual feature/doc work
+git log --oneline origin/main..HEAD                     # note the ids of the commits you will replay
+bk="backup/<branch>-$(date +%Y%m%d-%H%M%S)"
+git branch "$bk" && echo "backup: $bk" \
+  && git reset --keep origin/main \
+  && git cherry-pick <your-substantive-commit-sha>      # the actual feature/doc work
 # Now manually add the register entry under the NEW ID, regenerate derived artifacts
 # (site/index/openapi.json/etc.), commit as a fresh "tracker reroll" commit.
 ```
+
+The backup branch keeps every commit. `--keep` stops if the reset would overwrite an uncommitted edit; `--hard` would discard it. Commit such edits first. It does not protect an ignored file that main tracks, or a staged version of a file you edited again: look at `git status --short --ignored` first, and copy or commit those.
 
 If your branch had multiple commits, cherry-pick each substantive commit, then add ONE final "tracker reroll" commit that puts the register entry under the new ID + regenerates derived artifacts.
 
@@ -116,9 +123,16 @@ git commit -m "chore(tracker): add <new-id> for <feature> (PR #N reroll)"
 ### Step 5 — Force-push and refresh the PR description
 
 ```bash
-git push --force-with-lease origin <branch>
+git merge-base --is-ancestor origin/<branch> "<backup name printed in step 3>" \
+  && git push --force-with-lease origin <branch>
+```
+
+Only after the push succeeded:
+
+```bash
+# --body replaces the whole description: paste the existing text in (gh pr view <N> --json body -q .body)
 gh pr edit <N> --body "$(cat <<'EOF'
-... existing summary ...
+<the existing text>
 
 ## Status — rebased <date>
 This branch was rebased onto origin/main after PR #<X> shipped <feature> and
@@ -129,15 +143,18 @@ EOF
 )"
 ```
 
-`--force-with-lease` (not `--force`) prevents stomping any push that another session may have made to your branch in the meantime.
+`--force-with-lease` (not `--force`) refuses if another session pushed to your branch since your last fetch. A fetch in between switches that protection off, so the first line checks that your backup holds everything on the pull request. If nothing is pushed, look at `git log "<backup name>..origin/<branch>"`: commits you do not know are somebody else's, so cherry-pick them. Your own older commits there mean that you named an old backup.
 
 ### Step 6 — Verify and merge
 
 ```bash
 gh pr view <N> --json mergeable,mergeStateStatus
-# Expect: MERGEABLE / CLEAN
-gh pr merge <N> --squash --delete-branch
+# Expect: MERGEABLE / CLEAN. UNKNOWN: ask again in a few seconds
+test "$(gh pr view <N> --json mergeStateStatus -q .mergeStateStatus)" = "CLEAN" && gh pr merge <N> --squash \
+  || echo "NOT MERGED: read the state above"
 ```
+
+Delete the branch afterwards, with the check in [`gh-pr-merge-worktree-checkout-trap`](../gh-pr-merge-worktree-checkout-trap/SKILL.md).
 
 ## Verification
 
@@ -187,7 +204,7 @@ try:
     ast.parse(src)
     print('OK')
 except SyntaxError as e:
-    print(f'SyntaxError at line {e.lineno}: {e.msg}')
+    print(f'SyntaxError at line {e.lineno}: {e.msg}'); sys.exit(1)
 "
 ```
 
@@ -221,3 +238,40 @@ grep -n 'Item("cat7-7kr"' docs/generate_roadmap_backlog.py
 
 - Companion skill: `pr-conflict-from-mid-flight-merges` — in this same plugin ([source](https://github.com/wan-huiyan/agent-traffic-control/blob/main/plugins/agent-traffic-control/skills/pr-conflict-from-mid-flight-merges/SKILL.md))
 - Parallel-session-isolation root-cause fix: Claude Code's built-in `claude --worktree <name>` flag (avoids shared-working-tree race conditions entirely)
+
+## Also covers
+
+Also covers: session-handoff-number-collision-with-unmerged-sibling.
+
+### Two sessions took the same handoff number, and git shows no conflict
+
+Two sessions wrote the same handoff number because neither had merged. Each listed `docs/handoffs/`,
+saw N-1 and chose N. The files sit on different branches, or have different names, so nothing conflicts.
+
+**Before you write a numbered file**, look at every branch, and at every kind of file that uses the
+number. A `session_N_<topic>_prompt.md` written for a later session has already taken N.
+
+```bash
+dir=docs/handoffs
+git fetch --all --quiet
+{ ls "$dir"
+  git for-each-ref --format='%(refname)' refs/heads refs/remotes |
+    while read -r ref; do git ls-tree -r --name-only "$ref" -- "$dir"; done
+  grep -ohE 'session_[0-9]+' <your memory index and session archive>
+} | grep -oE 'session_[0-9]+' | sort -t_ -k2 -n | tail -1
+```
+
+Take the next number after that. The memory index matters because it can name a session whose work is
+not pushed yet; if it writes `S167` instead of `session_167`, search it for that form too. Do not search
+for a range you typed by hand (`session_(170|171)`): it misses whatever lies outside it.
+
+**If both files exist already**, the one that merged first keeps the number. Rename yours: the next free
+number, or the project's own suffix (`session_167b_<topic>_handoff.md`).
+
+1. Rename your handoff, the prompt you wrote for the next session, and the branch.
+2. Change every reference to your own number inside them, in the archive, the memory index and the
+   tracker. Leave the references to the other session as they are.
+3. If the pull request is open, change its title. A renamed branch needs a new pull request.
+4. Check: `grep -rnE "session_<N>[^0-9b]" docs/handoffs/` should list only the other session's.
+
+Add one line in each handoff that names the other. Neither replaces the other.

@@ -6,8 +6,8 @@ description: |
   is the dispatch call's `isolation: "worktree"` parameter. Before fanning out agents that will
   commit, read the CALL back and make each prove where it landed. Prevention, not cleanup.
 author: Claude Code
-version: 1.0.0
-date: 2026-08-07
+version: 1.1.0
+date: 2026-12-24
 symptom_area: sub
 symptom: "You are about to send agents that will commit, and the prompt says each has its own worktree."
 first_step: "Check the dispatch call really sets `isolation: \"worktree\"`; prompt text creates nothing."
@@ -50,7 +50,7 @@ Any one of these is enough — this is a cheap check, not a gated procedure:
 
 **Not for:** read-only agents that never write to the repo (a review pass, a grep audit).
 Those have a different hazard — reading the wrong tree — which
-`subagent-read-stale-worktree-needs-head-pin` covers.
+[Also covers](#also-covers) deals with.
 
 ## Solution
 
@@ -64,8 +64,12 @@ If your dispatch tool has no such parameter, the equivalent is to create the wor
 yourself and pass its **absolute path** in, then have the agent `cd` there as step one:
 
 ```bash
-git worktree add /abs/path/outside/repo/agent-<n> -b <branch-for-agent-n> origin/main
+git fetch origin main &&
+git worktree add --no-track -b <branch-for-agent-n> "/abs/path/outside/repo/agent-<n>" origin/main
 ```
+
+Without `--no-track` the new branch has `origin/main` as its upstream, and with
+`push.default=upstream` a plain `git push` then goes to `main`.
 
 `superpowers:using-git-worktrees` covers doing that safely. What does **not** work is any wording,
 however emphatic, in the prompt.
@@ -135,25 +139,21 @@ period in which a wrong count was being reasoned about as a right one.
 - **The prompt sentence is worth keeping** — it tells the agent what to assume and where to
   commit. It is just not the mechanism. Keep the sentence; set the parameter.
 - **This is not the same check as "did the agent do its work in the right directory".** That
-  is a per-agent cwd question (`subagent-bash-cd-wrong-worktree`). This is a
+  is a per-agent cwd question (see [Also covers](#also-covers)). This is a
   *did-a-worktree-ever-exist* question, and it is answered once, before dispatch.
 - **A shared checkout is not always wrong** — a single-writer fan-out where only the
   orchestrator commits is fine. The failure is the *belief* in isolation, not the sharing.
 
 ## References — what this looks like once it has already happened
 
-These three are recovery skills. Each fires on a symptom, which is to say each fires after
-the damage exists; that is why this one is filed separately.
+Each of these starts from a symptom, which is to say after the damage exists; that is why the
+check on this page comes first.
 
-- [`concurrent-session-checkout-clobbers-shared-worktree`](https://github.com/wan-huiyan/agent-traffic-control/blob/main/plugins/agent-traffic-control/skills/concurrent-session-checkout-clobbers-shared-worktree/SKILL.md)
-  — a second session's `git checkout` flips the branch under your working tree and clobbers
-  uncommitted work. Detection and recovery, from the victim's side.
-- [`subagent-bash-cd-wrong-worktree`](https://github.com/wan-huiyan/agent-traffic-control/blob/main/plugins/agent-traffic-control/skills/subagent-bash-cd-wrong-worktree/SKILL.md)
-  — the commit-on-a-sibling-branch case seen from the other end: the reported SHA is real and
-  `git branch --contains <sha>` finds it on a branch that is not yours.
-- [`isolate-subagent-verification-from-live-worktree`](https://github.com/wan-huiyan/agent-traffic-control/blob/main/plugins/agent-traffic-control/skills/isolate-subagent-verification-from-live-worktree/SKILL.md)
-  — the same reconciliation failure with a different cause: an agent in a dirty tree reports
-  the branch plus your uncommitted edits, as one number.
+- [`dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit`](../dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/SKILL.md)
+  — also covers a second session whose `git checkout` flips the branch under your working tree, and
+  an agent in a dirty tree that reports the branch plus your uncommitted edits as one number.
+- [Also covers](#also-covers), below — the commit that landed on a sibling branch: the reported SHA is
+  real and `git branch --contains <sha>` finds it on a branch that is not yours.
 
 Adjacent, and about the destructive-git side rather than the isolation side:
 [`dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit`](https://github.com/wan-huiyan/agent-traffic-control/blob/main/plugins/agent-traffic-control/skills/dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/SKILL.md)
@@ -162,17 +162,32 @@ checks you actually did.
 
 ## Related skills in this toolkit
 
-Most are hidden from the skill list (`disable-model-invocation: true`), so the Skill tool
-refuses them: open the file with Read when one matches what you are looking at.
-
-- [`subagent-driven-branch-ref-froze-stranded-commits`](../subagent-driven-branch-ref-froze-stranded-commits/SKILL.md) — "PR merged but half my work is missing" after one-subagent-per-task development
+- [`verify-a-squash-merge-by-content-not-lineage`](../verify-a-squash-merge-by-content-not-lineage/SKILL.md) — "PR merged but half my work is missing" after one-subagent-per-task development
 - [`subagent-reports-complete-but-pr-unmerged`](../subagent-reports-complete-but-pr-unmerged/SKILL.md) — a subagent reported the task complete and the PR is still open
-- [`multi-agent-skill-silent-phase-compression`](../multi-agent-skill-silent-phase-compression/SKILL.md) — mandatory phases of a multi-agent skill silently vanished under context pressure
-- [`multi-phase-skill-disk-reading-strategy`](../multi-phase-skill-disk-reading-strategy/SKILL.md) — late phases of a multi-phase skill fail silently because payloads went through the prompt, not disk
 
-Three more that belong to this same pre-dispatch window — what you can still decide
-about a brief before it is frozen, and what to do about the parts you got wrong:
+One more that belongs to this same pre-dispatch window, what you can still decide
+about a brief before it is frozen:
 
-- [`workflow-agent-unreachable-mid-flight-check-output-not-brief`](../workflow-agent-unreachable-mid-flight-check-output-not-brief/SKILL.md) — whether you can correct an agent later is decided by the dispatch mechanism: a subagent has an address, a workflow phase does not
-- [`orchestrator-rule-too-strict-stalls-agent-silently`](../orchestrator-rule-too-strict-stalls-agent-silently/SKILL.md) — a guard scoped over the whole repo instead of one branch, so its precondition never holds and the agent waits correctly forever
-- [`agent-refusal-with-evidence-beats-literal-compliance`](../agent-refusal-with-evidence-beats-literal-compliance/SKILL.md) — authorise the agent to refuse the letter of an instruction while meeting its intent, and require the measurement with the refusal
+- [`control-tower`](../control-tower/SKILL.md) — a guard scoped over the whole repo instead of one branch, so its precondition never holds and the agent waits correctly forever
+
+## Also covers
+
+Also covers: subagent-bash-cd-wrong-worktree, subagent-read-stale-worktree-needs-head-pin, worktree-outer-ls-mistaken-for-main-state, worktree-write-abs-path-lands-in-parent-checkout.
+
+All four are one mistake: a command, a read or a write reached a different checkout, and nothing failed.
+Two lines for the prompt of every agent that works in a worktree:
+
+> Work only in `<absolute worktree path>`. Your shell does not keep `cd` between commands: use
+> `git -C "<that path>"` and absolute paths under it.
+> First run `git -C "<that path>" rev-parse HEAD`. If it is not `<sha>`, stop and tell me.
+
+| What you see | What happened | First step |
+|---|---|---|
+| An agent reports a commit id that is not on the target worktree's branch. | its `cd` was lost, and it committed in the folder it was started in | `git branch --contains <sha>` |
+| An agent's file and line numbers do not match what you read, or it says a feature is missing that exists. | it read an old checkout | trust your own read; ask again with the path and the commit |
+| You are about to say a file is on `main` because `ls` showed it in the outer checkout. | the outer folder can be on any branch | `git fetch origin`, then `git cat-file -e origin/main:<path>` (exit 0 = it is there) |
+| A file you wrote does not show in `git status` on your branch. | the absolute path skipped `.claude/worktrees/<name>/` | look for it in the main checkout and move it |
+| Your changes "vanished" after `cd` to the main checkout. | git shows the folder you are in, not your worktree | `git rev-parse --show-toplevel` before you blame anyone |
+
+Do not check with `git ls-tree origin/main <path>` and its exit status: it exits 0 for a path that does
+not exist. How to put each one right: [references/wrong-checkout.md](references/wrong-checkout.md).

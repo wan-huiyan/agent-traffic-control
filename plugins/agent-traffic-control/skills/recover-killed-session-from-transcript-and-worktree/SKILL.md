@@ -5,8 +5,8 @@ description: |
   Recover a prior Claude Code session that crashed or was killed mid task — its plan, its work and
   what killed it — from its transcript and its leftover worktree.
 author: Claude Code
-version: 1.1.0
-date: 2026-08-10
+version: 1.2.0
+date: 2026-12-24
 symptom_area: claim
 symptom: "A session crashed or was killed partway, leaving a worktree and no summary."
 first_step: "Read its worktree and transcript for the plan and cause, and check every \"done\" claim again."
@@ -44,29 +44,34 @@ deploy until they have been re-verified. Its warning points back here. **Install
 
 ### 1. Find the worktree + leftover artifacts (cheap, do first)
 ```bash
-git -C <repo> worktree list                 # find the named worktree + its branch/HEAD
-ls <worktree>/tasks/ <worktree>/             # leftover plan (session_N_todo.md), baseline pngs
-git -C <code-repo> status -sb                # uncommitted WIP from the killed run
-git -C <code-repo> reflog -20                # what it did right before dying
+git -C "<repo>" worktree list               # find the named worktree + its branch/HEAD
+ls "<worktree>/tasks/" "<worktree>/"         # leftover plan (session_N_todo.md), baseline pngs
+git -C "<worktree>" status -sb               # uncommitted WIP from the killed run
+git -C "<worktree>" reflog -20               # what it did right before dying
 ```
 A leftover `tasks/session_N_todo.md` is gold — it's usually the killed session's (often advisor-vetted)
 plan with specific implementation notes. Read it FIRST; it may make transcript-mining optional.
 
 ### 2. Locate + identify the transcript
 Transcripts live at `~/.claude/projects/<encoded-cwd>/*.jsonl`, where `<encoded-cwd>` is the session's
-working dir with `/`→`-` (a worktree at `.../worktrees/token-app` → `...-worktrees-token-app`).
+working dir with `/` and `.` → `-` (a worktree at `.../.claude/worktrees/token-app` →
+`...--claude-worktrees-token-app`). **Each worktree gets its own directory**, so an earlier session's
+transcript may not be under `~/.claude/projects/` where you looked. If the folder is unknown, see
+[Also covers](#also-covers).
 ```bash
 DIR=~/.claude/projects/<encoded-worktree-path>
 ls -lt "$DIR"/*.jsonl                        # newest = most likely the killed session
 for f in "$DIR"/*.jsonl; do printf "%6s  %s\n" "$(wc -l < "$f")" "$(basename "$f")"; done
 ```
 The killed session is usually the **most-recently-modified** file; it's often abnormally SHORT (died
-early) or ends abruptly. Confirm by reading its tail (below).
+early) or ends abruptly. Confirm by reading its tail (below). If the file is still growing, the
+session is alive. A quiet file does not prove it is dead: ask the user before changing its worktree.
 
 ### 3. Mine it for the three things that matter
 Each JSONL line is a JSON object; `user` content is a string, `assistant` content an array of
 text/tool_use blocks. Extract with `jq` (don't read whole multi-MB files into context):
 ```bash
+f=~/.claude/projects/<encoded-worktree-path>/<the file you picked>.jsonl
 # user messages (decisions, instructions) — content is a STRING for type=="user"
 jq -rc 'select(.type=="user" and (.message.content|type=="string")) | .message.content' "$f" \
   | grep -viE 'system-reminder|tool_result'
@@ -91,6 +96,10 @@ finishing). Real example: the dead run claimed "#50 fixed and verified numerical
 checked ONE symptom (the right-edge); the fix was actually incomplete (label still wrapped, value still
 clipped) — caught only by re-measuring fully. **Re-verify inherited fixes end-to-end before trusting them.**
 
+**An old prompt or plan is not the current state.** If the user says to run it and adds that
+something has landed since ("but note #12"), read each of those first, say what changes, and ask
+before you act.
+
 ## Verification
 - The recovered plan matches the leftover artifacts + reflog.
 - You can state the cause of death and have a concrete way to avoid it.
@@ -98,24 +107,45 @@ clipped) — caught only by re-measuring fully. **Re-verify inherited fixes end-
 - Inherited "done" items are re-verified, not assumed.
 
 ## Notes
-- **Recovery is the second-best outcome; being told is the first.** Install the
-  [`resume-gate`](../../hooks/resume-gate/) hook so the next killed subagent announces itself on
-  resume instead of waiting to be found. It also gates push/merge/deploy behind a human keypress
-  while anything is outstanding, which is the part that stops a partial result from shipping while
-  you are still deciding whether to run this procedure.
-- The dead session's worktree branch + uncommitted WIP may be reconcilable onto current main
-  (stash → checkout main → branch → pop) if its base has moved since.
+- **Recovery is the second-best outcome; being told is the first**, so install the
+  [`resume-gate`](../../hooks/resume-gate/) hook described above.
+- To move the dead session's work onto current main, commit it first, in its worktree and after
+  reading `git status --short`: `git switch -c wip/<name> && git add -A && git commit -m "WIP"`. Then
+  `git fetch origin && git switch --no-track -c <new-name> origin/main` and cherry-pick its commits.
+  Do not stash: plain `git stash` leaves untracked files out, and all worktrees share one stash list.
 - See also: `playwright-screenshot-hangs-on-infinite-animation` (a common session-killer),
-  `claude-code-projects-jsonl-worktree-fanout` + `claude-code-session-shipped-and-agent-labels-from-transcript`
-  (transcript-location + extraction mechanics), `handoff-prompt-stale-user-hint-newer-state` (the
-  related "newer state landed since the prompt" case).
+  `claude-code-session-shipped-and-agent-labels-from-transcript` (extraction mechanics).
 
 ## Related skills in this toolkit
 
-Most are hidden from the skill list (`disable-model-invocation: true`), so the Skill tool
-refuses them: open the file with Read when one matches what you are looking at.
+The first is hidden from the skill list, so the Skill tool refuses it: open the file with Read.
 
-- [`session-handoff-detect-prior-orphan-pr`](../session-handoff-detect-prior-orphan-pr/SKILL.md) — a previous handoff run already left a branch, PR or worktree behind — find it before opening a duplicate
-- [`session-handoff-number-collision-with-unmerged-sibling`](../session-handoff-number-collision-with-unmerged-sibling/SKILL.md) — two sessions picked the same handoff number because each only sees what merged on its own branch
+- [`synthetic-id-collision-rebase`](../synthetic-id-collision-rebase/SKILL.md) — two sessions picked the same handoff number because each only sees what merged on its own branch
 - [`verify-live-prod-before-shipping-superseded-fix`](../verify-live-prod-before-shipping-superseded-fix/SKILL.md) — a parallel session already shipped a different fix to the same live artefact while you were building yours
-- [`durable-script-copy-still-imports-the-session-scratchpad`](../durable-script-copy-still-imports-the-session-scratchpad/SKILL.md) — the dead session's script you are about to re-run was copied somewhere durable but still imports its helper from the scratchpad, so it dies with `/tmp`; and the same check applies to anything YOU save for the next session
+
+## Also covers
+
+Also covers: claude-code-projects-jsonl-worktree-fanout.
+
+### "Find the session where we discussed X"
+
+Search every directory for that project, not only the one named after the main checkout. A project
+that uses worktrees can have dozens, and they stay after `git worktree remove`.
+
+```bash
+ls ~/.claude/projects/ | grep -i "<project-keyword>"        # more than one line = worktrees
+find ~/.claude/projects -name '*.jsonl' -not -path '*/subagents/*' -path '*<project-keyword>*' \
+  -newermt "<earliest date>" -exec grep -ilE "<words from the conversation>" {} +
+```
+
+- On a Mac with a long history this can take more than two minutes. Start with a recent date and a
+  narrow keyword, or run it in the background.
+- `-path` is case sensitive; use `-ipath` if unsure. Drop `-newermt` if nothing comes back.
+- `<session-id>/subagents/agent-*.jsonl` are dispatched agents, not conversations with the user, so
+  the search leaves them out.
+- To read what the user typed, use the first `jq` line in step 3. It leaves out list content; a
+  message with an attached image is a list, so also try
+  `.message.content[]? | select(.type=="text") | .text`. Skip texts that start with `<` or contain
+  "Base directory": those are injected by the harness.
+
+Do not report "no such session" until this search has covered every directory of the project.

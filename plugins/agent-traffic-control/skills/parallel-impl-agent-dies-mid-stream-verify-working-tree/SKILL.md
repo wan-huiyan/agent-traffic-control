@@ -4,8 +4,8 @@ listing_tier: name-led
 description: |
   An agent ends with a stalled or empty reply yet shows completed, or before committing work from parallel agents.
 author: Claude Code
-version: 1.3.0
-date: 2026-07-23
+version: 1.4.0
+date: 2026-12-24
 symptom_area: sub
 symptom: "`API Error: Response stalled mid-stream`, or an agent marked completed whose file is untouched."
 first_step: "Check `git status` and grep for each expected change before committing anything."
@@ -15,7 +15,7 @@ first_step: "Check `git status` and grep for each expected change before committ
 
 ## When to reach for this
 
-A dispatched parallel implementation subagent can die mid-stream and leave ZERO durable output while the harness still reports the task "completed". Use when: (1) you fanned out 2+ foreground impl agents (Agent/Task tool) to edit code in one repo, (2) one returns `API Error: Response stalled mid-stream` / an empty or truncated final message, possibly alongside a background "<task> completed (exit code 0)" notification, (3) you're about to integrate or commit their combined work. The "completed" status is a LIE here — the agent may have written nothing (target file untouched, no test created, its self-made todos all still pending). ALWAYS reconcile each agent's CLAIMED work against the actual working tree (`git status`, grep the target file for the expected change) before integrating; the healthy sibling's work is usually intact, so just finish the dead agent's task yourself. Sister to subagent-reports-complete-but-pr-unmerged (work done, integration skipped) and credit-stall-mid-orchestration-revive-collision (stalled then auto-revives and races). Pairs with shared-file-redesign-parallel-author-serial-integrate (the no-commit → serial path-scoped integrate pattern that makes this degrade gracefully). ALSO covers the INVERSE outcome — see "Variant: the agent died but the work SURVIVED" — where a long single-owner pipeline agent commits+pushes per stage, so a mid-stream death leaves finished stages already on the remote. There, redoing the task from scratch duplicates landed work: reconcile against `origin/<branch>` and open PRs BEFORE the working tree, re-dispatch only the missing stages, never `resumeFromRunId` (it re-runs everything downstream), and after the SAME stage dies 3 times do it in the main loop. AND the REVIEWER/ANALYST variant — see "Variant: the dead agent's product was its final MESSAGE" — where the right move is neither redo nor re-dispatch: the agent's transcript survives, the failure notification carries its partial result, and a SendMessage resume ("finalize from what you have; no advisor consults; no re-reading") recovers the complete deliverable in one cheap turn.
+A dispatched parallel implementation subagent can die mid-stream and leave ZERO durable output while the harness still reports the task "completed". Use when: (1) you fanned out 2+ foreground impl agents (Agent/Task tool) to edit code in one repo, (2) one returns `API Error: Response stalled mid-stream` / an empty or truncated final message, possibly alongside a background "<task> completed (exit code 0)" notification, (3) you're about to integrate or commit their combined work. The "completed" status is a LIE here — the agent may have written nothing (target file untouched, no test created, its self-made todos all still pending). ALWAYS reconcile each agent's CLAIMED work against the actual working tree (`git status`, grep the target file for the expected change) before integrating; the healthy sibling's work is usually intact, so finish the dead agent's task yourself if one finalize-only message to it brings nothing. Sister to subagent-reports-complete-but-pr-unmerged (work done, integration skipped) and to a stall that later resolves, where the original wakes up and races its replacement (see "Also covers" below). Pairs with agents that do not commit while one integrator adds their work path by path, which is what makes this degrade gracefully. ALSO covers the INVERSE outcome — see "Variant: the agent died but the work SURVIVED" — where a long single-owner pipeline agent commits+pushes per stage, so a mid-stream death leaves finished stages already on the remote. There, redoing the task from scratch duplicates landed work: reconcile against `origin/<branch>` and open PRs BEFORE the working tree, re-dispatch only the missing stages, never `resumeFromRunId` (it re-runs everything downstream), and after the SAME stage dies 3 times do it in the main loop. AND the REVIEWER/ANALYST variant — see "Variant: the dead agent's product was its final MESSAGE" — where the right move is neither redo nor re-dispatch: the agent's transcript survives, the failure notification carries its partial result, and a SendMessage resume ("finalize from what you have; no advisor consults; no re-reading") recovers the complete deliverable in one cheap turn.
 
 ## Problem
 You dispatch N foreground implementation agents in parallel (disjoint files). One comes
@@ -34,9 +34,10 @@ test file exists, the todos it created for itself are all still `pending`.
    and grep its target for the expected change (e.g. `grep -n buildResponse handler.ts`).
    A missing edit + no new test file = the agent died; "completed (exit 0)" was the harness
    reporting the shell wrapper exited, NOT the work landing.
-2. **Don't try to revive a dead foreground agent — finish its task yourself.** Unlike a
-   credit-stall suspension, a mid-stream API death leaves no resumable state. You have full
-   context; do it in the main loop (or redispatch a fresh agent with the same brief).
+2. **Try one message, then finish the task yourself.** A mid-stream API death may leave nothing
+   to resume. If you still have the agent's id, send one finalize-only message and leave its files
+   alone until it answers or fails. Otherwise you have full context: do it in the main loop (or
+   redispatch a fresh agent with the same brief).
 3. **It degrades gracefully because of the orchestration guardrails:** agents do NOT commit
    and do NOT run whole-repo type-check (avoids git-index races + cross-agent `tsc`
    false-positives on half-written files); the orchestrator does path-scoped
@@ -58,9 +59,10 @@ safely on `origin`. Check, in this order:
 
 ```sh
 git fetch origin
-git log --oneline origin/<branch>          # which stages actually landed?
-gh pr list --head <branch> --state all     # did it get as far as opening a PR?
-git status --short                         # only NOW look at the tree
+git log --oneline origin/main..origin/<branch>     # which stages actually landed?
+gh pr list --head <branch> --state all             # did it get as far as opening a PR?
+git log --oneline <branch> --not --remotes=origin  # committed on this machine, never pushed?
+git -C "<the agent's worktree>" status --short     # only NOW look at the tree
 ```
 
 Then **re-dispatch only the missing stages**, with a brief that states what's already committed.
@@ -129,13 +131,47 @@ Transcript recovery depends on platform support; when no resumable transcript
 exists, redispatch only the missing work from the recovered evidence.
 
 ## Notes
-- TRAP, surfaced reactively (`disable-model-invocation`): recall by grepping lessons/skills
-  when a parallel agent returns a stall, or via the `/name` invocation.
 - The lie is specifically "completed (exit 0)" on the shell *wrapper*, not on the agent's
   work. Same family as subagent-reports-complete-but-pr-unmerged — different gap: there the
   code exists but the PR isn't merged; here the code was never written.
 
 ## References
-- See also: credit-stall-mid-orchestration-revive-collision,
-  subagent-reports-complete-but-pr-unmerged,
-  shared-file-redesign-parallel-author-serial-integrate.
+- See also: subagent-reports-complete-but-pr-unmerged.
+
+## Also covers
+
+Also covers: agent-replace-edit-silently-deletes-neighbouring-blocks, credit-stall-mid-orchestration-revive-collision.
+
+### An agent's edit deleted blocks you never mentioned
+
+An agent's diff deletes far more lines than planned, or a function you never mentioned is gone. In a
+large file with similar blocks, its search-and-replace matched text that starts in one block and ends
+in another. The edit tool reports success and the file may still compile.
+
+```bash
+f="<large file, relative to this folder>"; base=<commit before the agent ran>
+decl='^[[:space:]]*([[:alnum:]_@()]+[[:space:]]+)*(struct|class|enum|protocol|extension|func|def|function|interface|type) '
+git cat-file -e "${base}:./$f" && {        # an error here means nothing was compared
+  diff <(git show "${base}:./$f" | grep -E "$decl") <(grep -E "$decl" "$f")   # every "<" line must be a planned removal
+  git diff --stat "$base" -- "$f"                                             # deletions should match the plan's size
+}
+```
+
+Anything missing that the plan did not remove is a stop: copy the file aside, restore it, and redo the
+change with a match that occurs once. Steps and the measured case: [references/replace-edit-deleted-blocks.md](references/replace-edit-deleted-blocks.md).
+
+### Agents froze on a billing or connection failure
+
+Do not start replacements yet. Agents frozen by a credit, network or MCP failure can wake up when it
+clears, and then two agents work on one branch. For each old agent, check three things first:
+
+```bash
+stat -L -f "%Sm  %z bytes" "<the agent's output file>"    # macOS; Linux: stat -L -c '%y %s'
+git -C "<worktree>" status -sb; git -C "<worktree>" log --oneline origin/main..HEAD
+gh pr list --state all --head <branch> --json number,state,mergedAt
+```
+
+Changed in the last 2 minutes: it is alive, wait. No change for more than 5 minutes: probably stalled,
+unless its last call is a long command such as a test run. Stop the old agent before you start a
+replacement. Merged: nothing to redo. Which state means what, and the brief for a replacement:
+[references/stalled-agents-that-wake-up.md](references/stalled-agents-that-wake-up.md).

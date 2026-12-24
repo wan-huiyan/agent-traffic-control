@@ -43,7 +43,7 @@ Use this skill when ANY of these hold:
    execute the work for issue #N, and the issue already shows CLOSED. The
    prompt itself is what closed it.
 
-3. **Pattern-matching the closing PR**: `gh api repos/<O>/<R>/issues/<N>/timeline --jq '.[] | select(.event=="closed") | .commit_id'`
+3. **Pattern-matching the closing PR**: `gh api --paginate repos/<O>/<R>/issues/<N>/timeline --jq '.[] | select(.event=="closed") | .commit_id'`
    resolves to a commit whose PR (`gh pr view <M> --json files,title`)
    touches only `docs/handoffs/`, `docs/plans/`, `docs/decisions/`,
    `docs/specs/`, or `docs/proposals/` paths.
@@ -63,8 +63,8 @@ Don't use this skill when:
   (true-positive close — different problem).
 - The issue is closed but should be reopened for an unrelated reason (drift
   from spec, regression discovered later) — different cause class.
-- Multiple issues referenced in one PR and only some closed — that's
-  `gh-squash-merge-closes-only-one-issue`'s domain.
+- Multiple issues referenced in one PR and only some closed — that is
+  the one-keyword-one-issue rule: GitHub needs a closing keyword before each number.
 
 ## Solution
 
@@ -73,7 +73,7 @@ Don't use this skill when:
 Run the timeline diagnostic on the suspect issue:
 
 ```bash
-gh api repos/<OWNER>/<REPO>/issues/<N>/timeline \
+gh api --paginate repos/<OWNER>/<REPO>/issues/<N>/timeline \
   --jq '.[] | select(.event=="closed") | {created_at, commit_id, source: (.source.issue.number // .source.pull_request.number // null)}'
 ```
 
@@ -91,7 +91,7 @@ gh pr view <M> --json files,title,body --jq '{title, files: [.files[].path]}'
 
 **Verdict criteria**:
 
-| Files touched | Title/body has close-keyword? | Verdict |
+| Files touched | Title, body or merge commit message has close-keyword? | Verdict |
 |---|---|---|
 | Only `docs/handoffs/`, `docs/plans/`, `docs/decisions/`, `docs/specs/`, `docs/proposals/` | YES | **Trap fired — false-positive close** |
 | Any production code (`*.py`, `*.sqlx`, `*.html`, `*.css`, `*.ts`, `*.go`, etc.) | YES | True-positive — implementation shipped |
@@ -148,45 +148,27 @@ To find historical false-positives, run a mechanical scan on merged PRs in
 a window:
 
 ```bash
-mkdir -p /tmp/audit
-gh pr list --state merged --limit 500 \
-  --search 'merged:>2026-02-15 (closes OR fixes OR resolves)' \
-  --json number,title,body,mergedAt,files \
-  > /tmp/audit/merged_with_keywords.json
-
-# Extract (pr, issue) pairs via close-keyword regex
-jq -r '.[] | "\(.number)\t\(.title)\t\(.body // "")\t\(.mergedAt)"' \
-  /tmp/audit/merged_with_keywords.json \
-  | python3 -c '
-import sys, re
-PAT = re.compile(r"\b(close[sd]?|closing|fix(?:e[sd]|ing)?|resolve[sd]?|resolving)\b[\s:]*#(\d+)", re.IGNORECASE)
-for line in sys.stdin:
-    parts = line.rstrip("\n").split("\t", 3)
-    if len(parts) < 4: continue
-    pr, title, body, merged = parts
-    issues = {int(m.group(2)) for blob in (title, body) for m in PAT.finditer(blob)}
-    for iss in sorted(issues):
-        print(f"{pr}\t{iss}\t{merged}\t{title[:80]}")
-' > /tmp/audit/pr_closes_issue.tsv
-
-# Filter to prep-style PRs (docs-only paths OR prep-keyword title)
-jq -r '.[] |
-  select(
-    (.title | test("(?i)(prompt|handoff|plan|spec|proposal|next-session|prep|scaffolding|kickoff)"))
-    or
-    ((.files // []) | map(.path) | all(startswith("docs/")))
-  )
-  | "\(.number)\t\(.title)"
-' /tmp/audit/merged_with_keywords.json > /tmp/audit/suspect_prs.tsv
-
-# Cross-reference: PRs that both look prep-style AND closed an issue
-join -t$'\t' -1 1 -2 1 \
-  <(sort -k1 /tmp/audit/suspect_prs.tsv) \
-  <(sort -k1 /tmp/audit/pr_closes_issue.tsv | cut -f1,2)
+tmp=$(mktemp) && gh pr list --state merged --limit 1000 --search 'merged:>2026-02-15' \
+  --json number,title,body,files > "$tmp" && python3 - "$tmp" <<'PY'
+import json, re, sys
+PAT = re.compile(r"\b(?:close[sd]?|closing|fix(?:e[sd]|ing)?|resolve[sd]?|resolving)\b[\s:]*#(\d+)", re.I)
+PREP = re.compile(r"prompt|handoff|plan|spec|proposal|next-session|prep|scaffolding|kickoff", re.I)
+prs = json.load(open(sys.argv[1]))
+for pr in prs:
+    title, body = pr["title"], pr["body"] or ""
+    docs_only = all(f["path"].startswith("docs/") for f in pr["files"] or [])
+    if docs_only or PREP.search(title):
+        for issue in sorted({int(n) for n in PAT.findall(title + "\n" + body)}):
+            print(f"PR #{pr['number']}\tissue #{issue}\t{title[:80]}")
+print(f"read {len(prs)} merged pull requests", file=sys.stderr)
+if len(prs) >= 1000:
+    sys.exit("INCOMPLETE: the limit was reached; run it again for shorter date ranges")
+PY
 ```
 
-Each row in the join output is a candidate false-positive: investigate per
-Step 1's verdict criteria, then reopen per Step 2 if confirmed.
+Each row is a candidate false-positive: investigate per
+Step 1's verdict criteria, then reopen per Step 2 if confirmed. The scan does not read commit
+messages, which can also carry a closing keyword.
 
 
 The audit and lint patterns below also match `closing`, `fixing` and `resolving`. GitHub's documented keyword list does not include those three, so treat such a hit as one to read, not as a proven close.
@@ -208,8 +190,9 @@ gh issue view <N> --json state,closedAt,stateReason --jq .
 # AND the closing PR's diff should touch implementation paths, not just docs
 ```
 
-After Step 5 audit on a clean repo: zero rows in the join output (or only
-rows that pass Step 1's verdict as true-positive closes).
+After Step 5 audit on a clean repo: zero rows (or only rows that pass Step 1's
+verdict as true-positive closes), a `read N merged pull requests` line with the number
+you expect, and no error or `INCOMPLETE`. Zero rows without that line proves nothing.
 
 ## Example
 

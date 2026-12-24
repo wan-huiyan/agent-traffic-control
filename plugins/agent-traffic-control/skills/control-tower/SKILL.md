@@ -3,7 +3,7 @@ name: control-tower
 listing_tier: short
 description: Use when a session is told it is the coordinator of a pull request queue, a shared test machine, a shared laptop and peer agent sessions. Covers batching, duplicate test jobs, the census when a batch is built, turn-taking.
 author: Claude Code
-version: 1.13.0
+version: 1.14.0
 date: 2026-12-24
 ---
 # Control tower: running the queue as the coordinator
@@ -17,28 +17,23 @@ You have been told that you are the coordinator. That usually means you own some
 - a laptop that you share with other sessions, possibly from another agent family (for example a Codex coordinator);
 - a set of peer sessions that do the hands-on work and report back to you.
 
-Your job is to keep all of that moving without wasting test time, without landing something nobody checked, and without leaving the owner guessing what state things are in. You dispatch the hands-on work; you spend your own effort on the queue.
+Your job is to keep that moving without wasting test time, landing anything unchecked, or leaving the owner guessing. You dispatch the hands-on work; you spend your own effort on the queue.
 
-**Load this skill first, and hand it on.** A handoff to a new coordinator names this skill on its first line, as the first thing to load. If you inherited a handoff that does not name it, add the line now. A coordinator that never loads the skill follows none of it.
+**Load this skill first, and hand it on.** A handoff to a new coordinator names this skill on its first line, as the first thing to load. If you inherited a handoff that does not name it, add the line now.
 
-Related skills, linked rather than repeated here:
+Related skills:
 
-- `research-lane-coordinator` splits the work between a research lead and a separate queue coordinator. This skill is the queue coordinator's side.
+- `research-lanes:research-lane-coordinator` (a separate, optional plugin) splits research from the queue.
 - `gh-issue-claim-coordination` for claiming work so two peers do not pick up the same thing.
-- `git-worktree` for giving each peer its own checkout.
 - `pr-conflict-from-mid-flight-merges` for a pull request that went stale while it sat open.
-- `stacked-pr-review-per-base-diff-and-attach` for reviewing a stack of dependent pull requests.
-- `merge-queue-thrash-stop-inflow-and-open-prs-as-drafts` for a queue where nothing lands and nothing is red.
-- `remote-queue-quiet-check-what-you-promised-it` for a peer or remote runner that has gone quiet: check what you promised it first.
+- `stacked-pr-base-branch-deletion-auto-closes-dependent` for reviewing and merging a stack of pull requests.
+- `poll-loop-treats-an-unreadable-status-as-finished` for a peer or runner that has gone quiet, and waits that mislead.
 - `usage-limit-handoff-one-page-with-paste-in-starters` for handing the whole desk to another account or another agent family.
-- `stale-batch-rebuild-from-members-not-merge-main` for a batch that went stale after a big landing on main.
-- `test-pass-tied-to-a-tree-survives-a-clean-main-merge` for deciding whether a moved main costs a new test run.
-- `agent-replace-edit-silently-deletes-neighbouring-blocks` for checking a builder agent's edit to a large shared file.
-- `ui-test-fails-in-setup-before-launch-is-not-a-regression` for a block of device test failures in a batch's run.
+- `parallel-impl-agent-dies-mid-stream-verify-working-tree` for checking a builder agent's edit to a large shared file.
 
 ## The recurring failures: check these every wake-up
 
-There are 66 lessons, too many to reread each time you wake. These are the ones that came back most often in one month of an owner's real corrections to a coordinator (how many times, in brackets). Go through them every time you wake, before anything else. Each line is a check you can answer with a command or a plain yes or no, and it names the lesson that has the detail.
+There are 76 lessons, too many to reread each time you wake. These are the ones that came back most often in one month of an owner's real corrections to a coordinator (how many times, in brackets). Go through them every time you wake, before anything else. Each names the lesson with the detail.
 
 0. **Is the copy of this skill you loaded the latest?** Once per machine, and after any long gap: the installed version equals the repo's version ([lesson 62](references/installed-copy.md#lesson-62)).
 1. **The open pull request queue drains only when the owner nudges (8).** Count open pull requests now (`gh pr list --state open --limit 500 --json number --jq length`). If the count is high, the answer is a batch built now, not one step on one pull request. Compare pull requests closed per day with pull requests opened per day; if fewer close, say both numbers ([lesson 1](references/test-machine.md#lesson-1), [lesson 7](references/landing.md#lesson-7) and [lesson 34](references/landing.md#lesson-34)).
@@ -76,28 +71,39 @@ One entry per lesson: the rule and its check. Numbers never change, so "`control
 ### Building a batch
 
 - **[Lesson 4](references/batches.md#lesson-4).** Probe every candidate against freshly fetched main: `git merge-tree --write-tree --name-only origin/main <head>` (exit 1 means conflicts). Write main's sha beside the result. Check: every member has a clean probe against the sha you build on.
-- **[Lesson 5](references/batches.md#lesson-5).** Do not batch work that already landed. Check: if merging the pull request into main gives main's own tree, close it and name where it landed. Ancestry tests miss squash merges.
-- **[Lesson 6](references/batches.md#lesson-6).** Stack batches only one deep. Keep the next batch's side of a conflict only when main moved by exactly the front batch; otherwise merge normally and test again. Check: main's tree is the front batch's final tree, and yours is unchanged after the merge.
+- **[Lesson 5](references/batches.md#lesson-5).** Do not batch work that already landed. Check: if merging the pull request into main is clean and gives main's own tree, close it and name where it landed. Ancestry tests miss squash merges.
+- **[Lesson 6](references/batches.md#lesson-6).** Stack batches only one deep. Keep the next batch's side of a conflict only when main moved by exactly the front batch; otherwise merge normally and test again. Check: the front batch's final head is inside yours, main's tree is its final tree, and yours is unchanged after the merge.
 - **[Lesson 23](references/batches.md#lesson-23).** Merge current main into the batch as the last step before queueing its tests, and run nothing against the older head. Check: `git merge-base --is-ancestor origin/main <job commit>`.
 - **[Lesson 25](references/batches.md#lesson-25).** A regenerated file owes every builder that reads it: run each one and its `--check` mode. Check: grep for the file's name to find its readers.
 - **[Lesson 26](references/batches.md#lesson-26).** A new instance of a registered kind owes the repo-wide guards too, not only the tests beside it. Check: search the tests for the registry's name.
 - **[Lesson 45](references/batches.md#lesson-45).** A pull request whose pass a hand-settled conflict would end goes into a batch of the same kind that is about to be tested, not into a run of its own. Check: `git merge-tree` against main reports a conflict.
 - **[Lesson 46](references/batches.md#lesson-46).** Tell the batch builder once when a member's head is final, and name what supersedes what if it moves. Check: `git ls-remote` shows the head you name.
+- **[Lesson 67](references/batches.md#lesson-67).** Look for paths a member cites that only a pull request outside the batch adds. A rule on an unlanded branch is not in force. Check: cited paths minus the paths main will have.
+- **[Lesson 68](references/batches.md#lesson-68).** Rebuild a batch that conflicts with main in dozens of files from its members. Check: `grep -rn PENDING-RECOUNT .` is empty.
 
 ### Landing
 
 - **[Lesson 7](references/landing.md#lesson-7).** Take the census while choosing members: every open pull request is "member" or "out" with a person, place and time. A conflict or the batch's own test pass is not a reason. Refresh it at the flip. Check: census lines equal the open pull request count.
 - **[Lesson 8](references/landing.md#lesson-8).** Have a fresh agent review the merged tree that would land, without the author's conclusions. Check: its report names that sha.
 - **[Lesson 18](references/landing.md#lesson-18).** Straight after each landing: merge main into the next batch, re-point its queue lines, restart the runner, decide which deferred pull requests to refresh. Check: no queue line lacks main.
-- **[Lesson 21](references/landing.md#lesson-21).** With no required checks, auto-merge lands at once. Check: `gh pr checks <n>` shows nothing pending or failing before you merge, or a check is required.
-- **[Lesson 24](references/landing.md#lesson-24).** Rebuild a stacked follow-up on main as soon as its base lands, before any test time: `git rebase --onto origin/main <old base head> <follow-up branch>`. Check: trial-merge it with main before queueing.
-- **[Lesson 34](references/landing.md#lesson-34).** After a batch lands, close each member whose head is inside the batch, if the batch tree is what landed and nobody pushed since. Delete only your own family's branches. Run it from a hook that fails closed. Check: each closed member passed `git merge-base --is-ancestor <member head> <batch head>`.
-- **[Lesson 38](references/landing.md#lesson-38).** While a batch's test run is in flight, land nothing that touches its files, and disarm other auto-merges. Check: `comm -12` of the two changed-file lists prints nothing.
+- **[Lesson 21](references/landing.md#lesson-21).** With no required checks, auto-merge lands at once. Check: `gh pr checks <n>` shows at least one row, none pending or failing, before you merge, or a check is required.
+- **[Lesson 24](references/landing.md#lesson-24).** Rebuild a stacked follow-up on main as soon as its base lands, before any test time: keep a backup branch, then `git rebase --onto origin/main <old base head> <follow-up branch>`. Check: trial-merge it with main before queueing.
+- **[Lesson 34](references/landing.md#lesson-34).** After a batch lands, close each member whose head is inside the batch, if the batch tree is what landed and nobody pushed since. Being named in the batch's subject proves nothing. Delete only your own family's branches, and none that an open pull request is based on. Run it from a hook that fails closed. Check: each closed member passed `git merge-base --is-ancestor <member head> <batch head>`.
+- **[Lesson 38](references/landing.md#lesson-38).** While a batch's test run is in flight, land nothing that touches its files, and hold other auto-merges as drafts (lesson 75). Check: `comm -12` of the two changed-file lists prints nothing.
 - **[Lesson 39](references/landing.md#lesson-39).** A red run on an auto-merge pull request pings nobody: watch for red as well as merge. Turn it back into a draft (`gh pr ready <n> --undo`) before pushing a fix. Check: read `gh pr checks <n>` on every armed pull request each look.
 - **[Lesson 40](references/landing.md#lesson-40).** When the batch is built, and after every new head, put every check the ready flip will demand into the first test request for that commit. Check: read the request body back.
 - **[Lesson 42](references/landing.md#lesson-42).** Before a paid full run, land the fixes for main's known reds and run every leg that run will run on the free machine. Flip only when all are green. Check: `gh run list --branch main` shows no red the run will meet.
 - **[Lesson 49](references/landing.md#lesson-49).** Run text rules, a compile check and a pinned linter as one fast local checker before every push and early in CI. A checker that could not run or scanned nothing says SKIPPED and exits non-zero, never clean. Check: the last line counts rules and files; a planted break shows.
 - **[Lesson 65](references/landing.md#lesson-65).** Merged is not live. A landing is done only when production's reported commit contains it; a skipped or refused deploy is the next step, now. Check: compare main's head with production's reported commit.
+- **[Lesson 75](references/landing.md#lesson-75).** Hold a pull request by making it a draft. A disarm fails while its agent lives. Check: `isDraft` is true.
+- **[Lesson 76](references/landing.md#lesson-76).** Main moved after a pass: a clean merge usually keeps it, a conflict usually ends it. Check: `git merge-tree` before queueing a run.
+
+### CI runs and checks
+
+- **[Lesson 69](references/ci.md#lesson-69).** Pull requests `BEHIND`, none landing: stop merging, land one at a time, open new ones as drafts. Check: the `BEHIND` count falls.
+- **[Lesson 70](references/ci.md#lesson-70).** A conflicted pull request starts no new run: push the resolution first. Check: the newest run is younger than your push.
+- **[Lesson 71](references/ci.md#lesson-71).** `gh pr checks` exits non-zero for a red that is by design. Check: read the named row.
+- **[Lesson 72](references/ci.md#lesson-72).** Skipping a job on pull requests usually moves its minutes. Check: which other triggers run it?
 
 ### The shared laptop
 
@@ -105,7 +111,7 @@ One entry per lesson: the rule and its check. Numbers never change, so "`control
 - **[Lesson 10](references/laptop.md#lesson-10).** A background loop that grants turns does so only on stated conditions, and prints WITHDRAWN and exits once retired. Check: retire one and watch it stop.
 - **[Lesson 11](references/laptop.md#lesson-11).** A process guard must not fire on read-only commands, and logs the command line, parent process id and start time of every match. Check: `grep` for the watched name.
 - **[Lesson 16](references/laptop.md#lesson-16).** Stop only process IDs you recorded at start. Never `pkill -f` or `killall` by a name or phrase. Check: `pgrep -fl` first; an unrecorded hit is someone else's.
-- **[Lesson 20](references/laptop.md#lesson-20).** A restarted process can leave its watcher silent: log to one fixed file or re-point the watcher. Every waiter wakes on success, failure and a time limit. Check: restart the process, then stop it; the watcher reports both.
+- **[Lesson 20](references/laptop.md#lesson-20).** A restarted process can leave its watcher silent: log to one fixed file or re-point the watcher. Every waiter wakes on success, failure and a time limit. Check: restart a harmless stand-in, then stop it; the watcher reports both.
 - **[Lesson 12](references/laptop.md#lesson-12).** A saved web-page fragment opened from disk needs `<meta charset="utf-8">`, or punctuation turns to garbage. Check: `head -c 1024 <page> | grep -i charset`.
 - **[Lesson 27](references/laptop.md#lesson-27).** On every wake, if a slot is idle while work waits, start the next piece yourself; fill the test machine with a built batch, not single drafts. A runner silent for about 2 hours gets asked, and a second runner started. Check: read device runs, reviews and the queue from the machine, not memory.
 - **[Lesson 28](references/laptop.md#lesson-28).** When an agent finishes, stop its leftover wait loops by process ID, after checking the real job is gone. Briefs say: wait on a process ID or a marker file, not a name or log line. Check: list long-running shells and what each waits for.
@@ -113,6 +119,7 @@ One entry per lesson: the rule and its check. Numbers never change, so "`control
 - **[Lesson 35](references/laptop.md#lesson-35).** Grant a shared slot only when the commit the run will build exists. Check: that commit exists on its branch before you say go.
 - **[Lesson 47](references/laptop.md#lesson-47).** Read free disk before every heavy step; an OS update can take tens of gigabytes. Free only rebuildable caches proven idle, and ask the owner before anything else. Check: `df -h`, local snapshots and pending OS updates.
 - **[Lesson 63](references/laptop.md#lesson-63).** At every wake, one digest of every job finished on every machine and channel, red first. A channel it cannot read shows as unknown, never as "nothing finished". Check: the digest names every channel read and the last wake time.
+- **[Lesson 74](references/laptop.md#lesson-74).** A run that was killed is not red, and a process count cannot see memory. Check: a recorded exit status.
 
 ### The owner's goals
 
@@ -143,3 +150,6 @@ One entry per lesson: the rule and its check. Numbers never change, so "`control
 - **[Lesson 55](references/agents.md#lesson-55).** An approved change to a built artefact goes into the build's sources, never a hand edit of the artefact. Check: rebuild with no hand edits.
 - **[Lesson 56](references/agents.md#lesson-56).** Questions go on a card or page with a way to copy the answer out, never only in chat. Search the answer record first, and read the clock before writing a time. Check: each question is on a card or page, and copying works.
 - **[Lesson 66](references/agents.md#lesson-66).** A rule in a brief is not enforced, and "the brief says I may" is not a waiver: every guard bypass needs a named yes for that one use, and the guard logs it. Check: every bypass log line names a yes, none names the brief.
+- **[Lesson 73](references/agents.md#lesson-73).** An agent runs long with no result and no error: ask which sentence of your brief stops it. Scope guards to one branch or file. Check: can the condition ever be true?
+
+Also covers: auto-merge-rearms-while-agent-live-kill-then-disarm-verify, batch-member-cites-a-path-only-a-non-member-adds, batch-merge-subject-is-not-evidence-a-member-landed, ci-leg-skipping-moves-minutes-it-does-not-remove-them, conflicted-pr-starts-no-ci-run-push-resolution-first, fan-out-cost-control, gh-pr-checks-exit-code-folds-a-by-design-red-wait-on-the-row, merge-queue-thrash-stop-inflow-and-open-prs-as-drafts, orchestrator-rule-too-strict-stalls-agent-silently, parallel-gate-legs-killed-for-memory-count-cannot-see-ram, stale-batch-rebuild-from-members-not-merge-main, test-pass-tied-to-a-tree-survives-a-clean-main-merge.

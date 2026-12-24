@@ -1,4 +1,5 @@
 """The symptom page: the check must fail when a hidden skill is not on it."""
+import json
 import os
 import shutil
 import sys
@@ -21,7 +22,23 @@ class SymptomPage(unittest.TestCase):
         self.skill("one", HIDDEN.format(n="one"))
         self.skill(index.INDEX_SKILL, "---\nname: %s\n---\n[page](SYMPTOMS.md)\n"
                    % index.INDEX_SKILL)
+        self.moved([{"old": "gone", "link": "one/SKILL.md", "area": "git",
+                     "symptom": "You see `boom` again.", "first_step": "Read it."}])
         self.build()
+
+    def moved(self, rows):
+        path = os.path.join(self.root, index.MOVED_REL)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as fh:
+            json.dump(rows, fh)
+
+    def row(self, **change):
+        row = {"old": "gone", "link": "one/SKILL.md", "area": "git",
+               "symptom": "You see `boom` again.", "first_step": "Read it."}
+        row.update(change)
+        self.moved([row])
+        self.build()
+        return self.problems()
 
     def skill(self, name, text):
         folder = os.path.join(self.root, index.SKILLS_REL, name)
@@ -31,7 +48,7 @@ class SymptomPage(unittest.TestCase):
 
     def build(self):
         with open(os.path.join(self.root, index.PAGE_REL), "w") as fh:
-            fh.write(index.render(index.load(self.root)))
+            fh.write(index.render(index.load(self.root), index.load_moved(self.root)[0]))
 
     def problems(self):
         return "\n".join(index.page_problems(self.root))
@@ -53,6 +70,25 @@ class SymptomPage(unittest.TestCase):
         self.skill("one", HIDDEN.format(n="one").replace("`boom`", "`kaboom`"))
         self.build()
         self.assertIn("'kaboom', which the skill does not contain", self.problems())
+
+    def test_a_moved_row_is_on_the_page(self):
+        with open(os.path.join(self.root, index.PAGE_REL)) as fh:
+            self.assertIn("You see `boom` again.", fh.read())
+
+    def test_a_moved_row_pointing_nowhere_fails(self):
+        self.assertIn("does not exist", self.row(link="one/references/none.md"))
+        self.assertIn("does not exist", self.row(link="nobody/SKILL.md"))
+        self.assertIn("no anchor #nope", self.row(link="one/SKILL.md#nope"))
+
+    def test_a_moved_row_quoting_a_lost_message_fails(self):
+        self.assertIn("'kaboom', which one does not contain",
+                      self.row(symptom="You see `kaboom`."))
+
+    def test_a_missing_or_empty_moved_file_is_not_a_pass(self):
+        self.moved([])
+        self.assertIn("holds no rows", self.problems())
+        os.remove(os.path.join(self.root, index.MOVED_REL))
+        self.assertIn("could not be read", self.problems())
 
     def test_every_real_hidden_skill_is_on_the_real_page(self):
         self.assertEqual(index.page_problems(ROOT), [])

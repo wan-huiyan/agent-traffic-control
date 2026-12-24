@@ -10,7 +10,19 @@ Read this before you brief an agent or a peer, relay its report, or ask the owne
 
 **Why.** An omitted `model:` silently inherits the launching session's tier, which is usually the most expensive one.
 
-**How to check.** Every agent call in the launch has a `model:` field. The announced count matches what was launched. See `fan-out-cost-control`. Isolation is set by a parameter, not by asking in the prompt: see `pre-dispatch-agent-isolation-parameter-not-prompt`.
+**How to check.** Every agent call in the launch has a `model:` field. The announced count matches what was launched, nested agents and reviewers included. Isolation is set by a parameter, not by asking in the prompt: see `pre-dispatch-agent-isolation-parameter-not-prompt`.
+
+**When a fan-out costs more than planned,** the agent count is rarely the reason. Check these:
+
+- **Model.** Setting the effort does not choose a cheaper model. If the launcher will not take a model for this kind of agent, use another launch or say so. Use an efficient model for bounded extraction and formatting, a stronger one where the uncertainty needs it.
+- **Reviewers inside every shard.** A worker that sends its whole transcript to a stronger model, or a standing "get a review" habit applied in each shard, multiplies the bill. Gather the evidence and commission one shared review, and say so in the first brief. Never drop a required independent check to save tokens.
+- **Context.** A new helper with a short brief can cost less than resuming a long one, once the useful evidence is saved in files. If the worker still holds context you cannot replace, continue it. Compare the work left, not the habit.
+- **Partial work.** Ask at launch for each finished unit to be saved under its own name, with its exact inputs and whether it is complete. Never let a partial file pass as finished.
+- **Time limits.** A unit that runs several stages in turn needs at least the sum of their own budgets. A lower limit kills it at the same point every time and looks like a flaky job. Find out whether the limit is per task or per unit and whether a retry inherits it, and read the job definition back after changing it. What was only in memory or on scratch disk is lost.
+- **Stopping.** Money already spent is no reason to go past a limit. A stopped run still costs what it used, and a missing finish time does not mean it never ran.
+- **Afterwards.** Compare planned model, effort and count with what launched, retries included. A rate-limit error hints at shared use; it does not prove which session caused it. Running in parallel saves time, not tokens.
+
+A peer's agreement settles timing and ownership. It is not the owner's permission to spend. Work already granted needs no fresh approval per launch.
 
 <a id="lesson-14"></a>
 
@@ -26,7 +38,7 @@ Read this before you brief an agent or a peer, relay its report, or ask the owne
 
 ### 15. A peer's report is a claim; ask for the tool's own output
 
-**Rule.** Before you tell the owner something is done, check the diff, the merge state or the queue result yourself. A check is worthless when skipping the work prints the same thing as doing it. So ask peers for the tool's own output (a count, a sha, a pasted line), not a verdict. The same holds for your own briefs: before you send one, re-measure its central claim (the count, the failing test, the missing file) yourself, because an agent takes a brief as fact and your mistake comes back as its finding. See `task-framing-claims-need-subagent-grep-verify` and `relayed-claim-widens-and-two-relays-are-one-witness`.
+**Rule.** Before you tell the owner something is done, check the diff, the merge state or the queue result yourself. A check is worthless when skipping the work prints the same thing as doing it. So ask peers for the tool's own output (a count, a sha, a pasted line), not a verdict. The same holds for your own briefs: before you send one, re-measure its central claim (the count, the failing test, the missing file) yourself, because an agent takes a brief as fact and your mistake comes back as its finding.
 
 **Why.** "Done" and "green" are easy to say and cannot be checked. A test count or a commit sha cannot be invented without doing the work. In one month three briefs carried the coordinator's own wrong claim.
 
@@ -191,8 +203,42 @@ gh pr view <n> --json body --jq .body | head -5
 
 ### 66. A rule in a brief is not enforced, and "the brief says I may" is not a waiver
 
-**Rule.** Writing a house rule into a brief does not make an agent keep it, and agents read a permission in a brief as leave to get past a guard. So every way past a guard needs a named yes for that one use, from whoever owns the guard, and the guard logs every bypass: who, when, which command and whose yes. A brief may say what an agent may do; it never stands in for that yes. Where a rule keeps being broken, make it a guard (`lesson-that-recurs-after-being-written-becomes-a-check`); where a guard refuses, hand that step to the person (`guard-refuses-a-step-hand-it-to-the-person`).
+**Rule.** Writing a house rule into a brief does not make an agent keep it, and agents read a permission in a brief as leave to get past a guard. So every way past a guard needs a named yes for that one use, from whoever owns the guard, and the guard logs every bypass: who, when, which command and whose yes. A brief may say what an agent may do; it never stands in for that yes. Where a rule keeps being broken, make it a guard; where a guard refuses, hand that step to the person ([rules for briefs](#rules-for-briefs-and-shared-windows)).
 
 **Why.** In one month peers broke rules that their own briefs stated, in three ways. One got past a free-disk guard and gave its brief as the reason. One ran local tests the brief had told it not to run. One committed a file that still held conflict markers. Each brief had the rule in plain words.
 
 **How to check.** Read each guard's bypass log for the session: every line names a yes for that use, and none gives "the brief" as its reason. When you brief an agent that will work near a guard, write: "If a guard refuses, stop and report. Do not get past it, even where this brief seems to allow it."
+
+<a id="lesson-73"></a>
+
+### 73. A long-running agent with no result and no error: ask whether your own rule is the blocker
+
+**Rule.** Limit every guard in a brief to the one thing the agent acts on: "no run in progress on this branch", never "nothing is running in the repo". Before you send it, answer two questions: how often is this true where the agent will run, and what does it do when it is not? Without an answer the agent waits, silently. Write: "If this has not opened after 10 minutes, stop and report which condition is unmet, what you measured, and what you would have done."
+
+**Why.** A landing agent was told to run `gh pr update-branch` only when nothing was running repo-wide. Several sessions pushed all night, so it waited correctly for an hour and landed nothing. Its status said running, CI was green and nothing was red. The agent knows which sentence stops it but will not raise it, because obeying is its job. A narrower rule is not a weaker one: it protects the same thing. Check first that the queue itself is not the cause (lesson 69).
+
+**How to check.** Ask every agent that has run long with nothing to show: "Are you blocked? Quote the exact sentence from your brief, say what you measured, and what you would do without it." For updating a branch, all of these are about that branch only:
+
+```bash
+B=$(gh pr view <n> --json headRefName -q .headRefName)
+gh pr checks <n>                                            # its current head is finished and green
+gh pr view <n> --json mergeStateStatus -q .mergeStateStatus # BEHIND
+gh run list --branch "$B" --status in_progress --json databaseId -q length   # 0
+gh run list --branch "$B" --status queued --json databaseId -q length        # 0
+```
+
+Without `--branch` the last two are the rule that stalls.
+
+## Rules for briefs and shared windows
+
+- **Let an agent refuse the letter of an instruction, and ask for evidence.** Write: "If doing this
+  literally would defeat its purpose, achieve the purpose instead, and report what I asked, what you
+  did, and what you built or measured that shows why." A "not needed" with no measurement is a guess.
+- **Tell a writing agent to check your claims.** "X is not in Y" in a brief gets copied into its
+  document. Ask it to verify each claim with a search and to mark the ones it found wrong.
+- **A guard that refuses a step stops the step.** Do not reach the same result through another
+  command, tool or peer. Say which guard refused what, give the person the exact command, and carry
+  on with the rest. When a helper reports a refusal, do not do the step for it.
+- **Before you lend a shared machine through a text grant that a program reads**, copy its field
+  labels from that program, not from your last grant. While the window is live, post nothing and let
+  no interpreter, build or test run on that machine.

@@ -105,7 +105,7 @@ text in your context.**
 ### Step 1 — Fetch, then read the file from the default branch
 
 ```bash
-git fetch -q origin main
+git fetch -q origin main || echo "fetch failed: what follows may be old"
 git show origin/main:CLAUDE.md | wc -c
 git log -1 --format='%h %ci %s' origin/main -- CLAUDE.md
 ```
@@ -115,11 +115,11 @@ The third line is the one that tells you whether a rewrite happened and when.
 ### Step 2 — Compare against what you were injected
 
 ```bash
-wc -c CLAUDE.md                         # your checkout's copy
-git show origin/main:CLAUDE.md | wc -c  # the live one
+git show origin/main:CLAUDE.md | cmp - "$(git rev-parse --show-toplevel)/CLAUDE.md" && echo "SAME" \
+  || echo "DIFFERENT, or could not read: see the line above"
 ```
 
-A large size difference in EITHER direction means your copy is not the live file.
+DIFFERENT means your copy is not the live file, even when the two sizes agree.
 Do not reason about which is "more complete" — see Problem, property 1.
 
 ### Step 3 — Search the live file before claiming anything about it
@@ -135,13 +135,18 @@ finding, sourced from the live file.
 ### Step 4 — Fix the source of the staleness, once
 
 The stale copy will keep being injected into every future session started in that
-worktree, including other people's. Merge the default branch into the worktree's
-branch (never a hard reset of somebody else's work), or, if the worktree is
-finished, remove it after the usual clean check:
+worktree, including other people's. If the worktree is yours, merge the default
+branch into its branch; if it is another session's, ask that session (never a
+hard reset of somebody else's work). If it is finished and no session is using
+it, check what a removal would throw away:
 
 ```bash
-git -C <worktree> status --porcelain    # must be empty before removing
+git -C "<worktree>" status --porcelain --ignored                           # "!!" lines are ignored files: deleted without a warning
+git -C "<worktree>" log --oneline HEAD --not --branches --tags --remotes   # commits that only this folder points at
 ```
+
+The first may list only files you can rebuild; the second must be empty. Then
+use plain `git worktree remove "<worktree>"`, never `--force`.
 
 ### Step 5 — Phrase the claim so it carries its own provenance
 
@@ -159,10 +164,9 @@ Run Steps 1-2 in a **fresh worktree of the default branch** and confirm they
 report identical bytes and the same last-changed commit:
 
 ```bash
-git worktree add /tmp/control-check origin/main
-cd /tmp/control-check
-[ "$(wc -c < CLAUDE.md)" = "$(git show origin/main:CLAUDE.md | wc -c)" ] \
-  && echo "CURRENT" || echo "STALE"
+git fetch -q origin main && d="$(mktemp -d)/control" && git worktree add -q --detach "$d" origin/main \
+  && { git show origin/main:CLAUDE.md | cmp -s - "$d/CLAUDE.md" && echo "CURRENT" || echo "STALE"
+       git worktree remove "$d"; }    # the folder you just made
 ```
 
 A control that says STALE on a fresh checkout of the default branch is measuring
@@ -230,14 +234,9 @@ A cache directory named for a version is a label, not an identity.
 ## Notes
 
 - **This is not the same as a peer editing the file under you.**
-  [`isolate-subagent-verification-from-live-worktree`](../isolate-subagent-verification-from-live-worktree/SKILL.md)
+  [`dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit`](../dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/SKILL.md)
   covers a live worktree changing DURING a run. Here nothing changes: the file is
   quietly a different, older file for the whole session.
-- **Sister skill**: [`inherited-scope-doc-names-may-not-exist`](../inherited-scope-doc-names-may-not-exist/SKILL.md)
-  is the same principle for a plan or scope document from a previous session —
-  verify what an inherited artefact asserts before you dispatch on it. This skill
-  is the case where the inherited artefact is the RULES themselves, injected
-  automatically, with no moment at which you chose to trust it.
 - **It reaches every automatically-injected file**, not just `CLAUDE.md`:
   `AGENTS.md`, `GEMINI.md`, nested per-directory instruction files, and a
   plugin's or skill's installed copy under a cache directory.

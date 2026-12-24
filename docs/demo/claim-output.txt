@@ -1,0 +1,17 @@
+=== Two sessions, one GitHub login (octo), one issue
+
+# In session-9c2e:
+$ claim.py claim 7
+CLAIMED: issue #7 belongs to session session-9c2e. Go ahead.
+(exit code 0)
+
+# In session-a1f3:
+$ claim.py claim 7
+STOP: do not start work on issue #7. Session session-9c2e claimed it first.
+Tell the user, and let them choose: wait, take another issue, or clear the claim because that session is gone.
+(exit code 3)
+
+# What the assignee and label show afterwards, the same to both sessions:
+assignees: octo   labels: wip
+
+# The same race run 20 times: exactly one CLAIMED and one STOP in 20 of 20.

@@ -14,7 +14,7 @@ description: |
   a docs-only PR (only `docs/handoffs/`, `docs/plans/`, `docs/decisions/`,
   or `docs/specs/` paths changed), (4) a fresh session is asked to execute
   an issue that already shows as CLOSED. Different from
-  `gh-squash-merge-closes-only-one-issue` (THERE: one of many issues closed
+  the one-keyword-one-issue case (THERE: one of many issues closed
   on merge; HERE: an issue closed correctly per its keyword but at the wrong
   TIME — during prep, not during implementation). Includes a paste-ready
   diagnostic snippet, a reopen-comment template, an audit recipe for scanning
@@ -46,8 +46,8 @@ first_step: "Reopen the issue and remove closing keywords from planning pull req
 - An issue closed despite "does not close", or after a partial implementation.
 - You want to scan a repo for issues closed this way.
 
-Not for: a PR that really implements the issue, or several issues named and only some closed
-(`gh-squash-merge-closes-only-one-issue`).
+Not for: a PR that really implements the issue. Several issues named and only the first closed is
+the one-keyword-one-issue case in [the check](#the-check).
 
 ## The rule
 
@@ -64,7 +64,7 @@ implementing diff (`fix(<area>): <what shipped> (closes #N)`). Elsewhere write `
 ## The check
 
 ```bash
-gh api repos/<OWNER>/<REPO>/issues/<N>/timeline \
+gh api --paginate repos/<OWNER>/<REPO>/issues/<N>/timeline \
   --jq '.[] | select(.event=="closed") | {created_at, commit_id, source: (.source.issue.number // .source.pull_request.number // null)}'
 gh api repos/<OWNER>/<REPO>/commits/<COMMIT_ID>/pulls --jq '.[] | {number, title, merged_at}'
 gh pr view <M> --json files,title,body --jq '{title, files: [.files[].path]}'
@@ -84,6 +84,9 @@ A docs PR titled `docs: next-session prompt for the historical backfill (closes 
 changed only a handoff and generated docs pages. Merging it closed #672 with the backfill not run.
 The next session saw CLOSED, traced the close to that PR, reopened the issue, ran the backfill and
 closed it from the implementing PR.
+
+**The opposite case: one keyword closes one issue.** `Closes #4, #5, #6` closes only #4. Write the
+keyword before each number, or close the rest by hand.
 
 ## Read more
 

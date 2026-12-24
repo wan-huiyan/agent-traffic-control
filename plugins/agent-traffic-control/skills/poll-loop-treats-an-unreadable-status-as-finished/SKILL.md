@@ -3,8 +3,8 @@ name: poll-loop-treats-an-unreadable-status-as-finished
 listing_tier: name-led
 description: |
   Before acting on a watch loop that says a job is done, or when writing one that asks an API or CLI for status.
-version: 1.0.0
-date: 2026-09-17
+version: 1.1.0
+date: 2026-12-24
 author: wan-huiyan
 symptom_area: wait
 symptom: "A watch loop says a job is done, but the reply was an error line or cut short."
@@ -101,6 +101,9 @@ case "$state" in
 esac
 ```
 
+`done=1` means the job has stopped, not that it worked. Delete inputs or start the next stage only
+on the success state.
+
 If the signal is a timestamp, **parse it**. A string that does not parse as a
 date is not a completion time, however non-empty it is.
 
@@ -126,9 +129,9 @@ having printed an error; a non-zero exit says your query failed, not that the
 work did. Check the exit status first, and on a non-zero exit record UNKNOWN
 without looking at stdout at all.
 
-The mirror of this step — a waiter that trusts an exit status which FOLDS
-several results into one — is
-`gh-pr-checks-exit-code-folds-a-by-design-red-wait-on-the-row`. Between them:
+The mirror of this step is a waiter that trusts an exit status which FOLDS
+several results into one, as `gh pr checks` does when one check is red on
+purpose (`control-tower` covers it). Between them:
 never decide from the exit status alone, and never decide from the payload
 without checking the exit status.
 
@@ -213,17 +216,15 @@ print the raw reply; and re-read each job directly before the act.
   looks exactly like one that is still working.
 - **A correctly parsed terminal state is still not proof the work happened.**
   Everything above gets you an honest reading of what the platform says; what
-  the platform says can itself be hollow —
-  `job-reports-success-while-its-worker-was-oom-killed` is a job listed as
-  SUCCEEDED whose forked worker was killed and whose output is empty. That is
+  the platform says can itself be hollow: a job listed as
+  SUCCEEDED whose forked worker was killed and whose output is empty
+  ([below](#three-more-waits-that-mislead)). That is
   the case for Step 7: a marker the work writes last is the only signal that
   survives both a bad parse and an honest-but-hollow success.
-- Sister skills: `waiter-pgrep-matches-its-own-command-line` asks this question
-  of a LOCAL process list, where absence cannot tell finished from died;
-  `subagent-external-wait-orchestrator-takeover` is the layer above — whether
-  the polling should be happening in this session at all;
-  `scheduled-fallback-check-cites-stale-task-id` covers the identifier a delayed
-  check names going stale between scheduling and firing; `fan-out-cost-control`
+- [Also covers](#also-covers) asks this question of a LOCAL process list, where
+  absence cannot tell finished from died, and covers a delayed check that names
+  an old run. Whether
+  the polling belongs in this session at all is the layer above (see the last section). Sister skill: `control-tower`
   covers what a job loses when it is stopped before it writes anything out.
 
 ## References
@@ -246,3 +247,58 @@ print the raw reply; and re-read each job directly before the act.
   would have failed safe. That single flag is the mechanism behind the
   measurement above; it is not a reason to trust `awk` either, because an empty
   field read as "not finished" only fails in the quieter direction.
+
+## Three more waits that mislead
+
+- **A job listed as succeeded can have produced nothing.** The out-of-memory killer can take a forked
+  worker while the parent records the failure and exits 0, and the platform logs no memory message.
+  Read the job's own output. To count the kill, read `oom_kill` in the cgroup `memory.events`
+  (v1: `memory.oom_control`) at the start and end of the run.
+- **A runner that has gone quiet may be waiting for you.** Before you call it stalled, reread your
+  own messages for a promise with a condition ("if X lands, I will send a new commit"), then send
+  the correction or "go on the original".
+- **A `sed -i` edit does not reach a loop that already holds the queue file open.** Only appending
+  does. To reorder, stop the loop and rebuild from the runner's own "submitted" log line, never from
+  a line count.
+
+When an agent is only waiting for CI or a deploy, do not let it poll. Brief it to report as soon as
+its own work is done, and do the wait yourself in one blocking or background command.
+
+## Also covers
+
+Also covers: scheduled-fallback-check-cites-stale-task-id, waiter-pgrep-matches-its-own-command-line.
+
+### A scheduled check or a peer names a background task from an earlier run
+
+The message was true when it was written. Since then the work may have been fixed and started again
+under a new id. The old id can still say "exit 0", about an older version of the code.
+
+1. If your own conversation already shows that id as finished, it is finished. Do not read it again.
+2. Find what is running now and whose it is (next section), and which commit it runs on:
+   `git -C "<its folder>" rev-parse HEAD`.
+3. Answer about what you found: "still running as <new id>; the <old id> you named finished on an
+   older commit". If nothing is running, say that. It proves neither "finished" nor "never started".
+4. Publish, merge, deploy or delete only on a run of the commit you are about to act on.
+
+An output path that is named after the branch stays the same from run to run, so it proves nothing.
+
+### A process search says "busy" when nothing is running
+
+A wait loop never ends, or a process search says busy when nothing is running. On a shared machine
+every shell command of every session runs inside a wrapper shell that carries the whole command text,
+so another session that only mentions your words is a match. Print the matches; never trust a count.
+
+```bash
+pgrep -fl "<pattern>"                      # Linux: pgrep -fa. A line with "/bin/zsh -c" or "/bin/bash -c" is a wrapper
+lsof -a -p <pid> -d cwd -Fn                # the folder it runs in tells you whose it is
+ps -o lstart=,etime=,command= -p <pid>     # when it started; ids are reused
+```
+
+- Better: note the process id when you start the job (`$!`), and ask about that id and its start time.
+- Best: let the job write a last line to a file, and watch the file. It tells "finished" from "died".
+- Stop a job by its id, once you have traced it to your own start. Never `pkill -f` on a shared machine.
+- On macOS `pgrep` leaves out the shells it was started from, so a loop does not find itself (tested
+  on macOS 27.2). `ps | grep`, `pgrep -a`, and most likely `pgrep` on Linux, do find it.
+- Run the wait condition once while the job is certainly running. If it does not say "busy", fix it.
+
+More traps: [references/process-search.md](references/process-search.md).

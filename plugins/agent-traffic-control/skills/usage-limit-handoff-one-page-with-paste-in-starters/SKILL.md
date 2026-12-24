@@ -3,8 +3,8 @@ name: usage-limit-handoff-one-page-with-paste-in-starters
 listing_tier: short
 description: |
   A usage limit is near, or another account or a fresh session must take over several live workstreams: write one handover page with a paste-in starter for each.
-version: 1.1.0
-date: 2026-12-12
+version: 1.2.0
+date: 2026-12-24
 author: wan-huiyan
 symptom_area: claim
 symptom: "A usage-limit warning while several workstreams are live."
@@ -63,12 +63,12 @@ them. Handovers went wrong the same few ways, repeatedly:
 
 ### With helpers still running
 
-- **Tell every helper first**, before you write your own page: commit and push now, even unfinished and marked so; write one short note (goal, what is proved and what is a guess, what is left, tests to run, traps); start nothing new. Your page then links their notes instead of retelling them.
+- **Tell every helper first**, before you write your own page: turn the pull request back into a draft, then commit the files you name and push to your own branch, even unfinished and marked so; write one short note (goal, what is proved and what is a guess, what is left, tests to run, traps); start nothing new. Your page then links their notes instead of retelling them.
 - **Send the package as soon as it is usable**, then add dated sections at the end. A package waiting for its last note is lost if you are cut off.
 - **Get a written acceptance, then stop acting.** Messages cross: the successor may accept a plan for a step you have just done. Say which steps are already done ("already marked ready, do not repeat it"), and land, deploy or switch nothing afterwards.
 - **Move the timers too.** Scheduled checks and in-session loops end with you. Name each one, say it is now the successor's, and switch yours off. Restart any runner that must survive you as its own detached process, one copy only.
 - **Change the owner on every open item.** After one handover that had been accepted in writing, 15 goals still named a session that had stopped, and several drafts belonged to no goal. Read the list back and look for names of anyone who has gone.
-- **Carry refusals and open questions as they are.** If a guard refused a step, write "refused, needs the user's yes", not "still to do". Passing it on as an ordinary task routes around the guard (`guard-refuses-a-step-hand-it-to-the-person`).
+- **Carry refusals and open questions as they are.** If a guard refused a step, write "refused, needs the user's yes", not "still to do". Passing it on as an ordinary task routes around the guard.
 - **If someone else will check the successor, write them a separate page**: read only, what "finished" means for each item, how to prove each claim, what was not approved. The work handover does not answer those questions.
 
 When you are the one inheriting: read the whole page, re-measure the "live right now" section
@@ -87,9 +87,44 @@ When you are the one inheriting: read the whole page, re-measure the "live right
   knows what to re-check.
 - Keep the user's decisions out of the page's paraphrase: link where their words are recorded.
 
+## Before the handoff names a saved script or a new branch
+
+- A script copied out of the scratch folder may still import from it. Run the copy from its new place
+  (`grep -nE '/tmp/|scratchpad|sys\.path' <copy>` finds the usual ties) before you call it saved.
+- An earlier run may already have made the handoff branch or pull request. Run `git fetch`, then check
+  `git branch -a --list '*<branch>'` and `gh pr list --state all --head <branch>` before you make a second one.
+
 ## See also
 
-- `session-context-runs-out-mid-brief-measure-first-hand-back-early`: the same problem for one
-  dispatched session's context budget.
-- `credit-stall-mid-orchestration-revive-collision`: stalled agents reviving beside their
+- `parallel-impl-agent-dies-mid-stream-verify-working-tree`: stalled agents reviving beside their
   replacements.
+
+## Also covers
+
+Also covers: session-context-runs-out-mid-brief-measure-first-hand-back-early.
+
+### One session will run out before it finishes its brief
+
+A dispatched session will run out of context before it finishes its brief. What survives is what it
+measured and wrote down somewhere else. What it read and understood is lost.
+
+1. **First answer the questions the brief calls unknown or "not measured".** They are usually cheap: one
+   search, one read-only query. This is not the best order for the work. It is the safe one.
+2. **Send each answer at once**, to the coordinator, an issue or a committed file, with how and when it
+   was measured: "the service may already read that API: role X covers it. Read-only check, <time>. No
+   new permission needed." "It seems fine" is not an answer.
+3. **Do not start the code to have something to show.** Half a change without its author is worth less
+   than two checked facts.
+4. **When the rest will not fit, stop and say so in three lists:** measured, not measured, not done. Say
+   what is in your worktree, or remove it (plain `git worktree remove`, never `--force`) if every commit is
+   pushed and `git status --porcelain --ignored` is empty: ignored files are deleted without a warning.
+5. **Decline new work before you read it or claim anything.** "I cannot take this, I am out of budget, I
+   have touched nothing" is reassigned in minutes. A claimed and abandoned task leaves a worktree, a claim
+   and a branch for someone to check. The same answer holds for every later offer, however small.
+
+This is for a hard limit you can see coming. If you are only slow, carry on; if you are blocked, say so
+and wait.
+
+Example: a session read code until its budget was gone. With the little that was left it answered the
+two open questions in its brief. One answer corrected the brief, the other showed that no new permission
+was needed. That was all the next session could use; the hours of reading were lost.
