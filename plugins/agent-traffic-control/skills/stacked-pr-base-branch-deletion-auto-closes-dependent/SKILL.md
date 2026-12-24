@@ -4,7 +4,7 @@ listing_tier: name-led
 description: |
   Before deleting a base branch in a stack, or when a dependent PR shows CLOSED and `gh pr reopen` fails.
 author: Claude Code
-version: 1.3.0
+version: 1.4.0
 date: 2026-12-24
 symptom_area: pr
 symptom: "A dependent pull request shows `CLOSED` after you deleted its base branch, and `gh pr reopen` fails."
@@ -271,8 +271,8 @@ gh pr diff <NEW_PR> | head -50
   state=MERGED and move on" — this skill extends that advice with: if you
   also need to clean up the branch AND a stacked PR depends on it, follow
   Pattern A or B above instead of using the API delete directly.
-- **Sister skill — different problem:** `reland-work-that-missed-a-squash-merge`
-  covers commits pushed after PR squash-merge — different failure mode
+- **Sister skill — different problem:** `verify-a-squash-merge-by-content-not-lineage`
+  also covers commits pushed after PR squash-merge — different failure mode
   (stranded commits vs auto-closed PR).
 
 ## Example — 2026-05-08 chatbox session
@@ -339,3 +339,28 @@ first; just rebase + new PR).
   https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/changing-the-base-branch-of-a-pull-request
 - Sister skill: `gh-pr-merge-worktree-checkout-trap` — in this same plugin
   ([source](https://github.com/wan-huiyan/agent-traffic-control/blob/main/plugins/agent-traffic-control/skills/gh-pr-merge-worktree-checkout-trap/SKILL.md))
+
+## Also covers
+
+Also covers: stacked-pr-review-per-base-diff-and-attach.
+
+### You are asked to review a stack of dependent pull requests
+
+Give the reviewer each one's diff against **its own base**. A diff against `main` also holds every pull
+request below it, so findings land on the wrong author.
+
+```bash
+gh pr list --state open --json number,headRefName,baseRefName     # is it really a stack?
+for n in <bottom> <middle> <top>; do
+  gh pr diff $n > pr-$n.diff                                      # already uses the declared base
+  gh pr view $n --json baseRefName,body > pr-$n.json              # what the author meant
+done
+```
+
+- In the prompt, name the base of each diff ("#58, on top of #57's branch"), so that nobody reports code
+  as missing when it is in the pull request below.
+- Commit the review reports to the **bottom** branch of the stack, not the top one, or as a small docs
+  pull request on `main`. On the bottom branch only that pull request's diff grows. The branches above do
+  not have the files until they merge or rebase onto it, and their diffs stay clean afterwards too
+  (checked with git in a scratch repo on 2026-12-24). If the bottom one has merged, use the docs pull request.
+- More than four deep: review the bottom two or three first, as the foundation.
