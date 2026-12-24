@@ -101,6 +101,9 @@ case "$state" in
 esac
 ```
 
+`done=1` means the job has stopped, not that it worked. Delete inputs or start the next stage only
+on the success state.
+
 If the signal is a timestamp, **parse it**. A string that does not parse as a
 date is not a completion time, however non-empty it is.
 
@@ -272,7 +275,7 @@ under a new id. The old id can still say "exit 0", about an older version of the
 
 1. If your own conversation already shows that id as finished, it is finished. Do not read it again.
 2. Find what is running now and whose it is (next section), and which commit it runs on:
-   `git -C <its folder> rev-parse HEAD`.
+   `git -C "<its folder>" rev-parse HEAD`.
 3. Answer about what you found: "still running as <new id>; the <old id> you named finished on an
    older commit". If nothing is running, say that. It proves neither "finished" nor "never started".
 4. Publish, merge, deploy or delete only on a run of the commit you are about to act on.
@@ -286,7 +289,7 @@ every shell command of every session runs inside a wrapper shell that carries th
 so another session that only mentions your words is a match. Print the matches; never trust a count.
 
 ```bash
-pgrep -fl "<pattern>"                      # a line with "/bin/zsh -c" or "/bin/bash -c" is a wrapper
+pgrep -fl "<pattern>"                      # Linux: pgrep -fa. A line with "/bin/zsh -c" or "/bin/bash -c" is a wrapper
 lsof -a -p <pid> -d cwd -Fn                # the folder it runs in tells you whose it is
 ps -o lstart=,etime=,command= -p <pid>     # when it started; ids are reused
 ```

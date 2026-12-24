@@ -132,7 +132,6 @@ flicker-fix-verify-oscillation-and-prefix-baseline                   # unpublish
 gha-auto-deploy-never-ran-skipped-mask                               # unpublished note; not in this repo's history nor any public repo (checked 2026-08-12)
 gha-billing-failure-fast-fail-pattern                                # unpublished note; not in this repo's history nor any public repo (checked 2026-08-12)
 git-add-all-sweeps-untracked-artifacts-into-commit                   # unpublished note; not in this repo's history nor any public repo (checked 2026-08-12)
-git-recover-lost-branch                                              # unpublished note; not in this repo's history nor any public repo (checked 2026-08-12)
 in-memory-job-registry-orphans-cloud-result-on-restart               # unpublished note; not in this repo's history nor any public repo (checked 2026-08-12)
 label-gated-deploy-pull-request-closed-needs-branches-filter         # unpublished note; not in this repo's history nor any public repo (checked 2026-08-12)
 lint-allowlist-substring-stale-after-rewrite                         # unpublished note; not in this repo's history nor any public repo (checked 2026-08-12)

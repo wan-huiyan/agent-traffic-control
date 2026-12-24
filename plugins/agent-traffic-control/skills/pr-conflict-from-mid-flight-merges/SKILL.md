@@ -56,19 +56,21 @@ the message.
 
 ## Then
 
-If local HEAD holds commits the PR does not, reset to the PR's tip, but only when `git status` is
-clean and every one of them is confirmed redundant, because `reset --hard` discards both kinds of
-work. If any of them is not redundant, skip the reset and rebase as is.
+First run `git branch backup/<your-branch>`: it keeps every commit you have now, and the push below
+checks against it. If local HEAD holds commits the PR does not, reset to the PR's tip, but only when
+every one of them is confirmed redundant. If any of them is not, skip the reset and rebase as is.
+`--keep` stops if it would overwrite an uncommitted edit; `--hard` would discard it.
 
 ```bash
-git reset --hard origin/<your-branch>
+git reset --keep origin/<your-branch>
 ```
 
 Then rebase and push:
 
 ```bash
 git rebase origin/main
-git push --force-with-lease origin <your-branch>     # never --force
+git merge-base --is-ancestor origin/<your-branch> backup/<your-branch> \
+  && git push --force-with-lease origin <your-branch>     # never --force; no push means the PR has commits you lack
 gh pr view <PR#> --json mergeable,mergeStateStatus   # MERGEABLE, CLEAN
 ```
 
@@ -88,7 +90,8 @@ third number nobody has measured. Resolve to a placeholder, finish the rebase, t
 #   | `pytest docs` | **PENDING-REMEASURE** collected |     ← during the rebase
 git add README.md && git rebase --continue
 pytest docs -q --co 2>&1 | tail -1        # AFTER the rebase completes, not between steps
-grep -rn "PENDING-REMEASURE" .            # must be empty before you push
+# put the measured number in and commit it, then:
+git grep -n "PENDING-REMEASURE" HEAD -- :/   # must be empty before you push
 ```
 
 ## Example

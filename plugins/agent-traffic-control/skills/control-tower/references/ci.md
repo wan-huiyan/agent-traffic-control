@@ -16,7 +16,7 @@ Read this when nothing in the queue lands, when a pull request's checks do not a
 ```bash
 gh pr create --draft --title "..." --body "..."
 gh pr ready <n>                        # only when it is next
-gh pr merge <n> --squash --auto
+gh pr merge <n> --squash --auto        # only where a check is required: without one it merges at once (lesson 21)
 ```
 
 Drafts save nothing unless the expensive job skips them. The run at the flip also needs `ready_for_review` in the trigger, because it is not one of the default types:
@@ -37,7 +37,7 @@ jobs:
 ```bash
 gh pr list --limit 500 --json mergeStateStatus --jq 'group_by(.mergeStateStatus)[] | {state: .[0].mergeStateStatus, n: length}'
 gh pr list --state merged --limit 5 --json number,mergedAt     # something is landing
-gh pr list --json number,isDraft                               # drafts are the normal case
+gh pr list --limit 500 --json number,isDraft                   # drafts are the normal case
 ```
 
 `BEHIND` in bulk is this lesson. `DIRTY` is a real conflict: `pr-conflict-from-mid-flight-merges`. Two other causes look the same. A required check whose workflow has a path filter and never started stays pending for ever (`gh pr checks <n>` names it). A stacked pull request is behind its own base, not main. If a draft's run still takes the full time, the condition is not on the job that costs the money.
@@ -56,7 +56,7 @@ Once drafts are ready, batch them and test the batch head once (lessons 3 and 7)
 
 ```bash
 git fetch origin main --quiet
-git merge-tree --write-tree origin/main HEAD >/dev/null; echo "exit=$?"    # 0 clean, 1 conflict, anything else: it did not run
+git merge-tree --write-tree origin/main HEAD >/dev/null; echo "exit=$?"    # 0 clean, 1 conflict; an error line or anything else: it did not run
 gh api "repos/<owner>/<repo>/actions/runs?head_sha=<full 40-character sha>" --jq '.total_count, .workflow_runs[0].created_at'
 git log -1 --format=%cI origin/main     # a newest run older than this is from before main moved
 ```

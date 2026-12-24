@@ -54,22 +54,26 @@ incomplete — it tells you the 5 things it meant to do, not necessarily everyth
 2. **Name schema fields as proposals, not mandates.** `recommended_steps` /
    `proposed_plan` / `would_provision`, never `this_session_plan` / `deploy_steps` /
    `what_was_provisioned`. The verb tense in the field name steers the agent.
-3. **Prefer a non-mutating `agentType` for pure-decision work** (e.g. `Explore`, which
-   lacks Edit/Write) when the agent only needs to read + reason.
+3. **Prefer an `agentType` without Bash for pure-decision work** when the agent only needs
+   to read + reason. `Explore` lacks Edit/Write but has Bash, so it can still change
+   cloud resources and git: it needs step 1 too.
 4. **When overstep is suspected, BOUND it — don't trust the self-report.** Read the
-   agent's transcript jsonl and enumerate every Bash command it actually ran:
+   agent's transcript jsonl and enumerate every Bash command it actually ran (file edits
+   and MCP calls are other tool names; look for those too):
    ```sh
-   WF=<session>/subagents/workflows/<run-id>
+   WF="<session>/subagents/workflows/<run-id>"
    python3 - "$WF" <<'PY'
    import json,glob,sys
-   for f in glob.glob(sys.argv[1]+"/agent-*.jsonl"):
+   files=glob.glob(glob.escape(sys.argv[1])+"/agent-*.jsonl")
+   if not files: sys.exit("NO TRANSCRIPTS FOUND, nothing was checked")
+   for f in files:
        for line in open(f):
            try: o=json.loads(line)
            except: continue
            def walk(x):
                if isinstance(x,dict):
                    if x.get("type")=="tool_use" and x.get("name")=="Bash":
-                       print(x.get("input",{}).get("command","")[:200])
+                       print(x.get("input",{}).get("command",""))
                    for v in x.values(): walk(v)
                elif isinstance(x,list):
                    for v in x: walk(v)
@@ -77,7 +81,8 @@ incomplete — it tells you the 5 things it meant to do, not necessarily everyth
    PY
    ```
    Then grep THOSE extracted commands (not the raw jsonl — prose mentions "DELETE"/"DROP"
-   in reasoning) for `bq rm`, `DROP`, `DELETE FROM`, `TRUNCATE`, `gcloud … delete`,
+   in reasoning) for `bq rm`/`mk`/`load`, `CREATE`, `INSERT`, `MERGE`, `UPDATE`, `DROP`,
+   `DELETE FROM`, `TRUNCATE`, `gcloud … create/update/deploy/delete`, `git commit`/`push`,
    `add-iam-policy`, `set-iam-policy`, and for any object IDs (transfer configs,
    datasets) beyond the ones it reported. Confirm it did ONLY what it claimed.
 5. **Then decide disposition deliberately** (and, for live infra, surface it to the

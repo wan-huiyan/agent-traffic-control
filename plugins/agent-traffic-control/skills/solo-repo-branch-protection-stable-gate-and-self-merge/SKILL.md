@@ -43,8 +43,10 @@ satisfies it. If you require `test (20)`/`test (22)` directly, then changing the
 (drop 20, add 24) silently orphans the required context and **deadlocks all merges**.
 
 Fix: add a stable **aggregation gate job** and require only it. `if: always()` +
-checking `needs.test.result` makes it FAIL (not skip) when any matrix leg fails — a
-*skipped* required check would itself deadlock merges.
+checking `needs.test.result` makes it run and FAIL when any matrix leg fails. Without
+`if: always()` the gate job is skipped, and GitHub reports a skipped job as Success, so
+failing tests could merge. A whole *workflow* skipped by a path or branch filter is the
+other case: its check stays Pending and blocks the merge, so do not filter this one.
 
 ```yaml
   test-gate:
@@ -82,8 +84,15 @@ never grants a merge. Do not cite it as the reason self-merge works.
 
 ### Apply it
 
+The PUT replaces any protection `main` already has, so read that first and carry over what
+you want to keep (404 means there is none):
+
 ```bash
-cat > /tmp/protection.json <<'EOF'
+gh api repos/<owner>/<repo>/branches/main/protection
+```
+
+```bash
+gh api -X PUT repos/<owner>/<repo>/branches/main/protection --input - <<'EOF'
 {
   "required_status_checks": { "strict": true, "contexts": ["test-gate"] },
   "enforce_admins": true,
@@ -91,7 +100,6 @@ cat > /tmp/protection.json <<'EOF'
   "restrictions": null
 }
 EOF
-gh api -X PUT repos/<owner>/<repo>/branches/main/protection --input /tmp/protection.json
 ```
 Needs `repo` scope (`gh auth status`). Pair with a local `.githooks/pre-push` that runs
 the suite for fast local failure — protection is the authoritative gate, the hook is the
@@ -103,20 +111,27 @@ fast layer.
 # config active
 gh api repos/<owner>/<repo>/branches/main/protection \
   --jq '{checks:.required_status_checks.contexts, admins:.enforce_admins.enabled, pr:.required_pull_request_reviews.required_approving_review_count}'
-# direct push REJECTED (use --no-verify to bypass local hook and test the SERVER)
-git commit --allow-empty -m probe && git push --no-verify origin main   # → GH006, "must be made through a pull request"
-git reset --hard HEAD~1
-# happy path still works: branch → gh pr create → wait test-gate → gh pr merge --squash --delete-branch
+# direct push REJECTED (--no-verify skips the local hook, so this tests the SERVER)
+# The probe is an empty commit on top of origin/main. Your branch, index and files are not touched.
+git fetch origin main &&
+probe=$(git commit-tree "origin/main^{tree}" -p origin/main -m "protection probe [skip ci]") &&
+git push --no-verify origin "${probe}:refs/heads/main"   # → GH006, "must be made through a pull request"
+# happy path still works: branch → gh pr create → wait for test-gate → gh pr merge --squash
 ```
 Expected rejection: `remote: error: GH006: Protected branch update failed ... Changes
 must be made through a pull request. ... Required status check "test-gate" is expected.`
+
+If the push succeeds, protection is off and `main` has one extra commit that changes no file.
+Leave that commit there (no force push), and check the branch name and the settings above.
 
 ## Notes
 
 - **Emergency lift** (don't get locked out if CI itself breaks): `gh api -X DELETE
   repos/<owner>/<repo>/branches/main/protection`, or PUT with `enforce_admins:false` to
-  keep an admin bypass. You own the repo, so this state is always recoverable.
-- `strict: true` means a branch must be up to date with main before merge (rebase if stale).
+  keep an admin bypass. You own the repo, so this state is always recoverable. Run the PUT
+  above again as soon as CI works: until then `main` is open to any push.
+- `strict: true` means a branch must be up to date with main before merge. If it is
+  stale, `gh pr update-branch <num>` merges main in without a force push.
 - `gh pr create --fill` aborts if run from the wrong cwd / before the branch is detected;
   pass `--repo`/`--base`/`--head` explicitly.
 - To fan out across many solo repos, script the PUT per repo after confirming each has a
@@ -124,9 +139,6 @@ must be made through a pull request. ... Required status check "test-gate" is ex
   `claude-ecosystem-hygiene` marketplace rather than this one.
 
 ## Related skills in this toolkit
-
-Most are hidden from the skill list (`disable-model-invocation: true`), so the Skill tool
-refuses them: open the file with Read when one matches what you are looking at.
 
 - [references/deploy-after-ci-fork-trap.md](references/deploy-after-ci-fork-trap.md) — a deploy gated on `on: workflow_run` and a branch name can be escalated from a fork PR
 - [`deploy-from-stale-worktree-silent-rollback`](../deploy-from-stale-worktree-silent-rollback/SKILL.md) — the PR merged and CI is green but production never got it — a deploy gate label was missing
@@ -139,7 +151,7 @@ resident in context on every turn, so a cross-link there costs budget on every
 turn and buys nothing -- a user never types another skill's name. They belong
 here, where the model reads them once retrieval has already succeeded.
 
-- [`gh-pr-merge-worktree-checkout-trap`](../gh-pr-merge-worktree-checkout-trap/SKILL.md) — also covers `gh pr merge` refusing with conflict advice when a check is pending
+- [`gh-pr-merge-worktree-checkout-trap`](../gh-pr-merge-worktree-checkout-trap/SKILL.md) (hidden from the skill list: open the file with Read) — also covers `gh pr merge` refusing with conflict advice when a check is pending
 - [`control-tower`](../control-tower/SKILL.md) — once the required check is an aggregation context, a repo that reds it on purpose (on a draft, say) makes `gh pr checks` exit non-zero on a healthy pull request, so a background waiter keyed on the exit status reports a failure that is not there
 
 ## Also covers

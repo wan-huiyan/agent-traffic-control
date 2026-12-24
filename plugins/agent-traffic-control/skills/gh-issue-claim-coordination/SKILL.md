@@ -69,10 +69,11 @@ Sessions crash, get cancelled, get forgotten. Without a sweep, a stale `wip` lab
 
 **Default rule:** a claim is stale if `updatedAt` is more than **24 hours** old AND no PR is linked. Adjust the window to your workflow.
 
-Find candidates:
+Find candidates. The command tests only the age, so look for a pull request too, for each one it
+lists: `gh pr list --state all --search <N>`.
 
 ```bash
-gh issue list --label wip --state open \
+gh issue list --label wip --state open --limit 200 \
   --json number,title,assignees,updatedAt,url \
   --jq '.[] | select((now - (.updatedAt | fromdateiso8601)) > 86400)'
 ```
@@ -155,7 +156,7 @@ If your PR only addresses **part** of an issue (`Addresses Part 1.3 of #500` rat
 - Do **not** remove yourself as assignee.
 - The claim continues until **all** in-scope parts ship.
 
-GitHub's closing-keyword parser can auto-close the parent issue on a partial PR if the wording drifts (e.g. `Closes Part 1 of #500` will close #500 wholesale). Write "Addresses Part X of #N", with no closing keyword near `#N`.
+GitHub's closing-keyword parser can auto-close the parent issue on a partial PR if the wording drifts (e.g. `Closes #500 (part 1)` closes all of #500). Write "Addresses Part X of #N", with no closing keyword near `#N`.
 
 ## When NOT to use this skill
 
@@ -172,23 +173,17 @@ python3 "$C" claim 123             # 0 go ahead, 3 stop, 2 could not tell
 python3 "$C" release 123           # your own claim, after the merge
 python3 "$C" release 123 --force   # someone else's, only when the user says so
 
-gh issue list --label wip --state open --json number,title,assignees,updatedAt,url \
+gh issue list --label wip --state open --limit 200 --json number,title,assignees,updatedAt,url \
   --jq '.[] | select((now - (.updatedAt | fromdateiso8601)) > 86400)'
 ```
 
 ## Sister skills / memory entries
 
-- **`feedback_track_partial_batch_filings.md`** — different problem (knowing what YOU filed when a sandbox cancels mid-batch). This skill prevents the upstream collision; that one cleans up after a different failure mode.
-- **`feedback_coordination_framing_for_parallel_artifact_collisions.md`** — what to do AFTER two parallel artifacts have already collided. This skill prevents the collision; that one frames the recovery.
-- **`feedback_pr_partial_close_phrasing.md`** — keeps GitHub's closing-keyword parser from auto-closing on partial PRs. Pairs with the partial-scope guardrail above.
-- **`pr-conflict-from-mid-flight-merges`** — also covers rebase conflicts when parallel PRs collide on generated output files; its "tracker + site regen" worked example is this exact shape. Downstream of a missed claim; if this skill runs, that one fires less often.
+- [`pr-conflict-from-mid-flight-merges`](../pr-conflict-from-mid-flight-merges/SKILL.md) — also covers rebase conflicts when parallel PRs collide on generated output files; its "tracker + site regen" worked example is this exact shape. Downstream of a missed claim; if this skill runs, that one fires less often.
 
 ## Related skills in this toolkit
 
-Most are hidden from the skill list (`disable-model-invocation: true`), so the Skill tool
-refuses them: open the file with Read when one matches what you are looking at.
-
-- [`prep-pr-close-keyword-auto-closes-issue`](../prep-pr-close-keyword-auto-closes-issue/SKILL.md) — a prep/planning PR's `Closes #N` closed the issue before the work was done
+- [`prep-pr-close-keyword-auto-closes-issue`](../prep-pr-close-keyword-auto-closes-issue/SKILL.md) (hidden from the skill list: open the file with Read) — a prep/planning PR's `Closes #N` closed the issue before the work was done
 - [`control-tower`](../control-tower/SKILL.md) — the record that would have stopped you may exist, be correct, and sit on a branch `main` does not have. A session built work its owner had declined by name an hour earlier, because the ruling was unlanded. Search unmerged branches too, not just `main`
 
 ## Also covers

@@ -44,10 +44,10 @@ deploy until they have been re-verified. Its warning points back here. **Install
 
 ### 1. Find the worktree + leftover artifacts (cheap, do first)
 ```bash
-git -C <repo> worktree list                 # find the named worktree + its branch/HEAD
-ls <worktree>/tasks/ <worktree>/             # leftover plan (session_N_todo.md), baseline pngs
-git -C <code-repo> status -sb                # uncommitted WIP from the killed run
-git -C <code-repo> reflog -20                # what it did right before dying
+git -C "<repo>" worktree list               # find the named worktree + its branch/HEAD
+ls "<worktree>/tasks/" "<worktree>/"         # leftover plan (session_N_todo.md), baseline pngs
+git -C "<worktree>" status -sb               # uncommitted WIP from the killed run
+git -C "<worktree>" reflog -20               # what it did right before dying
 ```
 A leftover `tasks/session_N_todo.md` is gold — it's usually the killed session's (often advisor-vetted)
 plan with specific implementation notes. Read it FIRST; it may make transcript-mining optional.
@@ -64,12 +64,14 @@ ls -lt "$DIR"/*.jsonl                        # newest = most likely the killed s
 for f in "$DIR"/*.jsonl; do printf "%6s  %s\n" "$(wc -l < "$f")" "$(basename "$f")"; done
 ```
 The killed session is usually the **most-recently-modified** file; it's often abnormally SHORT (died
-early) or ends abruptly. Confirm by reading its tail (below).
+early) or ends abruptly. Confirm by reading its tail (below). If the file is still growing, the
+session is alive. A quiet file does not prove it is dead: ask the user before changing its worktree.
 
 ### 3. Mine it for the three things that matter
 Each JSONL line is a JSON object; `user` content is a string, `assistant` content an array of
 text/tool_use blocks. Extract with `jq` (don't read whole multi-MB files into context):
 ```bash
+f=~/.claude/projects/<encoded-worktree-path>/<the file you picked>.jsonl
 # user messages (decisions, instructions) — content is a STRING for type=="user"
 jq -rc 'select(.type=="user" and (.message.content|type=="string")) | .message.content' "$f" \
   | grep -viE 'system-reminder|tool_result'
@@ -105,20 +107,18 @@ before you act.
 - Inherited "done" items are re-verified, not assumed.
 
 ## Notes
-- **Recovery is the second-best outcome; being told is the first.** Install the
-  [`resume-gate`](../../hooks/resume-gate/) hook so the next killed subagent announces itself on
-  resume instead of waiting to be found. It also gates push/merge/deploy behind a human keypress
-  while anything is outstanding, which is the part that stops a partial result from shipping while
-  you are still deciding whether to run this procedure.
-- The dead session's worktree branch + uncommitted WIP may be reconcilable onto current main
-  (stash → checkout main → branch → pop) if its base has moved since.
+- **Recovery is the second-best outcome; being told is the first**, so install the
+  [`resume-gate`](../../hooks/resume-gate/) hook described above.
+- To move the dead session's work onto current main, commit it first, in its worktree and after
+  reading `git status --short`: `git switch -c wip/<name> && git add -A && git commit -m "WIP"`. Then
+  `git fetch origin && git switch --no-track -c <new-name> origin/main` and cherry-pick its commits.
+  Do not stash: plain `git stash` leaves untracked files out, and all worktrees share one stash list.
 - See also: `playwright-screenshot-hangs-on-infinite-animation` (a common session-killer),
   `claude-code-session-shipped-and-agent-labels-from-transcript` (extraction mechanics).
 
 ## Related skills in this toolkit
 
-Most are hidden from the skill list (`disable-model-invocation: true`), so the Skill tool
-refuses them: open the file with Read when one matches what you are looking at.
+The first is hidden from the skill list, so the Skill tool refuses it: open the file with Read.
 
 - [`synthetic-id-collision-rebase`](../synthetic-id-collision-rebase/SKILL.md) — two sessions picked the same handoff number because each only sees what merged on its own branch
 - [`verify-live-prod-before-shipping-superseded-fix`](../verify-live-prod-before-shipping-superseded-fix/SKILL.md) — a parallel session already shipped a different fix to the same live artefact while you were building yours

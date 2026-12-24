@@ -16,6 +16,8 @@ FAKE_GH = """#!/usr/bin/env bash
 case "$*" in
   *"-X DELETE"*) echo deleted >> "$LOG" ;;
   "pr merge"*)   exit "$MERGE_RC" ;;
+  *headRefOid*)  echo "$HEAD_SHA" ;;
+  "pr list"*)    echo "$OPEN_ON_IT" ;;
   *mergedAt*)    [ "$MERGED" = true ] && echo 2026-01-01T00:00:00Z || echo ;;
   *".merged"*)   echo "$MERGED" ;;
   "pr view"*)    echo docs/plan.md ;;
@@ -58,16 +60,45 @@ class Commands(unittest.TestCase):
         self.assertTrue(found, "no guarded delete found")
         return [re.sub(r"<[^<>\n]+>", "x", b) for b in found]
 
+    def branch_is_gone_after(self, script, merge_rc="0", merged="true", open_on_it="0", moved=False):
+        """Run the note's block in a clone whose origin is a local folder; the branch is called x."""
+        work = tempfile.mkdtemp(dir=self.tmp)
+
+        def git(*args, cwd=work):
+            return subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.com",
+                                   "-c", "core.hooksPath=/dev/null", *args],
+                                  cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+        git("init", "-q", "--bare", "origin.git")
+        git("clone", "-q", "origin.git", "clone")
+        clone = os.path.join(work, "clone")
+        git("commit", "-q", "--allow-empty", "-m", "merged", cwd=clone)
+        head = git("rev-parse", "HEAD", cwd=clone)
+        if moved:
+            git("commit", "-q", "--allow-empty", "-m", "pushed after the merge", cwd=clone)
+        git("push", "-q", "origin", "HEAD:refs/heads/x", cwd=clone)
+        self.run_bash("cd '%s'\n%s" % (clone, script), MERGE_RC=merge_rc, MERGED=merged,
+                      OPEN_ON_IT=open_on_it, HEAD_SHA=head)
+        deleted = os.path.exists(self.log) or not git("branch", "--list", "x", cwd=os.path.join(work, "origin.git"))
+        if os.path.exists(self.log):
+            os.remove(self.log)
+        return deleted
+
     def test_the_branch_is_kept_when_the_merge_did_not_happen(self):
         for script in self.guarded_deletes():
-            self.run_bash(script, MERGE_RC="1", MERGED="false")
-            self.assertFalse(os.path.exists(self.log), script)
+            self.assertFalse(self.branch_is_gone_after(script, merge_rc="1", merged="false"), script)
 
     def test_the_branch_is_deleted_once_the_pull_request_is_merged(self):
         for script in self.guarded_deletes():
-            self.run_bash(script, MERGE_RC="0", MERGED="true")
-            self.assertTrue(os.path.exists(self.log), script)
-            os.remove(self.log)
+            self.assertTrue(self.branch_is_gone_after(script), script)
+
+    def test_the_branch_is_kept_while_another_pull_request_is_based_on_it(self):
+        for script in self.guarded_deletes():
+            self.assertFalse(self.branch_is_gone_after(script, open_on_it="1"), script)
+
+    def test_the_branch_is_kept_when_somebody_pushed_after_the_merge(self):
+        for script in self.guarded_deletes():
+            self.assertFalse(self.branch_is_gone_after(script, moved=True), script)
 
     def test_the_lint_sample_does_not_run_the_pull_request_title(self):
         rel = "prep-pr-close-keyword-auto-closes-issue/"
@@ -103,7 +134,8 @@ class Commands(unittest.TestCase):
 
     def test_the_conflict_note_fetches_your_branch_before_resetting_to_it(self):
         text = "\n".join(fences("pr-conflict-from-mid-flight-merges/SKILL.md", "bash"))
-        reset = text.index("git reset --hard origin/<your-branch>")
+        self.assertNotIn("git reset --hard", text)
+        reset = text.index("git reset --keep origin/<your-branch>")
         self.assertRegex(text[:reset], r"git fetch origin main <your-branch>")
         # The fetch moves the ref the lease compares with, so commits only the PR has must be looked for.
         rebase = text.index("git rebase origin/main")

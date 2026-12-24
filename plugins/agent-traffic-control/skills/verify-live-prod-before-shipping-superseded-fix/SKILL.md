@@ -88,14 +88,14 @@ recommendation is stale unless they reconcile that new commit.
 ### Pin the base, and diff it before you publish the verdict
 
 ```bash
-# At assessment START — record this in the notes, not just in a shell variable:
-BASE=$(git rev-parse origin/main)
+# At assessment START: write this SHA in the notes. A shell variable is gone in the next shell.
+git fetch origin main && git rev-parse origin/main
 
 # ...the fan-out runs...
 
 # IMMEDIATELY before the verdict is written down:
-git fetch origin main
-git log --oneline "$BASE"..origin/main     # empty ⇒ the verdict still stands
+git fetch origin main && git log --oneline <that SHA>..origin/main && echo "checked"
+# only "checked" ⇒ the verdict still stands; no "checked" ⇒ the check did not run
 ```
 
 Anything that comes back is a commit your conclusion has never seen. Re-check the claims
@@ -138,11 +138,13 @@ without conflicts, the approved one. Those rules pick the easier merge, not the 
 diffs before you choose:
 
 ```bash
+d=$(mktemp -d)                 # outside the repo, so no commit picks the diffs up
 for n in <A> <B>; do
   gh pr view $n --json number,state,mergeable,mergeStateStatus,createdAt,additions,deletions
-  gh pr diff $n > pr-$n.diff
+  gh pr diff $n > "$d/pr-$n.diff"
 done
-grep -nE '^\+.*(def |function |func |except|catch|WARN|ERROR|validate|check)' pr-<A>.diff pr-<B>.diff
+ls -l "$d"                    # two files, neither empty
+grep -nE '^\+.*(def |function |func |except|catch|WARN|ERROR|validate|check)' "$d"/pr-*.diff
 ```
 
 - The note's facts may be old. If one has already merged, there is nothing to choose.

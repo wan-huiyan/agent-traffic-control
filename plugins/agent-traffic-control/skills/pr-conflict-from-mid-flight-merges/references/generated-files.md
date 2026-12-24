@@ -24,10 +24,9 @@ Examples: a site or roadmap built by a script, an API client built from a spec, 
    ```bash
    git add <source>
    git checkout --theirs -- <output files>     # either side will do
-   <generator command>
-   git add <output files>
-   git grep -nE '^(<<<<<<<|>>>>>>>)' ; git status
-   git commit                                  # or: git rebase --continue
+   <generator command> && git add <output files>
+   git status
+   git grep -nE '^(<<<<<<<|>>>>>>>)' -- :/ || git commit    # commits only if no marker is left; in a rebase: git rebase --continue
    ```
 
    In a rebase the names swap: `--ours` is main and `--theirs` is your own commit.

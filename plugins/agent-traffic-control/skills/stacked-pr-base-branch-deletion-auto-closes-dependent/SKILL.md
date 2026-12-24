@@ -15,7 +15,7 @@ first_step: "Open a new pull request from the same head branch against `main`."
 
 ## When to reach for this
 
-Recover from the trap where deleting a base PR's branch auto-closes any open dependent stacked PR, and the closed PR cannot be reopened or retargeted. Use when: (1) you set up a stacked PR pair (PR2's `base` field = PR1's branch instead of `main`), (2) you merged PR1 via squash, (3) PR1's remote branch got deleted — via ANY route: `gh pr merge <N> --squash --delete-branch`, `gh api -X DELETE refs/heads/<branch>`, or `gh pr merge` followed by separate branch cleanup — (4) the dependent PR2 is now reported as `state: CLOSED` even though you never closed it, (5) `gh pr reopen N` fails with `Could not open the pull request`, (6) `gh pr edit N --base main` fails with `Cannot change the base branch of a closed pull request`. The only recovery for the stacked-PR case is to open a fresh PR from the same head branch with base=main. **v1.2.0 (2026-05-19) adds the recoverable single-PR variant**: if the deleted branch was the HEAD of a single, in-flight, NEVER-MERGED PR (e.g. user deleted the branch after a failed merge attempt that returned `GraphQL: Pull Request is not mergeable` because `mergeable: UNKNOWN`), the PR closes with `mergedAt: null, mergeCommit: null` and is RECOVERABLE via `git push origin <branch>` + `gh pr reopen <N>` — no fresh PR needed. Root-cause prevention: never `gh api -X DELETE` a branch until `gh pr view <N> --json state` reports exactly `MERGED`. Sister skill to `gh-pr-merge-worktree-checkout-trap` (one upstream cause).
+Recover from the trap where deleting a base PR's branch auto-closes any open dependent stacked PR, and the closed PR cannot be reopened or retargeted. Use when: (1) you set up a stacked PR pair (PR2's `base` field = PR1's branch instead of `main`), (2) you merged PR1 via squash, (3) PR1's remote branch got deleted — via ANY route: `gh pr merge <N> --squash --delete-branch`, `gh api -X DELETE refs/heads/<branch>`, or `gh pr merge` followed by separate branch cleanup — (4) the dependent PR2 is now reported as `state: CLOSED` even though you never closed it, (5) `gh pr reopen N` fails with `Could not open the pull request`, (6) `gh pr edit N --base main` fails with `Cannot change the base branch of a closed pull request`. The only recovery for the stacked-PR case is to open a fresh PR from the same head branch with base=main. **v1.2.0 (2026-05-19) adds the recoverable single-PR variant**: if the deleted branch was the HEAD of a single, in-flight, NEVER-MERGED PR (e.g. user deleted the branch after a failed merge attempt that returned `GraphQL: Pull Request is not mergeable` because `mergeable: UNKNOWN`), the PR closes with `mergedAt: null, mergeCommit: null` and is RECOVERABLE by pushing the branch back + `gh pr reopen <N>` — no fresh PR needed. Root-cause prevention: never delete a branch until its own pull request reads exactly `MERGED` and no open pull request uses it as its base. Sister skill to `gh-pr-merge-worktree-checkout-trap` (one upstream cause).
 
 ## Problem
 
@@ -97,8 +97,9 @@ against `main`:
 ```bash
 # 1. Verify the head branch still exists with your work
 git fetch origin
-git ls-remote origin refs/heads/feature-pr2
-# should print a SHA — your work survives on the remote branch
+git ls-remote --exit-code origin refs/heads/feature-pr2
+# must print a SHA: your work is still on the remote branch. Prints nothing? Stop, and
+# restore it first with step 1 of the variant below (use the dead PR's number).
 
 # 2. (Optional) Verify HEAD diff against main is what you expect
 git log origin/main..origin/feature-pr2 --oneline | head
@@ -110,9 +111,8 @@ gh pr create \
   --head feature-pr2 \
   --title "feat(...): same title as the dead PR" \
   --body "$(cat <<'EOF'
-Replaces #<DEAD_PR_NUMBER> (auto-closed when PR1's base branch was deleted
-post-merge — GitHub couldn't auto-retarget). Same diff, now based on main
-directly.
+Replaces #<DEAD_PR_NUMBER> (auto-closed when PR1's branch was deleted
+post-merge — GitHub couldn't auto-retarget). Now based on main directly.
 
 [... rest of original body ...]
 
@@ -121,9 +121,22 @@ https://github.com/<owner>/<repo>/pull/<DEAD_PR_NUMBER>#issuecomment-<ID>
 EOF
 )"
 
-# 4. Squash-merge the new PR as usual
-gh pr merge <NEW_PR> --squash
+# 4. Merge main into it. Until then its diff also shows PR1's changes, because
+#    PR1 was squashed. This adds a merge commit; it is not a force push.
+gh pr update-branch <NEW_PR>
+
+# 5. Read the diff: only PR2's work should be in it
+gh pr diff <NEW_PR>
 ```
+
+When the diff is right and the checks for the newest commit have started:
+
+```bash
+gh pr checks <NEW_PR> --watch && gh pr merge <NEW_PR> --squash
+```
+
+If step 4 reports a conflict, run `git merge origin/main` in a clean checkout of `feature-pr2`,
+resolve it there, and push.
 
 Reviews and comments on the dead PR are NOT auto-migrated. Leave a comment
 on the new PR that links to the dead PR's review thread so the audit trail
@@ -156,9 +169,12 @@ Recipe:
 gh pr view <N> --json state,mergedAt,mergeCommit
 # {"state": "CLOSED", "mergedAt": null, "mergeCommit": null}
 
-# 1. Re-push the local branch (it's still in your worktree)
-git push origin <branch>
-# remote: ... * [new branch] <branch> -> <branch>
+# 1. Put the branch back at the PR's last commit. GitHub keeps that commit under
+#    refs/pull/<N>/head; your local branch can be older. If the branch exists again
+#    with newer commits, the push is refused.
+git fetch origin refs/pull/<N>/head &&
+git push origin FETCH_HEAD:refs/heads/<branch>
+#  * [new branch]  FETCH_HEAD -> <branch>
 
 # 2. Reopen the PR — this works because PR was closed-not-merged
 gh pr reopen <N>
@@ -169,8 +185,8 @@ sleep 5
 gh pr view <N> --json mergeable,mergeStateStatus
 # {"mergeStateStatus": "CLEAN", "mergeable": "MERGEABLE"}
 
-# 4. Now merge normally
-gh pr merge <N> --squash --subject "..." --body "..."
+# 4. Only if it says MERGEABLE: merge once the checks are green
+gh pr checks <N> --watch && gh pr merge <N> --squash --subject "..." --body "..."
 ```
 
 The PR's full history (commits, comments, reviews, labels) survives the
@@ -180,33 +196,39 @@ close-and-reopen cycle intact. No need to create a fresh PR.
 on a branch until `gh pr view <N> --json state` reports `MERGED` (not
 `OPEN`, not `CLOSED`, not `UNKNOWN`).** A failed merge attempt that
 returns `mergeable: UNKNOWN` is GitHub still computing — wait, retry the
-merge, don't take recovery actions yet. Quick check:
-
-```bash
-gh pr view <N> --json state --jq .state   # must be exactly "MERGED"
-```
-
-Then and only then is the branch safe to delete.
+merge, don't take recovery actions yet. `MERGED` is needed but not enough: use the
+check below.
 
 ## Prevention (recommended workflow)
+
+**Delete a branch only through this check.** It deletes only if the branch's own pull request is
+merged, no open pull request uses the branch as its base, and nobody pushed to it after the merge
+(git then says `stale info` and refuses; it says the same if the branch is already gone, so look with
+`git ls-remote origin refs/heads/<branch>`):
+
+```bash
+b=<branch to delete>; n=<its pull request>
+sha=$(gh pr view "$n" --json state,headRefOid --jq 'select(.state == "MERGED") | .headRefOid')
+deps=$(gh pr list --state open --base "$b" --json number --jq length)
+if [ -n "$sha" ] && [ "$deps" = 0 ]; then
+  git push --force-with-lease="refs/heads/${b}:${sha}" origin ":refs/heads/${b}"
+else
+  echo "KEEP $b: not merged, still a base, or gh could not tell"
+fi
+```
 
 Pick ONE of these patterns when working with stacked PRs + worktrees:
 
 ### Pattern A — Merge from the top down
 
 While PR1 is still open, merge PR2 into PR1's branch, then merge PR1 into
-`main`. PR1 now carries both changes, so review it as one. Clean up only when
-both read `MERGED`:
-
-```bash
-gh api -X DELETE repos/<owner>/<repo>/git/refs/heads/feature-pr1
-gh api -X DELETE repos/<owner>/<repo>/git/refs/heads/feature-pr2
-```
+`main`. PR1 now carries both changes, so review it as one. When both read
+`MERGED`, run the check above for `feature-pr1` and then for `feature-pr2`.
 
 **Not after PR1 has merged.** A pull request merges into its base. If PR1 is
 already in `main` and PR2 still has `base: feature-pr1`, merging PR2 puts its
 work on the old branch: it reads `MERGED` and `main` never gets it. Use
-Pattern B then. (Until 1.3.0 this page recommended that order; it was wrong.)
+Pattern B then.
 
 ### Pattern B — Retarget PR2 to main BEFORE deleting PR1's branch
 
@@ -214,18 +236,19 @@ The usual choice, and the only one once PR1 has merged:
 
 ```bash
 # 1. Squash-merge PR1
-gh pr merge <PR1> --squash
+gh pr checks <PR1> --watch && gh pr merge <PR1> --squash
 
-# 2. Retarget PR2 to main (works because PR2 is still OPEN at this point)
-gh pr edit <PR2> --base main
-
-# 3. NOW it's safe to delete PR1's branch
-gh api -X DELETE repos/<owner>/<repo>/git/refs/heads/feature-pr1
+# 2. Only when PR1 reads MERGED: retarget PR2 (works because PR2 is still OPEN at
+#    this point), then merge main into it. Until then its diff also shows PR1's
+#    changes. Do the same for any other PR based on feature-pr1.
+[ "$(gh pr view <PR1> --json state --jq .state)" = MERGED ] &&
+  gh pr edit <PR2> --base main &&
+  gh pr update-branch <PR2>
 ```
 
-The retarget rebases PR2's diff against `main` (which now contains PR1's
-squash). PR2 may then need a manual rebase or merge of `main` to resolve
-conflicts, but the PR stays open and reviewable throughout.
+Then run the check above for `feature-pr1`. If `update-branch` reports a conflict, merge
+`origin/main` into PR2's branch in a clean checkout, resolve it and push; the PR stays open and
+reviewable throughout.
 
 ## Verification
 
@@ -240,7 +263,7 @@ gh pr view <DEAD_PR> --json state,mergedAt
 gh pr view <NEW_PR> --json state,baseRefName,headRefName
 # {"state":"OPEN","baseRefName":"main","headRefName":"feature-pr2"}
 
-# New PR's diff matches what you intended (no PR1 commits leaked back in)
+# New PR's diff matches what you intended (none of PR1's changes in it)
 gh pr diff <NEW_PR> | head -50
 ```
 
@@ -256,13 +279,11 @@ gh pr diff <NEW_PR> | head -50
   default branch instead of closing them. **Every other deletion route
   triggers the close cascade**, including `gh pr merge <N> --delete-branch`
   (the normal CLI merge-and-cleanup flow) and `gh api -X DELETE refs/heads/<branch>`.
-  Earlier versions of this skill suggested `gh pr merge --delete-branch`
-  was safe — that's wrong; it routes through the same Git Refs API
-  deletion and triggers the cascade. The UI button is the sole exception
+  The UI button is the sole exception
   because it goes through a different code path that does the retarget
   before the delete.
 - **GitHub does NOT silently reopen** dependent PRs even if you re-create
-  the deleted ref afterwards (`gh api -X PUT refs/heads/feature-pr1`). The
+  the deleted ref afterwards. The
   closed state is sticky.
 - **Sister skill — upstream cause:** `gh-pr-merge-worktree-checkout-trap`
   documents why operators reach for `gh api -X DELETE` in the first place
@@ -270,7 +291,7 @@ gh pr diff <NEW_PR> | head -50
   has `main` checked out). That skill says "the merge succeeded; verify
   state=MERGED and move on" — this skill extends that advice with: if you
   also need to clean up the branch AND a stacked PR depends on it, follow
-  Pattern A or B above instead of using the API delete directly.
+  Pattern A or B above and its check instead of using the API delete directly.
 - **Sister skill — different problem:** `verify-a-squash-merge-by-content-not-lineage`
   also covers commits pushed after PR squash-merge — different failure mode
   (stranded commits vs auto-closed PR).
@@ -325,8 +346,7 @@ Sequence that hit the trap:
 **Why this case matters:** the earlier `2026-05-08 chatbox` example
 established the trap for the `gh api -X DELETE` route only. This case
 proves the trap fires for `gh pr merge --delete-branch` too — the
-"normal" CLI flow. The skill's trigger conditions were updated in v1.1.0
-to reflect this.
+"normal" CLI flow.
 
 Total recovery time: ~3 minutes (no worktree-checkout-trap to untangle
 first; just rebase + new PR).
@@ -351,10 +371,12 @@ request below it, so findings land on the wrong author.
 
 ```bash
 gh pr list --state open --json number,headRefName,baseRefName     # is it really a stack?
+d=$(mktemp -d)                                                    # outside the repo, so no commit picks these up
 for n in <bottom> <middle> <top>; do
-  gh pr diff $n > pr-$n.diff                                      # already uses the declared base
-  gh pr view $n --json baseRefName,body > pr-$n.json              # what the author meant
+  gh pr diff $n > "$d/pr-$n.diff"                                 # already uses the declared base
+  gh pr view $n --json baseRefName,body > "$d/pr-$n.json"         # what the author meant
 done
+ls -l "$d"                                                        # an empty file means gh failed
 ```
 
 - In the prompt, name the base of each diff ("#58, on top of #57's branch"), so that nobody reports code

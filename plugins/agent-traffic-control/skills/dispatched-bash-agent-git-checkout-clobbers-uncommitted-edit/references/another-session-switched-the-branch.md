@@ -15,10 +15,13 @@ git status --short                   # files you do not recognise are the other 
 ## Move out
 
 1. `git worktree add <folder outside the repo> <your-branch>`: your existing branch, not a new one.
-2. Copy your new, untracked files there. Make your edits to tracked files again there; the text of a
-   lost edit is still in your conversation.
-3. In the shared folder, put back only the files you changed and remove only the untracked files you
-   have already copied. Leave the rest: it belongs to the other session.
+2. Copy your new, untracked files there. Make your edits to tracked files again there, from
+   `git diff HEAD -- <file>` in the shared folder (with `HEAD` it also shows staged edits) or from your
+   conversation.
+3. In the shared folder, run `git restore --staged --worktree -- <file>` only where `git diff HEAD -- <file>`
+   shows nothing but your own lines, already in your worktree. Without `--staged`, an edit you had staged goes
+   into the other session's next commit. Remove only the untracked files you have already copied.
+   Leave the rest: it belongs to the other session.
 4. Continue in the worktree (`EnterWorktree` accepts a `path`), and commit early.
 
 Check: `git worktree list` shows your worktree on your branch, the tests pass there, and the shared
@@ -31,23 +34,25 @@ the agents yourself, the check to run beforehand is in
 ## `Unable to create '.../index.lock': File exists`
 
 In a shared folder this lock is often left by a git command that was killed, and it stops every
-session there. Before you remove it, both checks must hold:
+session there. Before you remove it, check its age and every running git command:
 
 ```bash
 lock="$(git rev-parse --git-path index.lock)"
-python3 -c "import os,sys,time;print(round(time.time()-os.path.getmtime(sys.argv[1])),'s old,',os.path.getsize(sys.argv[1]),'bytes')" "$lock"
-ps -axo pid,etime,args | grep -E '[g]it (commit|add|push|merge|rebase|checkout|gc|maintenance)'
+python3 -c "import os,sys,time;print(round(time.time()-os.path.getmtime(sys.argv[1])),'s old')" "$lock"
+ps -axo pid=,etime=,args= | awk '/(^|[ \/])git( |$)/ && !/fsmonitor--daemon/' | cut -c1-200
 ```
 
-Minutes old, 0 bytes and no git process: remove the lock, then commit named paths. The other session
-may take the lock first, so try again a few times with a short pause. Removing a lock that a live git
-process holds can corrupt the index.
+The list can also show a shell or script that only mentions git; that is on purpose, so no live one is missed.
+Minutes old and no git command in this repo: `rm "$(git rev-parse --git-path index.lock)"`, that one
+file, then commit named paths. If you cannot tell which repo a listed command works in,
+`lsof -a -p <pid> -d cwd` shows its folder; if it is this one, wait. `lsof "$lock"` proves nothing:
+during a commit hook git keeps the lock with no file open. The other session may take the lock first, so try again a few times with a short pause.
+Removing a lock that a live git process holds can corrupt the index.
 
 ## Other things a shared checkout does to you
 
-- **`index.lock: File exists`.** Remove it only if it is stale: `lsof <lock>` prints nothing and the
-  file is old. If it keeps coming back, git's background maintenance is making it: run your writes as
-  `git -c gc.auto=0 -c maintenance.auto=false ...`.
+- **`index.lock: File exists` keeps coming back** after the steps above. Git's background maintenance
+  may be making it: run your writes as `git -c gc.auto=0 -c maintenance.auto=false ...`.
 - **A post-commit hook that works in the background** (look in `.git/hooks/post-commit` for `&` or
   `nohup`) races your next command: a sibling worktree says `fatal: unable to read <sha>`, or a rebase
   says it was rescheduled. It may also commit by itself. Stage named paths, do not amend, and

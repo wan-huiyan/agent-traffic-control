@@ -63,7 +63,7 @@ them. Handovers went wrong the same few ways, repeatedly:
 
 ### With helpers still running
 
-- **Tell every helper first**, before you write your own page: commit and push now, even unfinished and marked so; write one short note (goal, what is proved and what is a guess, what is left, tests to run, traps); start nothing new. Your page then links their notes instead of retelling them.
+- **Tell every helper first**, before you write your own page: turn the pull request back into a draft, then commit the files you name and push to your own branch, even unfinished and marked so; write one short note (goal, what is proved and what is a guess, what is left, tests to run, traps); start nothing new. Your page then links their notes instead of retelling them.
 - **Send the package as soon as it is usable**, then add dated sections at the end. A package waiting for its last note is lost if you are cut off.
 - **Get a written acceptance, then stop acting.** Messages cross: the successor may accept a plan for a step you have just done. Say which steps are already done ("already marked ready, do not repeat it"), and land, deploy or switch nothing afterwards.
 - **Move the timers too.** Scheduled checks and in-session loops end with you. Name each one, say it is now the successor's, and switch yours off. Restart any runner that must survive you as its own detached process, one copy only.
@@ -91,8 +91,8 @@ When you are the one inheriting: read the whole page, re-measure the "live right
 
 - A script copied out of the scratch folder may still import from it. Run the copy from its new place
   (`grep -nE '/tmp/|scratchpad|sys\.path' <copy>` finds the usual ties) before you call it saved.
-- An earlier run may already have made the handoff branch or pull request. Check
-  `git worktree list` and `gh pr list --head <branch>` before you make a second one.
+- An earlier run may already have made the handoff branch or pull request. Run `git fetch`, then check
+  `git branch -a --list '*<branch>'` and `gh pr list --state all --head <branch>` before you make a second one.
 
 ## See also
 
@@ -116,7 +116,8 @@ measured and wrote down somewhere else. What it read and understood is lost.
 3. **Do not start the code to have something to show.** Half a change without its author is worth less
    than two checked facts.
 4. **When the rest will not fit, stop and say so in three lists:** measured, not measured, not done. Say
-   what is in your worktree, or remove it if `git status --porcelain` is empty.
+   what is in your worktree, or remove it (plain `git worktree remove`, never `--force`) if every commit is
+   pushed and `git status --porcelain --ignored` is empty: ignored files are deleted without a warning.
 5. **Decline new work before you read it or claim anything.** "I cannot take this, I am out of budget, I
    have touched nothing" is reassigned in minutes. A claimed and abandoned task leaves a worktree, a claim
    and a branch for someone to check. The same answer holds for every later offer, however small.

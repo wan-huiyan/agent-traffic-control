@@ -34,7 +34,7 @@ If more open than merge, the queue grows no matter how hard anyone works. Say so
 grep -c "<old head sha>" <queue file>   # expect 0 after the rewrite
 ```
 
-A loop that opened the queue file once may never see an in-place edit. Only append to a live queue; to change anything else, stop the loop and rebuild the queue from the runner's own log. For a shared list that several writers add to, one marker file per item beats one list that everybody rewrites.
+A loop that opened the queue file once may never see an in-place edit. Only append to a live queue; to change anything else, stop the loop between submits and rebuild the queue from the runner's own log. For a shared list that several writers add to, one marker file per item beats one list that everybody rewrites.
 
 <a id="lesson-3"></a>
 
@@ -117,12 +117,12 @@ Wrap every `stat` and read of that folder in a timeout, and treat a timeout as "
 **How to check.**
 
 ```bash
-git fetch origin refs/heads/<their branch> && git rev-parse FETCH_HEAD 'FETCH_HEAD^{tree}'
+git fetch origin main && git fetch origin refs/heads/<their branch> && git rev-parse FETCH_HEAD 'FETCH_HEAD^{tree}'
 git merge-base --is-ancestor origin/main FETCH_HEAD && echo "contains main"
 git show FETCH_HEAD:<target file> | shasum -a 256
 ```
 
-All three must match what the peer stated. Then tell the peer the request number, and relay the result to it when it arrives.
+If a fetch fails, stop: nothing below it was checked. All three must match what the peer stated. Then tell the peer the request number, and relay the result to it when it arrives.
 
 <a id="lesson-41"></a>
 
@@ -161,5 +161,7 @@ Before the time limit, the number of local copies equals the number of units the
 **How to check.**
 
 ```bash
-grep -m1 -E "FAILED|ERROR |collected" <job>/test.log || echo "never reached a test: infrastructure"
+log="<job>/test.log"
+if [ -s "$log" ]; then grep -m1 -E "FAILED|ERROR |collected" "$log" || echo "never reached a test: infrastructure"
+else echo "no log: unknown, fetch it first"; fi
 ```

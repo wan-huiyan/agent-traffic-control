@@ -33,19 +33,22 @@ Do not use "the merge base equals `origin/main`" as the test. It is also true fo
 **The feature is not merged yet.** Take off everything the feature branch holds and put the rest on main:
 
 ```bash
-git rebase --onto origin/main <feature branch> <docs branch>
-git log origin/main..HEAD --oneline             # only your commits
+git fetch origin <docs branch> && git log --oneline <docs branch>..origin/<docs branch>   # must be empty: pushes you do not have
+git branch backup/<docs branch> <docs branch> \
+  && git rebase --onto origin/main <feature branch> <docs branch>
+git log origin/main..HEAD --oneline             # all of your commits and no others; one missing? take it from the backup
 git diff --name-only origin/main...HEAD
-git push --force-with-lease                     # refuses if somebody pushed since your last fetch
+git merge-base --is-ancestor origin/<docs branch> backup/<docs branch> \
+  && git push --force-with-lease origin <docs branch>   # no push means the pull request has commits you lack
 ```
 
-**The feature was already squash-merged.** A fresh branch is quicker:
+**The feature was already squash-merged.** A fresh branch is quicker. Pick the commits rather than copying whole files, which would undo newer edits on main:
 
 ```bash
-gh pr close <n> --comment "Closing: this branch was cut from the feature's old tip. Reopening clean."
-git switch -c <docs branch>-clean origin/main
-git checkout <docs branch> -- <each docs file>  # by name, nothing else
-git commit -m "docs: ..." && git push -u origin <docs branch>-clean
+git switch -c <docs branch>-clean origin/main \
+  && git cherry-pick <each docs commit, oldest first> \
+  && git push -u origin <docs branch>-clean \
+  && gh pr close <n> --comment "Closing: this branch was cut from the feature's old tip. Reopening clean."
 ```
 
 Then run the check again, and correct the pull request's description if it listed work that is no longer in it.

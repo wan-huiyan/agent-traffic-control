@@ -21,24 +21,25 @@ recovery below restores the entry.
 
 ## Then clean up
 
+Name only the files the pop touched: `git stash show -u --name-only <that id>` lists them. If one also
+holds your own uncommitted edits, copy it aside first.
+
 ```bash
-git status -s                          # what the pop changed
-git reset -q HEAD                      # unstage; also clears "both modified"
-git checkout -- <file1> <file2>        # only the files the pop touched
+git reset -q HEAD -- <file1> <file2>   # unstage; also clears "both modified"
+git checkout -- <file1> <file2>        # leave out the files the pop created
 ```
 
-If one of those files also held your own uncommitted edits, copy it aside first. New files the pop
-created stay untracked; remove them by name. Do not drop the entry: another session may want it.
+New files the pop created stay untracked; remove them by name. Do not drop the entry: another session
+may want it.
 
 ## Avoid it
 
 ```bash
-before=$(git rev-parse -q --verify refs/stash)
-git stash push -m "<why>"
-after=$(git rev-parse -q --verify refs/stash)
+git stash push -m "<why>"                    # "No local changes to save": stop, there is nothing to put back
+git rev-parse -q --verify refs/stash         # write this id down; a shell variable is gone in the next shell
 # ...the risky step...
-[ "$before" != "$after" ] && git stash pop       # pop only if something was saved
+git stash apply <the id you wrote down>      # by id: right even if another session stashed since
 ```
 
-Another session can push an entry in between, so with parallel sessions commit to a throwaway branch
-or copy the file instead.
+The entry stays in the list. To drop it, find its number with `git stash list --format='%gd %H'`. With
+parallel sessions it is safer to commit to a throwaway branch or copy the file instead.

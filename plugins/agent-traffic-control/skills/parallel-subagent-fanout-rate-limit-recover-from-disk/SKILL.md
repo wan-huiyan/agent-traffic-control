@@ -58,13 +58,15 @@ succeeded.
 - **To decide retries, CHECK DISK, not the agent return.** Enumerate the expected
   output paths; re-dispatch only the chunks whose files are **missing or empty**:
   ```bash
-  for n in $(seq -w 1 N); do
+  N=28   # how many you dispatched
+  for n in $(seq -w 1 "$N"); do
     f="out/.chunk_${n}.json"
     [ -f "$f" ] && [ -s "$f" ] || echo "MISSING $n"
   done
   ```
 - Make each subagent write to a **deterministic absolute path** (so this disk
-  check is possible) and validate the file parses before counting it done.
+  check is possible), in a new folder per run (an old file would count as done),
+  and validate the file parses before counting it done.
 - If the run is paused/resumed across sessions, commit the produced files (or
   rely on a persistent working dir) so the expensive partial work survives.
 
@@ -102,8 +104,8 @@ Recovery rules (same core + two additions):
 1. Check the expected output paths on disk; re-dispatch ONLY missing/stub files (<500 bytes).
 2. **Do not retry inside the limit window** — a re-dispatch before the reset dies at launch
    (~0 tokens, sub-second). Wait for the stated reset time, then re-dispatch.
-3. For WRITE-scoped agents (fixers editing files), also `git diff --stat` their target file:
-   a mid-stream stall usually happens in the READ phase (file untouched → clean re-dispatch),
+3. For WRITE-scoped agents (fixers editing files), also run `git status --short` and
+   `git log --oneline -3` where they worked (`git diff` misses new, staged and committed work): a mid-stream stall usually happens in the READ phase (file untouched → clean re-dispatch),
    but verify rather than assume. Sister skill: parallel-impl-agent-dies-mid-stream-verify-working-tree.
 
 ## Also covers

@@ -36,8 +36,8 @@ You opened a PR that adds an entry to an append-only register — `Item("cat7-7b
 Meanwhile, a parallel session — or a co-author, or your own work in another worktree — also picked the same ID. **Their PR merged first.** Now your PR is `mergeable: CONFLICTING / DIRTY`, and even after reading their version, the conflict isn't really about content alignment — it's that **the synthetic ID itself is taken**. A 3-way merge that "accepts both sides" produces two rows with identical IDs, which violates the file's primary key.
 
 This is a particularly nasty failure because:
-1. The conflict resolution `--theirs` keeps their entry under the ID you wanted; your work is silently dropped.
-2. The conflict resolution `--ours` overwrites their already-merged entry; your work shows up under their ID, blowing away their data.
+1. In a rebase, `--ours` is main: it keeps their entry under the ID you wanted, and your work is silently dropped.
+2. In a rebase, `--theirs` is your own commit: it overwrites their already-merged entry, and your work shows up under their ID. (In a `git merge` of main the two names swap.)
 3. The naive "merge both" appends two `cat7-7bg` rows; tooling that keys on the ID picks the first, hides the second.
 
 ## Context / Trigger Conditions
@@ -73,18 +73,18 @@ If you see your `Item("cat7-7bg", ...)` and their `Item("cat7-7bg", ...)` in the
 
 ```bash
 # For tracker/Item-style files
-grep -oE "cat7-7b[a-z]" docs/generate_roadmap_backlog.py | sort -u
+git show origin/main:docs/generate_roadmap_backlog.py | grep -oE "cat7-7b[a-z]" | sort -u
 # Pick the next letter alphabetically: if ..bj is taken, you take bk
 
 # For ADR files
-ls docs/decisions/ | grep -oE "^[0-9]{4}" | sort -u | tail -3
+git ls-tree --name-only origin/main:docs/decisions | grep -oE "^[0-9]{4}" | sort -u | tail -3
 # Pick max+1
 
 # For migrations
-ls db/migrations/ | grep -oE "^V[0-9]+" | sort -V | tail -3
+git ls-tree --name-only origin/main:db/migrations | grep -oE "^V[0-9]+" | sort -V | tail -3
 
 # For lessons.md
-grep -E "^## [0-9]+" .claude-memory/lessons.md | tail -3
+git show origin/main:.claude-memory/lessons.md | grep -oE "^## [0-9]+" | sort -k2 -n | tail -3
 # Pick max+1
 ```
 
@@ -96,11 +96,15 @@ The cleanest path is to reset to current main and cherry-pick only the substanti
 
 ```bash
 git rebase --abort                                      # back out of the conflict
-git reset --hard origin/main                            # clean slate
-git cherry-pick <your-substantive-commit-sha>           # the actual feature/doc work
+git log --oneline origin/main..HEAD                     # note the ids of the commits you will replay
+git branch backup/<branch> \
+  && git reset --keep origin/main \
+  && git cherry-pick <your-substantive-commit-sha>      # the actual feature/doc work
 # Now manually add the register entry under the NEW ID, regenerate derived artifacts
 # (site/index/openapi.json/etc.), commit as a fresh "tracker reroll" commit.
 ```
+
+The backup branch keeps every commit. `--keep` stops if the reset would overwrite an uncommitted edit; `--hard` would discard it. Commit such edits first.
 
 If your branch had multiple commits, cherry-pick each substantive commit, then add ONE final "tracker reroll" commit that puts the register entry under the new ID + regenerates derived artifacts.
 
@@ -118,9 +122,11 @@ git commit -m "chore(tracker): add <new-id> for <feature> (PR #N reroll)"
 ### Step 5 — Force-push and refresh the PR description
 
 ```bash
-git push --force-with-lease origin <branch>
+git merge-base --is-ancestor origin/<branch> backup/<branch> \
+  && git push --force-with-lease origin <branch>
+# --body replaces the whole description: paste the existing text in (gh pr view <N> --json body -q .body)
 gh pr edit <N> --body "$(cat <<'EOF'
-... existing summary ...
+<the existing text>
 
 ## Status — rebased <date>
 This branch was rebased onto origin/main after PR #<X> shipped <feature> and
@@ -131,15 +137,17 @@ EOF
 )"
 ```
 
-`--force-with-lease` (not `--force`) prevents stomping any push that another session may have made to your branch in the meantime.
+`--force-with-lease` (not `--force`) refuses if another session pushed to your branch since your last fetch. A fetch in between switches that protection off, so the first line checks that your backup holds everything on the pull request. If nothing is pushed, look at `git log backup/<branch>..origin/<branch>` and cherry-pick what is there.
 
 ### Step 6 — Verify and merge
 
 ```bash
 gh pr view <N> --json mergeable,mergeStateStatus
-# Expect: MERGEABLE / CLEAN
-gh pr merge <N> --squash --delete-branch
+# Expect: MERGEABLE / CLEAN. UNKNOWN: ask again in a few seconds
+test "$(gh pr view <N> --json mergeStateStatus -q .mergeStateStatus)" = "CLEAN" && gh pr merge <N> --squash
 ```
+
+Delete the branch afterwards, with the check in [`gh-pr-merge-worktree-checkout-trap`](../gh-pr-merge-worktree-checkout-trap/SKILL.md).
 
 ## Verification
 
@@ -189,7 +197,7 @@ try:
     ast.parse(src)
     print('OK')
 except SyntaxError as e:
-    print(f'SyntaxError at line {e.lineno}: {e.msg}')
+    print(f'SyntaxError at line {e.lineno}: {e.msg}'); sys.exit(1)
 "
 ```
 

@@ -43,6 +43,7 @@ git rev-parse 'HEAD^{tree}'   # same value before and after the review's fixes
 **How to check.** After the landing, read the runner's last lines. If it says "queue empty", count the deferred jobs. Then confirm no queue line still names a commit that lacks main:
 
 ```bash
+git fetch origin main   # with an old origin/main every job looks current; if this fails, stop
 git merge-base --is-ancestor origin/main <job commit> || echo "stale: <job commit>"
 ```
 
@@ -50,14 +51,14 @@ git merge-base --is-ancestor origin/main <job commit> || echo "stale: <job commi
 
 ### 21. A repo with no required checks merges before its checks finish
 
-**Rule.** Before you merge in a repo that has no required checks, wait until `gh pr checks <n>` shows nothing pending. Or turn on branch protection with a required check, so the wait is enforced.
+**Rule.** Before you merge in a repo that has no required checks, wait until `gh pr checks <n>` lists the checks and none is pending. Or turn on branch protection with a required check, so the wait is enforced.
 
 **Why.** `gh pr merge --auto` on such a repo merges at once, because nothing is required. The checks ran and passed afterwards, but nothing had made them a condition of the merge.
 
 **How to check.**
 
 ```bash
-gh pr checks <n>   # no line may say pending, and none may say fail
+gh pr checks <n>   # at least one line, none pending, none fail; no lines means no check has started
 gh api repos/<owner>/<repo>/branches/main/protection --jq '.required_status_checks.contexts'   # empty or an error means nothing is required
 ```
 
@@ -71,12 +72,23 @@ A check your repo keeps red on drafts is no exception: while it is red, no test 
 
 **Why.** The squash commit and the base's original commits are different history, so git sees the follow-up as changing the same lines twice. Test time spent on the stacked head is thrown away.
 
-**How to check.** Probe the follow-up against current main before you queue anything. If it conflicts, re-apply only its own commits onto main:
+**How to check.** Probe the follow-up against current main before you queue anything. If it conflicts, re-apply only its own commits onto main. The rebase rewrites the branch, so run it in that branch's own worktree and only if the branch is yours:
 
 ```bash
 git fetch origin
 git merge-tree --write-tree --name-only origin/main <follow-up head>; echo "exit=$?"
-git rebase --onto origin/main <old base head> <follow-up branch>   # carries over only the follow-up's own commits
+# only on exit=1. It stops if another branch is checked out, the tree is dirty, your copy differs from the forge's, or <old base head> is not in the branch
+b=<follow-up branch>; old=<old base head>
+[ "$(git branch --show-current)" = "$b" ] && [ -z "$(git status --porcelain)" ] && [ "$(git rev-parse "$b")" = "$(git rev-parse "origin/$b")" ] \
+  && git merge-base --is-ancestor "$old" "$b" && git branch "backup/$b" "$b" \
+  && git rebase --onto origin/main "$old" "$b"   # carries over only the follow-up's own commits
+git range-diff "$old..backup/$b" "origin/main..$b"
+```
+
+Read the last output: no commit may be missing. Only then push, which is refused if anyone pushed since the backup:
+
+```bash
+b=<follow-up branch>; git push --force-with-lease="${b}:backup/$b" origin "$b"
 ```
 
 See `stacked-pr-base-branch-deletion-auto-closes-dependent` for reviewing the stack while it is still stacked, and `pr-conflict-from-mid-flight-merges` for working out which commits are already on main under a different sha.
@@ -85,31 +97,35 @@ See `stacked-pr-base-branch-deletion-auto-closes-dependent` for reviewing the st
 
 ### 34. After a batch lands, close its members, and let a hook do it
 
-**Rule.** When a batch pull request is squash-merged, close every member pull request it carried, in the same sitting. Close a member only after checking that its current head is inside the batch's final head, that the batch's tree is exactly the commit that landed on main, and that nobody pushed to the member after the batch merged. Delete the member's branch only if your own agent family owns it. Because people forget this step, run it from a hook: after any merge or landing command, and at session start, sweep recently merged batches and close the members that pass all three checks. The hook never blocks, fails closed, and logs one line per decision.
+**Rule.** When a batch pull request is squash-merged, close every member pull request it carried, in the same sitting. Close a member only after checking that its current head is inside the batch's final head, that the batch's tree is exactly the commit that landed on main, and that nobody pushed to the member after the batch merged. Delete the member's branch only if your own agent family owns it and `gh pr list --base <branch>` shows no open pull request based on it. Because people forget this step, run it from a hook: after any merge or landing command, and at session start, sweep recently merged batches and close the members that pass all three checks. The hook never blocks, fails closed, and logs one line per decision.
 
 **Why.** A squash merge puts the batch's content on main, but none of the members' own commits reach main, so the forge leaves every member open (often as a draft). The queue then shows pull requests that are already live in production. A worktree clean-up that removes worktrees only once all their pull requests are merged or closed never removes the members' worktrees either. In one session five members of a production batch sat open after its deploy until the owner asked whether they had been cleaned up.
 
 **How to check.** For each member:
 
 ```bash
-git merge-base --is-ancestor <member head> <batch head> && echo "member is inside the batch"
-git diff --quiet '<batch head>^{tree}' '<squash commit>^{tree}' && echo "the batch tree is what landed"
-gh pr close <member> --comment "Landed inside batch #<batch>, squash commit <sha> on main."
+git fetch origin && git fetch origin refs/pull/<member>/head     # objects only; the head itself is read from the forge
+head=$(gh pr view <member> --json headRefOid --jq .headRefOid)   # its head now, so a push after the merge counts
+git merge-base --is-ancestor "$head" <batch head> \
+  && git diff --quiet '<batch head>^{tree}' '<squash commit>^{tree}' \
+  && git merge-base --is-ancestor <squash commit> origin/main \
+  && gh pr close <member> --comment "Landed inside batch #<batch>, squash commit <sha> on main." \
+  || echo "left open: #<member>"
 ```
 
-If the first or second check fails, or the member gained commits after the batch merged, leave it open and say why: that work did not land.
+If it says "left open", find out which check failed and say why: that work may not have landed.
 
 **When the batch branch is gone, or somebody else built it,** compare content. The batch's subject lists what was put in when it was built, and a member that kept committing afterwards is still named. "All its commits are older than the merge" proves nothing, and after a squash neither does a failed ancestry test. In one case a named member still had 261 added and 257 removed lines that never landed.
 
 ```bash
-B=$(git merge-base origin/main <member head>)
-git diff --name-only "$B" <member head> | while IFS= read -r f; do
-  [ "$(git rev-parse -q --verify <member head>:"$f")" = "$(git rev-parse -q --verify origin/main:"$f")" ] && echo "SAME      $f" || echo "DIFFERENT $f"
+m=<member head>; git fetch origin; B=$(git merge-base origin/main "$m") || echo "COULD NOT CHECK $m"
+git diff --no-renames --name-only -z "$B" "$m" | while IFS= read -r -d '' f; do
+  [ "$(git rev-parse -q --verify "${m}:$f")" = "$(git rev-parse -q --verify "origin/main:$f")" ] && echo "SAME      $f" || echo "DIFFERENT $f"
 done
 git show origin/main:<shared list file> | grep -c '<the member's own row id>'
 ```
 
-One difference is expected: the file every member appends to (tracker, changelog, index). Look for the member's own rows there instead. Work out which file that is from this batch, not from memory. Any other `DIFFERENT` file: read its diff before you close anything, because later work on main can also explain it. If work is stranded, rebase the member on main and land it alone. Run the check once on a member you know landed, so you have seen it say yes. To prevent it, freeze members before the batch is built, or write each member's head sha in the batch's description.
+No lines at all means the check did not run. One difference is expected: the file every member appends to (tracker, changelog, index). Look for the member's own rows there instead. Work out which file that is from this batch, not from memory. Any other `DIFFERENT` file: read its diff before you close anything, because later work on main can also explain it. If work is stranded, rebase the member on main and land it alone. Run the check once on a member you know landed, so you have seen it say yes. To prevent it, freeze members before the batch is built, or write each member's head sha in the batch's description.
 
 <a id="lesson-38"></a>
 
@@ -122,12 +138,14 @@ One difference is expected: the file every member appends to (tracker, changelog
 **How to check.** For each candidate, before you merge:
 
 ```bash
+git fetch origin
+for h in <candidate head> <in-flight batch head>; do git cat-file -e "$h^{commit}" || echo "COULD NOT CHECK: no commit $h"; done
 git merge-tree --write-tree --name-only origin/main <candidate head>; echo "exit=$?"
-comm -12 <(git diff --name-only origin/main...<candidate head> | sort) <(git diff --name-only origin/main...<in-flight batch head> | sort)
-gh pr list --state open --json number,autoMergeRequest --jq '.[] | select(.autoMergeRequest != null) | .number'   # armed auto-merges to hold
+comm -12 <(git diff --no-renames --name-only origin/main...<candidate head> | sort) <(git diff --no-renames --name-only origin/main...<in-flight batch head> | sort)
+gh pr list --state open --limit 500 --json number,autoMergeRequest --jq '.[] | select(.autoMergeRequest != null) | .number'   # armed auto-merges to hold
 ```
 
-Any file printed by the second command, with a run in flight, means the candidate waits. Lesson 76 says when a pass survives a merge of main.
+Any file printed by `comm`, with a run in flight, means the candidate waits; so does "COULD NOT CHECK". Lesson 76 says when a pass survives a merge of main.
 
 <a id="lesson-39"></a>
 
@@ -221,7 +239,7 @@ gh pr merge <n> --disable-auto                                # the weaker form,
 gh pr list --limit 500 --json number,isDraft,autoMergeRequest --jq '.[] | select(.autoMergeRequest != null and .isDraft == false) | .number'
 ```
 
-A held list says what enforces each line: "draft", "disarmed, agent stopped 14:02, read again 14:11", or "announced only: anything may merge this". Do not hold by deleting the branch: that closes the pull request. If it happened, restore the branch from the forge's own copy (`git fetch origin refs/pull/<n>/head`, then push `FETCH_HEAD` to the branch name) and reopen it. A clean-up that deletes branches must first see that the pull request merged, or it closes your held drafts.
+A held list says what enforces each line: "draft", "disarmed, agent stopped 14:02, read again 14:11", or "announced only: anything may merge this". Do not hold by deleting the branch: that closes the pull request. If it happened, restore the branch from the forge's own copy (`git fetch origin refs/pull/<n>/head && git push origin FETCH_HEAD:refs/heads/<branch name>`) and reopen it. A clean-up that deletes branches must first see that the pull request merged, or it closes your held drafts.
 
 <a id="lesson-76"></a>
 
@@ -236,9 +254,10 @@ A held list says what enforces each line: "draft", "disarmed, agent stopped 14:0
 ```bash
 git fetch origin
 git merge-tree --write-tree --name-only origin/main <branch>; echo "exit=$?"    # 0 clean; 1 conflicts, files listed
-expected=$(git merge-tree --write-tree origin/main <branch> | head -1)
-git switch <branch> && git merge --no-edit origin/main
-[ "$(git rev-parse 'HEAD^{tree}')" = "$expected" ] && echo "git's own merge"
+# only on exit=0, in the branch's own worktree with nothing uncommitted
+b=<branch>; expected=$(git merge-tree --write-tree origin/main "$b") \
+  && [ "$(git branch --show-current)" = "$b" ] && [ -z "$(git status --porcelain)" ] \
+  && git merge --no-edit origin/main && [ "$(git rev-parse 'HEAD^{tree}')" = "$expected" ] && echo "git's own merge"
 ```
 
 Do not edit, amend or squash that merge commit. Then read what your CI's own receipt check says: it decides, not this note. If a run is needed, write the conflicting file names in the pull request. Lessons 6 and 23 cover the stacked batch and the merge before queueing.

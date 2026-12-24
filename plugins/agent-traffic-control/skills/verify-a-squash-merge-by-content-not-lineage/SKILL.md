@@ -81,8 +81,9 @@ squash commit introduces, because the squash has no parent link to the branch. T
 `git checkout main` from a long-stale branch whose untracked local files shadow files that became
 tracked on main since it diverged. Common with working on branch B while branch A gets
 squash-merged, with parallel sessions creating overlapping result files, and in data-science repos
-where experiments generate many files. There is no `git pull --overwrite-untracked`, and
-`git stash` does not help: it stashes tracked files only.
+where experiments generate many files. There is no `git pull --overwrite-untracked`. Plain `git stash`
+leaves untracked files where they are; `git stash -u` takes them with all your other uncommitted
+edits, and the pop on `main` then fails on the same files.
 
 **The danger is in the fix.** An untracked file that exists on main is not necessarily identical to
 your copy: a long-stale branch often holds unique edits (a one-line SHA reference, a draft note).
@@ -118,25 +119,30 @@ Blind `rm`, `git clean -fd` or `reset --hard` destroys that silently.
 
 ```bash
 git fetch origin --quiet
-git show --stat origin/main | head -40       # the real squash commit and its file list
-git show --stat origin/main | grep -c "session_2"   # 0 = the feared file is not in the commit
+squash=$(gh pr view <n> --json mergeCommit -q .mergeCommit.oid); echo "squash: $squash"
+git show --stat "$squash" | head -40         # the real squash commit and its file list
+files=$(git show --name-only --format= "$squash") &&
+  printf '%s\n' "$files" | grep -c "session_2"      # 0 = the feared file is not in the commit
 ```
 
 If it lists only your PR's files with the expected insertion count, the merge is clean and the echo
-was a misleading view. React (revert) only if this authoritative output itself shows foreign files.
+was a misleading view. React (revert) only if this output itself shows foreign files. Do not read the
+tip of `origin/main` instead: it may be somebody else's commit by now.
 
 ### 2. Replace ancestor checks with content checks
 
 ```bash
 # file existence + line count
 for f in path/to/sig1.py path/to/sig2.py; do
-  echo -n "$f: "; git show origin/main:$f 2>/dev/null | wc -l
+  printf '%s: ' "$f"; git show "origin/main:$f" | wc -l      # an error here = not on main
 done
 # reference count
 git show origin/main:path/to/consumer.py | grep -c "<upstream-symbol>"
 # byte-identical block (strongest proof)
-for branch in origin/main <source-branch-pre-merge>; do
-  git show $branch:path/to/registry.py | sed -n '<start>,<end>p' | sha256sum
+for ref in origin/main <source-branch-pre-merge>; do
+  block=$(git show "${ref}:path/to/registry.py" | sed -n '<start>,<end>p')
+  [ -n "$block" ] || { echo "NOTHING READ from $ref: no proof"; continue; }
+  printf '%s\n' "$block" | git hash-object --stdin
 done
 # two matching hashes = block-level byte preservation proven
 ```
@@ -152,52 +158,46 @@ Then fix the template that recommended the ancestor check, by merge mode:
   `git log --cherry-mark <target>...<source>` for a definitive answer.
 ```
 
-Where squash is the team default (GitHub's "Squash and merge" button, or `gh api PUT` with
-`merge_method=squash` from worktrees), write preservation audits with content checks only; an
-`is-ancestor` line will be wrong every time. Either probe is fine when scoped to its merge-mode
-assumption; the mistake is mixing them under one claim.
+Where squash is the team default, write preservation audits with content checks only; an `is-ancestor`
+line will be wrong every time.
 
 ### 3. Clear leftovers only after diffing each against main
 
-```bash
-f=path/to/blocking/file
-if git diff --quiet --no-index <(git show origin/main:"$f" 2>/dev/null) "$f" 2>/dev/null; then
-  echo "IDENTICAL to origin/main — safe to rm"; rm -f "$f"
-else
-  echo "DIFFERS — back up the local copy first (it has unique content)"
-  mkdir -p /tmp/untracked-backup/"$(dirname "$f")"
-  cp "$f" /tmp/untracked-backup/"$f"
-  git diff --no-index <(git show origin/main:"$f" 2>/dev/null) "$f"   # see what is unique
-  rm -f "$f"
-fi
-git checkout main && git pull        # or: git merge --ff-only origin/main
-```
-
-Many files: loop the same check over the list git printed:
+Move every file git names into a new backup folder instead of deleting it:
 
 ```bash
-git checkout main 2>&1 | grep "^\t" | tr -d '\t' | while read f; do
-  git diff --quiet --no-index <(git show origin/main:"$f" 2>/dev/null) "$f" 2>/dev/null \
-    || { echo "DIFFERS, backing up: $f"; mkdir -p /tmp/untracked-backup/"$(dirname "$f")"; cp "$f" /tmp/untracked-backup/"$f"; }
-  rm -f "$f"
+cd "$(git rev-parse --show-toplevel)" && git fetch origin --quiet
+bak=$(mktemp -d) && echo "backups in: $bak"
+# use the command that was blocked: this one, or git merge --ff-only origin/main
+git checkout main 2>&1 | sed -n "s/^$(printf '\t')//p" | while IFS= read -r f; do
+  if git ls-files --error-unmatch -- "$f" >/dev/null 2>&1; then
+    echo "TRACKED, has your uncommitted edits, left alone: $f"; continue
+  fi
+  if git show "origin/main:$f" 2>/dev/null | cmp -s - "$f"; then echo "IDENTICAL to origin/main: $f"
+  else echo "DIFFERS, has content of its own: $f"; fi
+  mkdir -p "$bak/$(dirname "$f")" && mv "$f" "$bak/$f"
 done
-git checkout main
+git checkout main && git merge --ff-only origin/main
 ```
 
-`git checkout main && git fetch origin && git reset --hard origin/main` is the last resort, only
-with no uncommitted work you need. (`/tmp` does not survive a reboot; move anything you keep.)
+Commit any file listed as TRACKED on its own branch, then repeat; each run prints a new folder. Read
+each file that DIFFERS with `git diff --no-index "<folder printed by that run>/<file>" "<file>"`, and
+move what you keep out of that folder, which is temporary.
 
-**Prevention:** clean generated files before switching branches (`git clean -fd path/to/results/`
-after checking them as above); use a separate worktree per parallel task; after a squash lands, do a
-clean `git checkout main && git pull` before creating new branches.
+The last resort, with `main` checked out, is `git reset --hard origin/main`. It throws away uncommitted
+edits, unpushed commits and untracked files that also exist on `main`. Run it only if, after
+`git fetch origin`, both `git status --porcelain` and `git log --oneline origin/main..main` print nothing.
+
+**Prevention:** clean generated files before switching branches (`git clean -nd path/to/results/` lists
+them, `-fd` deletes them for good); use a separate worktree per parallel task; after a squash lands,
+do a clean `git checkout main && git pull --ff-only` before creating new branches.
 
 ## Verification
 
 - Variant 1: an audit that reports `(a) ancestor check: SKIP (squash merge)`, then each signature
   file's line count on `origin/main` matching the expected value, then the reference count at or
-  above the expected minimum, ending `Verdict: content preserved`. If `is-ancestor` stays in the
-  script, mark it expected-to-fail with a comment, or delete it.
-- Variant 2: `git show --stat origin/main` reports exactly your PR's files (for example 16 files,
+  above the expected minimum, ending `Verdict: content preserved`. Delete any `is-ancestor` line.
+- Variant 2: `git show --stat <squash commit>` reports exactly your PR's files (for example 16 files,
   600 insertions), none of the files the echo marked `create mode`; `--delete-branch` succeeded and
   the commit subject is your PR title.
 - Variant 3: `git log --oneline -3` shows the squash commit; the previously blocking file exists
@@ -239,7 +239,7 @@ Then re-land it. Never build on the merged branch:
 
 ```bash
 git fetch origin
-git switch -c <topic>-followup origin/main            # uncommitted edits come along if they do not clash
+git switch --no-track -c <topic>-followup origin/main # uncommitted edits come along if they do not clash
 git cherry-pick <missing-1> <missing-2>               # oldest first, each by name
 git diff origin/main...HEAD --stat                    # only the missing work
 ```

@@ -15,7 +15,7 @@ first_step: "Run `gh pr view <num> --json state,mergedAt` before marking anythin
 
 ## When to reach for this
 
-Catch the systematic gap between sub-agent "completed" status and the actual end state of a PR-merge orchestration task. Use when: (1) you've dispatched multiple parallel sub-agents (general-purpose or specialist) to open + review + merge PRs, (2) the parent receives `<task-notification>` with `status: completed` but the sub-agent's last action was waiting on CI, addressing a review finding, or pushing a rebased branch, (3) you're tempted to mark the parent task done based on the completion notification alone, (4) the parent has a TaskList tracking PR closure and you'd silently leave PRs OPEN. Root cause: sub-agents naturally terminate when they've kicked off the last asynchronous step (CI watcher, push command, reviewer dispatch), even if their brief required them to wait for that step's terminal state and then perform a follow-up (label, merge, delete-branch). The completion notification reflects sub-agent CONTEXT exhaustion, not orchestration COMPLETION. Observed 4/4 in one session. Fix: parent always runs a "verify PR state" check on each sub-agent completion — query `gh pr view <num>` for state/mergedAt/checks, finish the missing step (poll CI, add label, squash-merge, delete-branch) before marking the parent task done. Brief sub-agents to be more disciplined but DON'T trust them; treat sub-agent "completed" as "handed off to parent for finalization." Sister skills: `superpowers:subagent-driven-development` (workflow), `prove-test-failures-pre-existing-via-clean-worktree`,
+Catch the systematic gap between sub-agent "completed" status and the actual end state of a PR-merge orchestration task. Use when: (1) you've dispatched multiple parallel sub-agents (general-purpose or specialist) to open + review + merge PRs, (2) the parent receives `<task-notification>` with `status: completed` but the sub-agent's last action was waiting on CI, addressing a review finding, or pushing a rebased branch, (3) you're tempted to mark the parent task done based on the completion notification alone, (4) the parent has a TaskList tracking PR closure and you'd silently leave PRs OPEN. Root cause: sub-agents naturally terminate when they've kicked off the last asynchronous step (CI watcher, push command, reviewer dispatch), even if their brief required them to wait for that step's terminal state and then perform a follow-up (label, merge, delete-branch). The completion notification reflects sub-agent CONTEXT exhaustion, not orchestration COMPLETION. Observed in 3 of 4 agents in one session. Fix: parent always runs a "verify PR state" check on each sub-agent completion — query `gh pr view <num>` for state/mergedAt/checks, finish the missing step (wait for green CI, squash-merge) before marking the parent task done. Brief sub-agents to be more disciplined but DON'T trust them; treat sub-agent "completed" as "handed off to parent for finalization." Sister skills: `superpowers:subagent-driven-development` (workflow), `prove-test-failures-pre-existing-via-clean-worktree`,
   `pre-dispatch-agent-isolation-parameter-not-prompt`.
 
 ## Problem
@@ -24,7 +24,7 @@ You dispatch 3-5 parallel sub-agents to open + review + merge PRs that close Git
 
 Several of those PRs are still OPEN. CI was still in-progress when the agent terminated. Or a reviewer found a P1 and the agent fixed it but stopped before re-running CI. Or the agent post-rebased and pushed but didn't merge. The parent, reading "completed," marks its TaskList task done. Hours later you realize 3 of 5 PRs never landed.
 
-This is **systematic**, not occasional. In one session (`scan-bugs-parallel`, 2026-05-08, this repo) **4 of 4** sub-agents stopped before final merge:
+This is **systematic**, not occasional. In one session (`scan-bugs-parallel`, 2026-05-08, this repo) **3 of 4** sub-agents stopped before final merge:
 
 - Wave1-G PR #527: agent posted P1 review, then stopped. Parent had to dispatch a continuation agent to fix + merge.
 - Wave1-E PR #528: agent's final summary "Now I'll continue with the rest of the workflow (CI, auto-deploy label, merge)" — but the message ended there. PR was OPEN with green CI. Parent merged.
@@ -60,21 +60,27 @@ Read it before updating any task or summarizing to the user.
 
 | Stopping point | Sub-agent symptom | Parent recovery |
 |---|---|---|
-| CI in progress | Agent says "waiting for pytest" | `gh pr checks <num> --watch --interval 20`, then label + merge |
+| CI in progress | Agent says "waiting for pytest" | Step 3: wait for the checks, and merge only if they pass |
 | Reviewer posted P0/P1 | Agent posted finding then stopped | Dispatch continuation agent OR fix inline; re-CI; re-review; merge |
-| Post-rebase push, no merge | Agent's last step was force-push | Verify mergeable, watch CI, label, merge |
-| Branch deletion failed | Agent merged but `--delete-branch` hit `gh-pr-merge-worktree-checkout-trap` | `gh api -X DELETE repos/.../git/refs/heads/<branch>` |
+| Post-rebase push, no merge | Agent's last step was force-push | Verify mergeable, then Step 3 |
+| Branch deletion failed | Agent merged but `--delete-branch` hit `gh-pr-merge-worktree-checkout-trap` | [The check before deleting a base branch](../stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md#prevention-recommended-workflow): an open pull request based on the branch would be closed |
 
 ### Step 3 — finish the missing step in the parent
 
-Don't dispatch yet another sub-agent for the trivial finalization. The parent has full GH CLI access; finishing one PR is 3 commands:
+Don't dispatch yet another sub-agent for the trivial finalization. The parent has full GH CLI access; finishing one PR is a few commands. Check first that no review finding is still open. The `&&`
+matters: with a red check, or none at all, nothing is merged. `<sha>` is the full id of the commit
+you reviewed, so a later push by the agent stops the merge too.
 
 ```bash
-gh pr checks <num> --repo <owner>/<repo> --watch --interval 20 2>&1 | tail -10
-gh pr edit <num>  --repo <owner>/<repo> --add-label auto-deploy   # if dashboard PR
-gh pr merge <num> --repo <owner>/<repo> --squash --delete-branch
+gh pr checks <num> --repo <owner>/<repo> --watch --interval 20 &&
+  gh pr merge <num> --repo <owner>/<repo> --squash --match-head-commit <sha>
+gh pr view <num> --repo <owner>/<repo> --json state,mergedAt      # must say MERGED
 gh issue view <issue-num> --repo <owner>/<repo> --json state --jq '.state'
 ```
+
+If the brief asks for a label that starts a deploy, add it before the merge:
+`gh pr edit <num> --repo <owner>/<repo> --add-label auto-deploy`. Leave `--delete-branch` out: it also
+deletes the local branch, and it closes any open pull request that is based on this one.
 
 DO dispatch a continuation agent only if the missing step requires substantive work (e.g. addressing a P1 review finding that needs a real code change).
 
@@ -109,7 +115,8 @@ This forces explicit verification before status flip.
 End-of-session sanity check:
 
 ```bash
-gh pr list --repo <owner>/<repo> --state merged --search "merged:>=$(date -v-1d -u +%Y-%m-%dT%H:%M:%SZ)" \
+since=$(date -u -v-1d +%Y-%m-%d 2>/dev/null || date -u -d '1 day ago' +%Y-%m-%d)   # macOS || Linux
+gh pr list --repo <owner>/<repo> --state merged --limit 200 --search "merged:>=$since" \
     --json number,mergedAt,title --jq '.[] | "\(.mergedAt) #\(.number) \(.title)"'
 ```
 
@@ -136,7 +143,7 @@ Without the verify-then-finish discipline, only #540 would have actually closed 
 
 ## References
 
-- Session log: `the-project-repo` 2026-05-08 (`scan-bugs-parallel`) — closed 8 issues across 6 PRs; 4/4 sub-agents stopped before final merge.
+- Session log: `the-project-repo` 2026-05-08 (`scan-bugs-parallel`) — closed 8 issues across 6 PRs; 3 of 4 sub-agents stopped before final merge.
 - Sister skill: `superpowers:subagent-driven-development` (workflow primer for sub-agent dispatch).
 - Sister skill: `prove-test-failures-pre-existing-via-clean-worktree` (different gap class — wrong baseline classification, not premature completion).
 - Sister skill: `pre-dispatch-agent-isolation-parameter-not-prompt` (different gap class — wrong cwd).

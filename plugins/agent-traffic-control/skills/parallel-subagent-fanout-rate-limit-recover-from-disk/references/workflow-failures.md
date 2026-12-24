@@ -110,7 +110,7 @@ stalled, and none of the plain Python runs of the same work did.
 - **A long result field is cut off in the notification.** Do not retype it. Parse the `.output` file
   the notification names (`json.load(open(path))["result"]`) and write the field from there.
 - **"Server is temporarily limiting requests (not your usage limit)"** kills most of a wide burst.
-  Run only the missing items again, in waves of about 8, on a smaller model if it can do the task.
+  Run only the missing items again, in batches of at most 5, on a smaller model if it can do the task.
 - **A late phase returns nothing, or a panel skips its debate rounds.** Have each agent write its
   output to a file and return the path and a short summary. Before the judge starts, check that every
   required file exists. Agents in `parallel()` never read each other: a debate round needs the last

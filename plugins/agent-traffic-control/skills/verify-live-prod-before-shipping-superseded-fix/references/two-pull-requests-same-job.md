@@ -34,7 +34,7 @@ first when the advantage is a real correctness fix.
 
 - Close the loser with a neutral comment that names the differences that decided it.
 - Its other work (docs, tracker entries) goes into a small follow-up, so it is not lost.
-- Check the merge commit for the improvements: `git show <merge-sha> -- <files>`.
+- Check the merge commit for the improvements: `git diff "<merge-sha>^1" <merge-sha> -- <files>`.
 
 ## One of them is already live
 
@@ -46,9 +46,9 @@ first when the advantage is a real correctness fix.
 
 ## Taking over another pull request on a different branch name
 
-Base your branch on its head, then push with the name written out:
-`git push -u origin <your-branch>`. After `git checkout -B <yours> origin/<theirs>` the upstream is
-**their** branch, so a bare `git push` goes there. Open yours with "Supersedes #N" and close theirs.
+Base your branch on its head: `git switch -c <yours> --no-track origin/<theirs>`, which refuses if you
+already have a branch of that name. Then push with the name written out: `git push -u origin <yours>`.
+Without `--no-track` the upstream is **their** branch, and a bare `git push` can go there. Open yours with "Supersedes #N" and close theirs.
 
 Before you propose building what a rule asks for, read the rule's full text on `main` and look for
 the thing itself. A status word like `open` may mean "built, waiting for review".

@@ -64,7 +64,7 @@ implementing diff (`fix(<area>): <what shipped> (closes #N)`). Elsewhere write `
 ## The check
 
 ```bash
-gh api repos/<OWNER>/<REPO>/issues/<N>/timeline \
+gh api --paginate repos/<OWNER>/<REPO>/issues/<N>/timeline \
   --jq '.[] | select(.event=="closed") | {created_at, commit_id, source: (.source.issue.number // .source.pull_request.number // null)}'
 gh api repos/<OWNER>/<REPO>/commits/<COMMIT_ID>/pulls --jq '.[] | {number, title, merged_at}'
 gh pr view <M> --json files,title,body --jq '{title, files: [.files[].path]}'

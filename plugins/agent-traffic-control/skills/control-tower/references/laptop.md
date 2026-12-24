@@ -53,7 +53,8 @@ When you lend the machine to a peer through a hold file and a text grant, read [
 
 ```bash
 pgrep -fl "<pattern>"    # every hit that is not in your recorded list is someone else's
-kill <pid you recorded>
+# the system reuses numbers: kill only if that number is still the command you started
+ps -ww -o command= -p <pid you recorded> | grep -F '<command you started>' && kill <pid you recorded>
 ```
 
 <a id="lesson-20"></a>
@@ -64,7 +65,7 @@ kill <pid you recorded>
 
 **Why.** A monitor tailed a background runner's output file. Each restart wrote to a new file, so the monitor saw nothing, and silence looked like "still running". Elsewhere, a waiter that only knew success ran for 11 hours after its work had landed another way.
 
-**How to check.** Restart the runner on purpose and confirm the watcher still reports. Then stop it and confirm the watcher reports the stop:
+**How to check.** Use a harmless stand-in that writes the same lines, or the real runner only when no job or submit is in flight. Restart it and confirm the watcher still reports. Then stop it and confirm the watcher reports the stop:
 
 ```bash
 ls -lt <log directory> | head -3   # the newest file should be the one the watcher reads
@@ -108,18 +109,18 @@ If nothing is running and work is waiting, the next action is yours. Name what y
 
 ### 28. When an agent finishes, sweep up its wait loops
 
-**Rule.** When a subagent reports that it has finished, check whether any of its background shell loops are still running. A loop still waiting hours after its agent finished is almost always stuck. Before you stop one, confirm that the real job it waits on is gone. Then stop it by process ID (lesson 16). In briefs, tell agents to wait on a process ID (`kill -0 <pid>` in the loop condition) or on a marker file that the job itself writes, never on a name search or on a log line.
+**Rule.** When a subagent reports that it has finished, check whether any of its background shell loops are still running. A loop still waiting hours after its agent finished is almost always stuck. Before you stop one, confirm that the finished agent started it and that the real job it waits on is gone. Then stop it by process ID (lesson 16). In briefs, tell agents to wait on a process ID (`kill -0 <pid>` in the loop condition) or on a marker file that the job itself writes, never on a name search or on a log line.
 
 **Why.** Two kinds of loop never end. One searches for the job by name with `pgrep -f`, and the name is also in the loop's own command line, so the loop finds itself (`poll-loop-treats-an-unreadable-status-as-finished`). In one session nine such loops ran for 20 hours after the real test had finished. The other waits for a line in a log file that the job no longer writes, because the run was later split into several parts with their own logs. Both kinds hold no resources, but they keep the agent shown as "running", and the owner has to ask whether it is stuck.
 
 **How to check.** List long-running shells and read what each one waits for. Then look for the real job with a pattern that cannot match a shell:
 
 ```bash
-ps -axo pid,etime,command | grep '/bin/zsh -c' | grep -E 'pgrep -f|until|while'   # candidates and their age
-ps -axo pid,etime,command | grep -E '[p]ython.*<job script>' | grep -v 'zsh -c'    # the real job, if any
+ps -axww -o pid,ppid,etime,command | grep -E '(ba|z)?sh -c' | grep -E 'pgrep -f|until|while'   # every session's loops, with parent and age
+ps -axww -o pid,etime,command | grep -F '<job script>' | grep -vE 'sh -c|grep -F'               # the real job, if any
 ```
 
-If the second command prints nothing, the loops are waiting on nothing.
+If the second command prints nothing, and the job is not still queued or running on another machine, the loops that name it are waiting on nothing.
 
 <a id="lesson-29"></a>
 
@@ -179,10 +180,12 @@ df -h <data volume>; tmutil listlocalsnapshots /; pgrep -lf softwareupdate
 ps -axo pid,ppid,etime,command | grep -iE '[p]ython[0-9.]* -m pytest'    # read the lines: same parent or same test file = one run
 vm_stat | awk -v p="$(pagesize)" '/Pages (free|inactive)/{gsub(/\./,"",$3); print $1,$2,int($3*p/1048576),"MB"}'; sysctl -n vm.swapusage   # macOS; take several samples
 # guard and start in one command
-legs=$(ps -axo command | grep -icE '[p]ython[0-9.]* -m pytest'); free=$(vm_stat | awk -v p="$(pagesize)" '/Pages free/{gsub(/\./,"",$3); print int($3*p/1048576)}')
-[ "$legs" -eq 0 ] && [ "$free" -ge 200 ] && { <the test command> >>leg.log 2>&1; echo "exit=$?" >>leg.log; }
+legs=$(ps -axww -o command | grep -iE '[p]ython[0-9.]* -m pytest' | grep -vcE '^[^ ]*sh -[a-z]*c '); free=$(vm_stat | awk -v p="$(pagesize)" '/Pages free/{gsub(/\./,"",$3); print int($3*p/1048576)}')
+log="leg-$(date +%Y%m%d-%H%M%S).log"    # a new log per run, or an old exit=0 speaks for a killed one
+if [ "$legs" -eq 0 ] && [ "$free" -ge 200 ]; then { <the test command>; } >"$log" 2>&1; echo "exit=$?" >>"$log"
+else echo "not started: $legs runs, $free MB free"; fi
 ```
 
-Change the pattern and the 200 MB floor to fit your runner and machine. When swap is nearly full, inactive memory is not free memory. In the log, no `exit=` line means killed or still running, `0` green, `1` failures, and `2` from pytest usually means it could not even collect the tests: a real failure. Do not use a search for "N passed" as the test for a kill: it also misses `1 error in 0.08s` and Node's `pass 1`. If you must read a log: `grep -cE "([0-9]+ (passed|failed|error|errors|skipped)|no tests ran|(pass|fail) [0-9]+)" leg.log`. If your tooling writes a receipt, read its refusal first. Run short tests in the foreground.
+Change the pattern and the 200 MB floor to fit your runner and machine. When swap is nearly full, inactive memory is not free memory. In the log, no `exit=` line means killed or still running, `0` green, `1` failures, and `2` from pytest usually means it could not even collect the tests: a real failure. Do not use a search for "N passed" as the test for a kill: it also misses `1 error in 0.08s` and Node's `pass 1`. If you must read a log: `grep -cE "([0-9]+ (passed|failed|error|errors|skipped)|no tests ran|(pass|fail) [0-9]+)" <log>`. If your tooling writes a receipt, read its refusal first. Run short tests in the foreground.
 
 Do not make room with `pkill -f pytest` (lesson 16) or by deleting a peer's test files or simulator. The rule was written down and four sessions still ran one suite at once five days later, so it is also a hook: [`leg-guard`](../../../hooks/leg-guard/README.md) refuses to start a second heavy run. `DR_LEG_FORCE=1` in the command overrides it. It does not judge memory.

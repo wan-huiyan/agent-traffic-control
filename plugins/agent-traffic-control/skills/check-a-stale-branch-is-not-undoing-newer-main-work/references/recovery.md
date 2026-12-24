@@ -10,6 +10,7 @@ Read this when a check found a problem, when the bad merge has already landed, o
   ancestor, so that is a no-op):
 
   ```sh
+  # commit your own edits first: this overwrites the files on disk
   git checkout origin/main -- <each deleted path>
   # or: branch from origin/main and re-apply only your own edits
   ```
@@ -19,7 +20,8 @@ Read this when a check found a problem, when the bad merge has already landed, o
   edits onto it; this is additive by construction:
 
   ```sh
-  git checkout --ours docs/site/assets/data.js      # in a rebase, --ours IS main
+  # commit your own edits first: this overwrites the file on disk
+  git fetch origin main -q && git checkout origin/main -- docs/site/assets/data.js
   python3 scripts/apply_my_rows.py                  # re-run YOUR splicing script
   node docs/site/tools/validate_data.mjs
   ```
@@ -47,7 +49,9 @@ only when every change in that commit should go. Inspect the
 offending diff and later edits first, and recover only what is missing into current main:
 
 ```sh
-git worktree add .claude/worktrees/recover-A-after-B -b fix/recover-A-after-B origin/main
+git fetch origin main -q
+git worktree add .claude/worktrees/recover-A-after-B -b fix/recover-A-after-B origin/main \
+  && cd .claude/worktrees/recover-A-after-B      # stay here: the checkouts below overwrite files
 git diff <pre-A-base>..<PR-A-merge-commit> -- path/to/affected.html   # A's intended edits
 ```
 
@@ -102,8 +106,10 @@ REF=${REF:-origin/main}                       # override to check a BRANCH pre-m
 f() { git show "$REF:$2" | grep -qF -- "$3" && echo "OK   $1" || echo "LOST $1"; }
 f "ruling: the amendment"    path/to/ledger.js "AMENDED: approved revision"
 f "caveat: pinned, not open" path/to/ledger.js "PINNED: reviewed value"
-# for anything computed, re-measure instead of grepping:
-test "$(pytest docs -q --co 2>&1 | tail -1 | awk '{print $1}')" = "$(grep -oE '[0-9]+ collected' README.md | head -1 | cut -d' ' -f1)"
+# for anything computed, re-measure instead of grepping (this reads the files on disk, not $REF):
+n=$(pytest docs -q --co 2>&1 | tail -1 | awk '{print $1}')
+r=$(grep -oE '[0-9]+ collected' README.md | head -1 | cut -d' ' -f1)
+[ -n "$n" ] && [ "$n" = "$r" ] && echo "OK   count $n" || echo "LOST count: README '$r', measured '$n'"
 ```
 
 **Take every needle out of the merged artifact, never out of recall,** and paste the source line
@@ -126,6 +132,7 @@ deletion. The failure is two-sided:
 "never hit" from "hit and restored by someone else's recovery PR":
 
 ```sh
+git fetch origin main -q
 REF=<suspect-squash-sha> sh needle-audit.sh   # did THAT merge drop it?
 REF=origin/main          sh needle-audit.sh   # is it there right now?
 ```
@@ -135,6 +142,7 @@ with a copy-pasteable `git cat-file -e origin/main:<path>` loop finds the ones w
 wrapped. After your own merge, verify on main too:
 
 ```sh
+git fetch origin main -q
 for f in <your files>; do
   git cat-file -e origin/main:"$f" 2>/dev/null && echo "OK   $f" || echo "GONE $f"
 done

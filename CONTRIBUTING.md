@@ -157,11 +157,8 @@ text the harness injects. The usual cause is re-wrapping with `textwrap.wrap()`,
 on hyphens by default — pass `break_on_hyphens=False`. The character count is unchanged, so no
 length check can see it.
 
-> **The exit code only covers MODEL-INVOCABLE skills — and 77 of this repo's 98 are not.**
-> (That is the gate's own header line, `98 SKILL.md (21 model-invocable, 77 disabled)`. Re-read
-> it from a run rather than from here — it moves with every skill added, and it moved three
-> times in four days: 21/77, then 20/78 when v1.18.0 demoted `using-git-worktrees`, then back
-> to 21/77 when v1.20.0 promoted a note on two-dot and three-dot diffs.)
+> **The exit code only covers the skills Claude is shown.** The hidden ones, and everything in
+> `archive/`, are counted in the gate's header line but not judged. Read the counts from a run.
 >
 > **A live consequence, found the hard way:** a disabled skill is invisible to this gate, so
 > its description is never checked. One disabled skill (since merged) sat at

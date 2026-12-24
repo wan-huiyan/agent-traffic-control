@@ -20,16 +20,23 @@ A build or a test finds this only if something still refers to the lost blocks.
 
 1. Name every declaration that should disappear, and roughly how many lines should go. "Remove
    `OldBanner` (about 30 lines)" can be checked. "Tidy up the banner code" cannot.
-2. Commit the file, so `HEAD` is the copy to compare with. If it must stay uncommitted, save the
-   outline and the line count outside the repo first.
+2. Commit the file and note the commit id: that is the copy to compare with and to restore. If it
+   must stay uncommitted, save a full copy of the file outside the repo first.
 3. Tell the agent to paste the outline diff and the line count into its report. A pasted diff cannot
    be produced without doing the check; "done" can.
 
 ## If the outline lost something
 
-Restore the file from the commit before the agent ran (`git checkout <sha> -- <file>`; it discards
-every uncommitted edit in that file, so copy the file aside first). Then make the change yourself or
-dispatch again with a match that occurs once:
+Restore the file from the commit before the agent ran. `git checkout <sha> -- <file>` discards every
+uncommitted edit in that file, so copy the file aside first. If your own edits were not committed,
+restore from the full copy you saved instead.
+
+```bash
+f="<file>"; sha=<commit before the agent ran>
+copy=$(mktemp) && cp "$f" "$copy" && echo "damaged file kept in $copy" && git checkout "$sha" -- "$f"
+```
+
+Then make the change yourself or dispatch again with a match that occurs once:
 
 ```bash
 grep -cF '<one line of the text you will match>' "$f"   # must print 1

@@ -43,20 +43,23 @@ The honest move is neither — it's a 30-second proof.
 ## Solution
 1. **Spin a throwaway clean checkout of the baseline** (merge base / `origin/main`):
    ```sh
-   git fetch origin --quiet
-   git worktree add /tmp/clean origin/main      # isolated; zero-touch to your working tree
+   base="$(mktemp -d)/clean"; echo "$base"      # a new folder: another session may be using a fixed name
+   git fetch origin --quiet && git worktree add --detach "$base" origin/main    # leaves your tree alone
    ```
-   A worktree beats `git stash`: it doesn't disturb your edits, survives untracked files + new test
-   assertions, and works when your own cwd is a worktree that can't switch to main.
+   If this fails, stop: there is no baseline yet. A worktree beats `git stash`: your edits and
+   untracked files stay put, and it works from a worktree that can't switch to main.
 2. **Run the EXACT failing tests there** (the specific node ids, not the whole suite):
    ```sh
-   ( cd /tmp/clean/<test-root> && <runner> <exact::failing::test::ids> )
+   ( cd "<printed folder>/<test-root>" && <runner> <exact::failing::test::ids> )
    ```
+   Also run one test that passes on your branch. If it fails there, the baseline is broken (a missing
+   dependency, say) and identical failures prove nothing.
 3. **Compare:**
    - **Identical failures** → pre-existing. Ship your change; note "N failures pre-existing on
      origin/main, not introduced here" in the PR/handoff (with the proof).
    - **Different / fewer failures** → your change caused the delta. Now debug — you know exactly which.
-4. **Clean up:** `git worktree remove /tmp/clean --force`.
+4. **Clean up:** `git worktree remove "<printed folder>"`. If it refuses because the tests left files
+   behind, add `--force`, for this folder only.
 
 ## Verification
 - The failing test ids (and the pass/fail tally) on clean `origin/main` match your post-change run for
@@ -66,17 +69,14 @@ The honest move is neither — it's a 30-second proof.
 ## Example (origin, S244, 2026-06-06)
 A small client-facing UI change (added a nav pill to 3 templates + a CSS class) was followed by a broad
 suite run showing **16 failed, 367 passed** — all 16 in `test_phase5_sidebar.py` (sidebar IA tooltips)
-+ `test_actions_phase3.py::test_methodology_card_removed`, none of which the diff touched. Rather than
-debug them or assume they were fine: `git worktree add /tmp/clean origin/main`, ran those exact files
-there → **identical 16 failed, 30 passed** → proven pre-existing. Shipped with a note; the PR's own
-reviewer later independently confirmed the failing files were byte-identical on main. Zero time wasted,
-zero regression risk.
++ `test_actions_phase3.py::test_methodology_card_removed`, none of which the diff touched. Those exact
+files in a clean worktree of `origin/main` gave **identical 16 failed, 30 passed**: proven pre-existing.
+Shipped with a note; the PR's reviewer confirmed the failing files were byte-identical on main.
 
 ## Notes
 - Pair with the project reality that **CI may `--ignore` a test dir** (so the "real gate" is the local
   targeted blast-radius suite), and that **full local suites can HANG on real-DB/network tests** — run
-  the suite with `--ignore=<documented-staller>` or just the targeted node ids; don't let a stalling
-  unrelated test block the proof.
+  the suite with `--ignore=<documented-staller>` or just the targeted node ids.
 - Reviewer-side analog: `roundtable:agent-review-panel`'s "Codebase State Check" (a review panel must not flag code
   as "missing" when it exists on main but not the reviewed branch). This skill is the author-side twin:
   don't attribute a *failure* to your change without checking the baseline.
@@ -87,8 +87,7 @@ zero regression risk.
   paths a test binary compiles in are the cheapest tell. See
   `worktree-does-not-isolate-shared-installed-artefacts`.
 - **A baseline run that was KILLED is not a baseline.** Under contention a leg can be
-  stopped part-way and write no summary, which reads as "these tests failed" to the
-  comparison you are about to make — a fictional failure set from the other direction.
+  stopped part-way and write no summary, which the comparison reads as "these tests failed".
   Record the exit status of the baseline run, not just its log, and re-run it if there
   is none. [`leg-guard`](../../hooks/leg-guard/) prevents the collision that causes it
   by refusing to start a leg while a peer's is running.
@@ -121,10 +120,11 @@ with `main`.
 
 ```bash
 git fetch origin
-git diff origin/main...HEAD -- <the test file> <the file it tests>    # three dots: only your branch's changes
+git diff origin/main...HEAD -- <the test file> <the file it tests>    # three dots: only your branch's commits
+git diff HEAD -- <the test file> <the file it tests>                  # and your uncommitted edits
 ```
 
-An empty diff clears those two files, not the branch. The proof is the run in a clean worktree above.
+Two empty diffs clear those two files, not the branch. The proof is the run in a clean worktree above.
 
 **When you send agents:**
 

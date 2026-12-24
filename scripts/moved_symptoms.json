@@ -445,7 +445,7 @@
   "link": "dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/references/another-session-switched-the-branch.md",
   "area": "git",
   "symptom": "`index.lock: File exists` comes back after you delete the lock.",
-  "first_step": "Check with `lsof` that nothing holds it, then turn off git's background maintenance for your writes."
+  "first_step": "Check its age and that no git command is running in this repo, then turn off git's background maintenance for your writes."
  },
  {
   "old": "git-worktree",
@@ -508,7 +508,7 @@
   "link": "parallel-subagent-fanout-rate-limit-recover-from-disk/references/workflow-failures.md",
   "area": "wf",
   "symptom": "A fan-out mostly dies with \"Server is temporarily limiting requests (not your usage limit)\".",
-  "first_step": "Run the missing ones again in waves of about 8, on a smaller model if it can do the task."
+  "first_step": "Run only the missing ones again, in batches of at most 5, on a smaller model if it can do the task."
  },
  {
   "old": "peer-cited-platform-limit-may-be-a-conflation",

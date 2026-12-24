@@ -27,17 +27,18 @@ Compare with a pull request that did deploy: which label or path does it have th
 - **It does not:** run the project's deploy script by hand, after the preflight in [../SKILL.md](../SKILL.md). The script packs local files, so an old checkout undoes merged work.
 - Adding the label after the merge changes the record only. The `closed` event does not fire again.
 
-Then confirm it is live: the serving revision changed (`gcloud run services describe <service> --region <region> --format='value(status.latestReadyRevisionName)'`), its build came from your merge commit, and the change shows at the live address. Re-running a daily data job does not help when the change is in the service's own image, such as a template or a route.
+Then confirm it is live: the serving revision changed (`gcloud run services describe <service> --region <region> --format='yaml(status.traffic)'`), its build came from your merge commit, and the change shows at the live address. Re-running a daily data job does not help when the change is in the service's own image, such as a template or a route.
 
 ### From a worktree, or for a Cloud Run job
 
-`main` is usually checked out elsewhere, so stand on the merge commit itself:
+`main` is usually checked out elsewhere, so deploy from a new folder at the current tip of main:
 
 ```bash
-git fetch origin --quiet
-git checkout --detach <merge commit>
-test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" && test -z "$(git status --porcelain)" && echo "safe to deploy"
+git fetch origin --quiet && git worktree add --detach "<new folder>" origin/main && cd "<new folder>" \
+  && git merge-base --is-ancestor <merge commit> HEAD && echo "safe to deploy" || echo "STOP"
 ```
+
+The folder has no ignored files such as `.env`: copy in what the deploy script needs.
 
 - **Read the deploy script before setting `CI=1`.** In some scripts it skips the script's own check of the checkout, which you have just done by hand, and also skips the manual-only steps that set the schedule and permissions again. Without it, one such script failed on a scheduler permission after the image was already out. In another script `CI=1` may mean something else.
 - **A Cloud Run job is not live when its image is deployed.** It uses the new image on its next run. Start one: `gcloud run jobs execute <job> --region <region> --project <project> --wait`. Read its log too: a job that finds today's data missing may exit 0 and do nothing. If the job has a flag for the latest date available (one had `--args="--target-date=max"`), use it. Then check the output's build time and one value your change controls, not just the exit code.

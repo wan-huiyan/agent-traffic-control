@@ -13,7 +13,7 @@ The edits are still in your folder, and they come along when you switch to a new
 
 ```bash
 git fetch origin
-git switch -c hotfix/<name> origin/<base>
+git switch --no-track -c hotfix/<name> origin/<base>
 git add <the files that were left behind>
 git diff --staged                       # read it before you commit
 ```

@@ -79,14 +79,18 @@ Best of all, use identity the toolchain compiled in. Test frameworks print the
 is void:
 
 ```bash
-grep -oE "/[^:]*/Tests/[A-Za-z]+\.(swift|py|ts)" run.log | sed 's|/Tests/.*||' | sort -u
+grep -oE "/[^:]*/Tests/[^:]+\.(swift|py|ts)" run.log | sed 's|/Tests/.*||' | sort -u
 ```
+
+No output means the log holds no such path, not that the run is clean.
 
 **2. Prevent rather than detect**, where the artefact is an install:
 
 ```bash
 xcrun simctl uninstall "$UDID" com.example.app        # before every run
 ```
+
+This deletes the app and its data, so use a simulator that only your session uses.
 
 **3. Pin the shared cache to this worktree** where the tool allows it
 (`-derivedDataPath`, `PYTHONPATH`, `CARGO_TARGET_DIR`, `GRADLE_USER_HOME`).
@@ -97,7 +101,7 @@ it terminates the argument.
 
 ## Verification
 
-- The provenance check names **only this worktree**.
+- The provenance check prints a path, and it is **only this worktree**.
 - Re-run after the fix and confirm the contradicting result flips.
 - **Verify a staleness fix the way you verified the staleness** — print what
   each artefact *declares* against what it *contains*, on one line, before
@@ -158,15 +162,15 @@ environment with `pip install -e .` made from the main checkout. That install st
 path, so `import <pkg>` finds that copy from any folder. Ask Python before you trust a result:
 
 ```bash
-WT=<worktree>; PY=<main checkout>/.venv/bin/python
-cd "$WT"
-PYTHONPATH="$WT" "$PY" -c 'import <pkg>; print(<pkg>.__file__)'     # must be a path under the worktree
-PYTHONPATH="$WT" "$PY" -m pytest tests/ -q
+WT="<worktree>"; PY="<main checkout>/.venv/bin/python"
+cd "$WT" && PYTHONPATH="$WT" "$PY" -c 'import <pkg>; print(<pkg>.__file__)'     # must be a path under the worktree
+cd "$WT" && PYTHONPATH="$WT" "$PY" -m pytest tests/ -q
 ```
 
 - `PYTHONPATH` must be the folder that **contains** the package: the worktree if the code says
   `import src.app`, `"$WT/src"` if the package lives inside `src/`.
-- Run the first line once without `PYTHONPATH`. If it prints the main checkout, you have found the cause.
+- To see the cause, run the import once from `/` without `PYTHONPATH`: it prints the main checkout. In the
+  worktree it can print the right path anyway, because `python -c` looks in the current folder first.
 - Put `PYTHONPATH` on every command; it does not last from one tool call to the next.
 - `mypy`, coverage and other tools that import the package need the same check.
 - The slower and cleaner way is a virtual environment inside the worktree, with `pip install -e .` there.

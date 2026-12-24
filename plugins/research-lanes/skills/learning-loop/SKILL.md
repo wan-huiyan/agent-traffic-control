@@ -26,7 +26,8 @@ For an authorized memory audit, read [memory-hygiene integration](references/mem
 
 A rule already written down and broken again does not need more words. If a program can decide it,
 make it a hook or CI check whose refusal message names the rule and the one allowed way through, let
-it refuse when it cannot read its inputs, and then put the old mistake back and watch it refuse.
+it refuse when it cannot read its inputs, and then put the old mistake back in a
+throwaway copy and watch it refuse.
 
 When such a check refuses a step the user asked for, do not reach the same result another way. Say
 which check refused what, and give the person the exact command.

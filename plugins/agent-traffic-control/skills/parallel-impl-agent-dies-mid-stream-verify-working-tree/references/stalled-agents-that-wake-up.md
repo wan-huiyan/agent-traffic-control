@@ -31,6 +31,8 @@ files are a normal step of a rebase, not a stall.
 
 ## The brief for a replacement
 
+Stop the original first if your tools can (stop the task by its id), so that it cannot wake up.
+
 1. State the measured state: "1 commit, pushed, no PR", not "the agent stalled".
 2. Tell it to check that state again before it does anything.
 3. Tell it what to do if the work is already done: stop, or named follow-up work.

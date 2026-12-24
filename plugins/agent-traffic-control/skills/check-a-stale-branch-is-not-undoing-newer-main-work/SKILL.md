@@ -48,10 +48,10 @@ git diff --no-renames --diff-filter=D --name-only origin/main...HEAD   # only fi
   inside a file. Compare ids **and bodies** with main's, or grep both trees for values that exist
   only after the newer change. Make the check fail once before you trust it.
 
-If it finds a loss, do not merge. Restore deleted paths with
-`git checkout origin/main -- <each deleted path>`; rebuild a ledger from main's copy and replay
-your own edits. Merging main in does not fix a stale tree. If it already merged, recover only what
-is missing; `git revert <merge>` also removes that PR's good changes.
+If it finds a loss, do not merge. Commit your own edits, because the next command overwrites the
+files on disk. Restore deleted paths with `git checkout origin/main -- <each deleted path>`; rebuild
+a ledger from main's copy and replay your own edits. Merging main in does not fix a stale tree. If it
+already merged, recover only what is missing; `git revert <merge>` also removes that PR's good changes.
 
 ## Example
 

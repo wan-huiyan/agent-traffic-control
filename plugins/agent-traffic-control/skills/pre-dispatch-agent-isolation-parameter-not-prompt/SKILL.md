@@ -64,8 +64,12 @@ If your dispatch tool has no such parameter, the equivalent is to create the wor
 yourself and pass its **absolute path** in, then have the agent `cd` there as step one:
 
 ```bash
-git worktree add /abs/path/outside/repo/agent-<n> -b <branch-for-agent-n> origin/main
+git fetch origin main &&
+git worktree add --no-track -b <branch-for-agent-n> "/abs/path/outside/repo/agent-<n>" origin/main
 ```
+
+Without `--no-track` the new branch has `origin/main` as its upstream, and with
+`push.default=upstream` a plain `git push` then goes to `main`.
 
 `superpowers:using-git-worktrees` covers doing that safely. What does **not** work is any wording,
 however emphatic, in the prompt.
@@ -158,14 +162,11 @@ checks you actually did.
 
 ## Related skills in this toolkit
 
-Most are hidden from the skill list (`disable-model-invocation: true`), so the Skill tool
-refuses them: open the file with Read when one matches what you are looking at.
-
 - [`verify-a-squash-merge-by-content-not-lineage`](../verify-a-squash-merge-by-content-not-lineage/SKILL.md) — "PR merged but half my work is missing" after one-subagent-per-task development
 - [`subagent-reports-complete-but-pr-unmerged`](../subagent-reports-complete-but-pr-unmerged/SKILL.md) — a subagent reported the task complete and the PR is still open
 
-Three more that belong to this same pre-dispatch window — what you can still decide
-about a brief before it is frozen, and what to do about the parts you got wrong:
+One more that belongs to this same pre-dispatch window, what you can still decide
+about a brief before it is frozen:
 
 - [`control-tower`](../control-tower/SKILL.md) — a guard scoped over the whole repo instead of one branch, so its precondition never holds and the agent waits correctly forever
 
@@ -177,8 +178,8 @@ All four are one mistake: a command, a read or a write reached a different check
 Two lines for the prompt of every agent that works in a worktree:
 
 > Work only in `<absolute worktree path>`. Your shell does not keep `cd` between commands: use
-> `git -C <that path>` and absolute paths under it.
-> First run `git -C <that path> rev-parse HEAD`. If it is not `<sha>`, stop and tell me.
+> `git -C "<that path>"` and absolute paths under it.
+> First run `git -C "<that path>" rev-parse HEAD`. If it is not `<sha>`, stop and tell me.
 
 | What you see | What happened | First step |
 |---|---|---|

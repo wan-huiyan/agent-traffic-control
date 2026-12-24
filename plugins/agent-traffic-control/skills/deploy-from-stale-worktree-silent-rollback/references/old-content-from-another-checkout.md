@@ -20,7 +20,7 @@ Different counts: this is it. Same counts: look for a real cache instead.
 You edited a template in worktree B and the server runs in worktree A. The page comes back byte-identical, and `touch app.py` or clearing a template cache does not help. This happens with any server that watches files, not only Flask.
 
 ```bash
-pid=$(lsof -tiTCP:<port> -sTCP:LISTEN | head -1); lsof -a -p "$pid" -d cwd     # which folder does the server run in?
+pid=$(lsof -tiTCP:<port> -sTCP:LISTEN | head -1); [ -n "$pid" ] && lsof -a -p "$pid" -d cwd     # which folder does the server run in?
 git -C <worktree A> status -sb                                                  # its branch, and any open edits
 ```
 
@@ -42,7 +42,7 @@ git worktree list                                                        # which
 
 Give people one folder that stays on `main`, update it after merges (`git -C <that folder> pull --ff-only origin main`), and hand them that `file://` address. Write in your handoff which folder it is, because it goes stale again silently if someone parks it on another branch. The file's page on the forge always shows main and needs no folder.
 
-Git allows `main` in only one worktree. If an old one holds it, either use that one as the viewer or remove it, after looking: `git -C <path> status` is clean including untracked files you care about, and `git -C <path> log origin/main..HEAD --oneline` is empty. Then `git worktree remove <path>`, without `--force`. Stashes belong to the whole repo and survive.
+Git allows `main` in only one worktree. If an old one holds it, either use that one as the viewer or remove it, after looking: no session works in it, `git -C <path> status --short --ignored` lists nothing you care about, and `git -C <path> log origin/main..HEAD --oneline` is empty. Then `git worktree remove <path>`, without `--force`. It refuses modified and untracked files, but deletes ignored ones such as `.env` without a word. Stashes belong to the whole repo and survive.
 
 ## Read and grep disagree on line numbers
 

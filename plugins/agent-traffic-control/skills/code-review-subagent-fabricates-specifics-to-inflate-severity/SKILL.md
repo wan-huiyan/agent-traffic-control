@@ -74,7 +74,7 @@ Trigger this skill when:
    first and verify never — exactly when verification matters most.
 
 4. **The reviewer's grep would have been trivial** (`grep -c "flash.*warning"
-   webapp/views/analysis.py`, `gh issue list --label X | wc -l`) but the
+   webapp/views/analysis.py`, `gh issue list --label X --state all --limit 500 --json number --jq length`) but the
    report shows no evidence of grep output, only the assertion. A real
    reviewer who actually ran the grep would have pasted the output.
 
@@ -106,15 +106,17 @@ Treat it as a principle-level finding and judge it on its merits.
 
 ### Step 2: Run the 30-second grep BEFORE acting
 
-Verify the specifics. The grep is usually one line:
+Verify the specifics, in a checkout of the commit that was reviewed. The grep is
+usually one line. Zero hits prove nothing until the pattern covers both quote
+styles and calls split over several lines, so read the cited lines as well:
 
 ```bash
 # "There are 4 flash(..., 'warning') calls at lines 3174, 3230, 3251"
-grep -n 'flash([^)]*"warning"' webapp/views/analysis.py
+grep -nE "[\"']warning[\"']" webapp/views/analysis.py
 # → 0 results. Reviewer fabricated the calls.
 
 # "This affects 15 templates across the repo"
-grep -l "pattern" webapp/templates/*.html | wc -l
+git grep -l "pattern" -- '*.html' | wc -l
 # → 2 templates. Reviewer inflated by 7.5x.
 
 # "Line 3174 contains the broken handler"
