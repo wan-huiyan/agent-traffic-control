@@ -5,8 +5,8 @@ description: |
   Recover a prior Claude Code session that crashed or was killed mid task — its plan, its work and
   what killed it — from its transcript and its leftover worktree.
 author: Claude Code
-version: 1.1.0
-date: 2026-08-10
+version: 1.2.0
+date: 2026-12-24
 symptom_area: claim
 symptom: "A session crashed or was killed partway, leaving a worktree and no summary."
 first_step: "Read its worktree and transcript for the plan and cause, and check every \"done\" claim again."
@@ -54,7 +54,10 @@ plan with specific implementation notes. Read it FIRST; it may make transcript-m
 
 ### 2. Locate + identify the transcript
 Transcripts live at `~/.claude/projects/<encoded-cwd>/*.jsonl`, where `<encoded-cwd>` is the session's
-working dir with `/`→`-` (a worktree at `.../worktrees/token-app` → `...-worktrees-token-app`).
+working dir with `/` and `.` → `-` (a worktree at `.../.claude/worktrees/token-app` →
+`...--claude-worktrees-token-app`). **Each worktree gets its own directory**, so an earlier session's
+transcript may not be under `~/.claude/projects/` where you looked. If the folder is unknown, see
+[Also covers](#also-covers).
 ```bash
 DIR=~/.claude/projects/<encoded-worktree-path>
 ls -lt "$DIR"/*.jsonl                        # newest = most likely the killed session
@@ -106,8 +109,7 @@ clipped) — caught only by re-measuring fully. **Re-verify inherited fixes end-
 - The dead session's worktree branch + uncommitted WIP may be reconcilable onto current main
   (stash → checkout main → branch → pop) if its base has moved since.
 - See also: `playwright-screenshot-hangs-on-infinite-animation` (a common session-killer),
-  `claude-code-projects-jsonl-worktree-fanout` + `claude-code-session-shipped-and-agent-labels-from-transcript`
-  (transcript-location + extraction mechanics), `handoff-prompt-stale-user-hint-newer-state` (the
+  `claude-code-session-shipped-and-agent-labels-from-transcript` (extraction mechanics), `handoff-prompt-stale-user-hint-newer-state` (the
   related "newer state landed since the prompt" case).
 
 ## Related skills in this toolkit
@@ -116,6 +118,33 @@ Most are hidden from the skill list (`disable-model-invocation: true`), so the S
 refuses them: open the file with Read when one matches what you are looking at.
 
 - [`session-handoff-detect-prior-orphan-pr`](../session-handoff-detect-prior-orphan-pr/SKILL.md) — a previous handoff run already left a branch, PR or worktree behind — find it before opening a duplicate
-- [`session-handoff-number-collision-with-unmerged-sibling`](../session-handoff-number-collision-with-unmerged-sibling/SKILL.md) — two sessions picked the same handoff number because each only sees what merged on its own branch
+- [`synthetic-id-collision-rebase`](../synthetic-id-collision-rebase/SKILL.md) — two sessions picked the same handoff number because each only sees what merged on its own branch
 - [`verify-live-prod-before-shipping-superseded-fix`](../verify-live-prod-before-shipping-superseded-fix/SKILL.md) — a parallel session already shipped a different fix to the same live artefact while you were building yours
 - [`durable-script-copy-still-imports-the-session-scratchpad`](../durable-script-copy-still-imports-the-session-scratchpad/SKILL.md) — the dead session's script you are about to re-run was copied somewhere durable but still imports its helper from the scratchpad, so it dies with `/tmp`; and the same check applies to anything YOU save for the next session
+
+## Also covers
+
+Also covers: claude-code-projects-jsonl-worktree-fanout.
+
+### "Find the session where we discussed X"
+
+Search every directory for that project, not only the one named after the main checkout. A project
+that uses worktrees can have dozens, and they stay after `git worktree remove`.
+
+```bash
+ls ~/.claude/projects/ | grep -i "<project-keyword>"        # more than one line = worktrees
+find ~/.claude/projects -name '*.jsonl' -not -path '*/subagents/*' -path '*<project-keyword>*' \
+  -newermt "<earliest date>" -exec grep -ilE "<words from the conversation>" {} +
+```
+
+- On a Mac with a long history this can take more than two minutes. Start with a recent date and a
+  narrow keyword, or run it in the background.
+- `-path` is case sensitive; use `-ipath` if unsure. Drop `-newermt` if nothing comes back.
+- `<session-id>/subagents/agent-*.jsonl` are dispatched agents, not conversations with the user, so
+  the search leaves them out.
+- To read what the user typed, use the first `jq` line in step 3. It leaves out list content; a
+  message with an attached image is a list, so also try
+  `.message.content[]? | select(.type=="text") | .text`. Skip texts that start with `<` or contain
+  "Base directory": those are injected by the harness.
+
+Do not report "no such session" until this search has covered every directory of the project.

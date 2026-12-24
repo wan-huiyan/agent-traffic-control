@@ -8,10 +8,12 @@ description: |
   them); different = your change caused it. Use when: (1) a broad/full test run after your edit reports
   failures and you must decide "mine or pre-existing?"; (2) you're tempted to attribute failures to your
   change without evidence, or to dismiss them without evidence; (3) you can't `git checkout main`
-  because you're in a worktree where main is checked out elsewhere, or you have uncommitted work.
+  because you're in a worktree where main is checked out elsewhere, or you have uncommitted work;
+  (4) an agent reports "N pre-existing failures" task after task, or calls a failure "introduced by
+  this PR", without naming the main commit it compared with.
 author: Claude Code
-version: 1.0.1
-date: 2026-06-06
+version: 1.1.0
+date: 2026-12-24
 disable-model-invocation: true
 symptom_area: other
 symptom: "Tests fail in files your change never touched."
@@ -93,4 +95,42 @@ zero regression risk.
 - **Read each failure's first message before the comparison.** A UI or device test that failed in
   its own setup, before the app launched, says nothing about your change at all. Fix the run first,
   then compare. See `ui-test-fails-in-setup-before-launch-is-not-a-regression`.
-- See also: `superpowers:using-git-worktrees` (worktree mechanics), `concurrent-session-checkout-clobbers-shared-worktree`.
+- See also: `superpowers:using-git-worktrees` (worktree mechanics), `dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit`.
+
+## Also covers
+
+Also covers: subagent-pre-existing-misattribution.
+
+### An agent says which failures are old, without comparing with `main`
+
+Agents keep reporting the same number of "pre-existing" test failures, task after task. Or one reviewer
+calls a failure "critical, introduced by this PR". Both can be wrong for the same reason: nobody compared
+with `main`.
+
+- **"Verified on a clean tree with `git stash`" proves nothing.** The stash holds only uncommitted edits.
+  If the change that broke the test is already committed on the branch, the "clean" tree still has it.
+- **"The PR updated X but forgot the test" is a guess** if the agent read only the current files. An
+  earlier pull request may have changed X.
+
+```bash
+git fetch origin
+git diff origin/main...HEAD -- <the test file> <the file it tests>    # three dots: only your branch's changes
+```
+
+An empty diff clears those two files, not the branch. The proof is the run in a clean worktree above.
+
+**When you send agents:**
+
+1. Before the first task, save the **names** of the failing tests on `origin/main`, with its commit id. A
+   count hides one failure that replaced another.
+2. Do not accept "pre-existing" without that commit id. A name that is not on the list is new.
+3. Compare names again before the pull request, not only in the last review.
+4. If the plan removes an item from a list or menu, search the tests for counts as well as names:
+   `grep -rnE "(count|len\(.*\)) *== *[0-9]+" tests/`.
+
+If the failure is old, do not fix it in this pull request. Say so in its text and open an issue. The
+reviewer's other findings still count.
+
+Example: in a plan of 12 tasks, task 6 removed a card from a page. Two tests elsewhere still expected
+`count == 5`. Tasks 7 to 10 all carried "8 pre-existing failures", checked with `git stash`. The last
+reviewer compared with `origin/main`: 5 of the 8 came from task 6.

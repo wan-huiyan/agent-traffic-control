@@ -162,8 +162,8 @@ root cause (the same long-lived worktree was still on main).
   --base main` both fail because the base no longer exists. See
   [`stacked-pr-base-branch-deletion-auto-closes-dependent`](../../stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md)
   for the recovery (open a fresh PR) and the prevention pattern (retarget
-  the dependent PR to `main` BEFORE deleting the base branch, OR merge both
-  PRs before any cleanup).
+  the dependent PR to `main` BEFORE deleting the base branch, OR, while the
+  lower PR is still open, merge the dependent one into it first).
 - **WARNING — never run the API ref-delete after a merge that ERRORED (S233b
   2026-06-03):** the `gh api -X DELETE …/refs/heads/<branch>` cleanup above is
   ONLY safe once the merge is *confirmed landed*. If the `gh pr merge` returned
@@ -263,6 +263,39 @@ Two downstream consequences observed:
 
 After ANY `gh pr merge --delete-branch` that printed the worktree error, check the remote ref —
 don't assume only the local checkout failed.
+
+## Restore a deleted branch
+
+The pull request reads `CLOSED`, `mergedAt` is null and its own branch is gone: it was deleted before
+the merge happened. With the commits still in a local branch, `git push -u origin <branch>` and
+`gh pr reopen <n>`. Without a local copy, GitHub still has them:
+
+```bash
+SHA=$(gh pr view <n> --json headRefOid -q .headRefOid)
+git fetch origin refs/pull/<n>/head
+git push origin "$SHA:refs/heads/<branch>"     # the same commit id, so the pull request links to it again
+gh pr reopen <n>
+gh pr ready <n>                                # only if it was a draft
+gh pr checks <n>                               # the push may start the checks again
+gh pr merge <n> --squash
+```
+
+If the **base** branch of a stacked pull request was deleted instead, it cannot be reopened: see
+[`stacked-pr-base-branch-deletion-auto-closes-dependent`](../../stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md).
+
+This has happened with a draft: the merge was refused, but the clean-up script asked "does the branch
+exist?" and deleted it. Ask "is it merged?" instead, as in the gated command in
+[../SKILL.md](../SKILL.md).
+
+## Before you use `--auto`
+
+- It needs "Allow auto-merge" in the repository settings.
+- It waits only for **required** checks. In the source of `gh` (`pkg/cmd/pr/merge/merge.go`, read on
+  2026-12-24) `CLEAN`, `HAS_HOOKS` and `UNSTABLE` count as ready, so `--auto` merges at once there. In
+  a repo with no required checks that can merge a pull request whose tests are red or still running.
+- After it, `gh pr view <n> --json state,autoMergeRequest` shows `OPEN` with a request set, or `MERGED`.
+- A required check that never reports (a workflow with a `paths` filter that did not match) keeps the
+  pull request `BLOCKED` for ever. `gh pr checks <n>` shows which one.
 
 ## References
 
