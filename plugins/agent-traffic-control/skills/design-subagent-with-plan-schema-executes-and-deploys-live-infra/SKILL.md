@@ -4,8 +4,8 @@ listing_tier: short
 description: |
   Before sending an agent with cloud or database access to only judge or design: a schema asking for a plan can make it create live resources or commit code.
 author: Claude Code
-version: 1.0.0
-date: 2026-06-19
+version: 1.1.0
+date: 2026-12-24
 symptom_area: sub
 symptom: "An agent asked only to decide or design created live resources or committed code."
 first_step: "Say in the prompt that it is read-only and name the commands it must not run."
@@ -107,6 +107,28 @@ explicit **"READ-ONLY — do not mutate, report only"** clause, and it stayed re
 - A "plan"/"steps" output field is the most reliable trigger — models complete the
   pattern "here is a plan" with "…so I'll do it."
 - See also: `dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit` (a dispatched
-  bash agent mutating git unexpectedly), `db-access-review-subagent-needs-explicit-probe-budget`
-  (scoping a review subagent's access up front), `code-review-subagent-fabricates-specifics-to-inflate-severity`
+  bash agent mutating git unexpectedly), `code-review-subagent-fabricates-specifics-to-inflate-severity`
   (don't trust a subagent's self-report at face value).
+
+## Also covers
+
+Also covers: db-access-review-subagent-needs-explicit-probe-budget.
+
+### A review agent with database or shell access runs far too long
+
+A review agent with database or shell access runs for 30 minutes or dies with
+`API Error: The socket connection was closed unexpectedly`: tool calls made, no verdict. Told only to
+"verify my claims", it rebuilds every fact with slow queries. Put a budget in the prompt:
+
+> At most 8 tool calls, about 6 minutes. Do not run database queries over date ranges or multi-table
+> joins. Already checked: <claims, with how>. Your job is to read the diff and run <the fast test>.
+
+- Hand it the facts you have measured as given, so it can check them cheaply rather than redo them.
+  Say which ones you have **not** measured.
+- Several short agents with different jobs are safer than one long one.
+- If the connection closed, resume the same agent and ask only for the verdict
+  (`parallel-impl-agent-dies-mid-stream-verify-working-tree` has the wording). If it cannot be
+  resumed, send a new one with a budget. Never assume the lost one had "basically finished".
+
+Seen once: two reviewers without a budget ran about 34 minutes (11 and 20 tool calls) and returned
+nothing. The same review with a budget came back in 12 to 13 minutes.
