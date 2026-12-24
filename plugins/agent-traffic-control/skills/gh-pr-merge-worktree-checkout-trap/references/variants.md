@@ -36,7 +36,7 @@ is downstream of that. Failures in the local step do NOT roll back the merge.
 
 ```bash
 gh pr view <number> --json state,mergedAt
-# {“state”:“MERGED”,“mergedAt”:“YYYY-MM-DDTHH:MM:SSZ”}
+# state MERGED, and mergedAt holds a time
 ```
 
 If `state` is `MERGED`: the PR is merged. The error was a local cleanup

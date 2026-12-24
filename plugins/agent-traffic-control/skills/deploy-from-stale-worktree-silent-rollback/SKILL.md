@@ -361,7 +361,6 @@ your-project_cloudbuild  source/1778148635.480733-c08dc0a63ec245b98158888fdb0fd3
 $ gcloud storage cp gs://your-project_cloudbuild/source/1778148635...tgz /tmp/build.tgz
 $ tar -xzf /tmp/build.tgz -C /tmp/build
 $ grep -n "Feature Snapshot" /tmp/build/templates/drivers.html
-# ← THE SECTION HEADER, not a comment
 92:    Feature Snapshot
 ```
 

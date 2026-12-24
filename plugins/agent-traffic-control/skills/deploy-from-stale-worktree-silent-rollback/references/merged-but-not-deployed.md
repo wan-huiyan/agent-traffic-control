@@ -65,7 +65,7 @@ An automatic label covers the whole service folder, including files the image ne
 
 ```bash
 gh pr view <n> --json labels
-# before merging, a new push puts it back
+# do this before merging. A new push puts the label back
 gh pr edit <n> --remove-label auto-deploy
 # after merging: skipped
 gh run list --workflow=<deploy workflow>.yml --limit 2 --json conclusion,displayTitle

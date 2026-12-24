@@ -67,7 +67,7 @@ def notes_zsh_trips_over(text):
             code = (line[:at] if at >= 0 else line).strip()
             if at >= 0 and not line.lstrip().startswith("#!"):
                 after = next((x for x in lines[n + 1:] if x.strip() and not x.lstrip().startswith("#")), "")
-                if (code or cases or re.search(r"['\"`()<>|&;\\!]", line[at:])
+                if (code or cases or re.search(r"['\"`(){}<>|&;\\!]", line[at:])
                         or re.search(r"(&&|\|\|?|\\)$", before)
                         or re.match(r"[^;&|]*(\$\?|pipestatus|PIPESTATUS)", after)):
                     bad.append(line.strip())
@@ -194,13 +194,13 @@ class Commands(unittest.TestCase):
         for fine in ("# fine: a = b?\necho '# text'", "cat <<EOF\n# don't\nEOF", "echo $((1<<n)) ${#a}",
                      "# a note\ngit x; echo \"exit=$?\"", "case $a in\n  x) ;;\nesac\n# after it\nls"):
             self.assertEqual(caught(fine), 0, fine)
-        for bad in ("git pull  # sync", "# don't", "git x\n# a note\necho \"exit=$?\"", "# !! means ignored",
+        for bad in ("git pull  # sync", "# don't", "git x\n# a note\necho \"exit=$?\"", "# !! means ignored", "# {a: null}",
                     "case $a in\n  # a note\n  x) ;;\nesac", "true &&\n# a note\nls", "ls |\n# a note\nwc",
                     "read a <<<foo\ngit push  # a", "x=$((1<<n))\ngit push  # a"):
             self.assertEqual(caught(bad), 1, bad)
         self.assertEqual(len(notes_zsh_trips_over("```bash title=\"x\"\nls  # a\n```\n> ```bash\n> ls  # a\n> ```\n")), 2)
         bad = []
-        for top in ("plugins", "docs", "README.md"):
+        for top in ("plugins", "docs", "README.md", "CONTRIBUTING.md"):
             top = os.path.join(ROOT, top)
             files = [top] if os.path.isfile(top) else [
                 os.path.join(d, n) for d, _, names in os.walk(top) for n in names if n.endswith(".md")]

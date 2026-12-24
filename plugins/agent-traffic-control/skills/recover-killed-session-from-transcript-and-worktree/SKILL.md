@@ -46,7 +46,7 @@ deploy until they have been re-verified. Its warning points back here. **Install
 ```bash
 # find the named worktree + its branch/HEAD
 git -C "<repo>" worktree list
-# leftover plan, session_N_todo.md, baseline pngs
+# leftover plan, named session_N_todo.md, and baseline pngs
 ls "<worktree>/tasks/" "<worktree>/"
 # uncommitted WIP from the killed run
 git -C "<worktree>" status -sb
@@ -77,7 +77,7 @@ Each JSONL line is a JSON object; `user` content is a string, `assistant` conten
 text/tool_use blocks. Extract with `jq` (don't read whole multi-MB files into context):
 ```bash
 f=~/.claude/projects/<encoded-worktree-path>/<the file you picked>.jsonl
-# user messages, decisions, instructions. Content is a STRING for type==“user”
+# user messages: decisions and instructions. Content is a STRING for type==“user”
 jq -rc 'select(.type=="user" and (.message.content|type=="string")) | .message.content' "$f" \
   | grep -viE 'system-reminder|tool_result'
 # the last things that happened before death, so the cause

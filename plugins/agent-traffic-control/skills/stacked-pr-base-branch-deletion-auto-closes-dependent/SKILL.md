@@ -167,7 +167,7 @@ Recipe:
 ```bash
 # Verify: PR is CLOSED but never merged
 gh pr view <N> --json state,mergedAt,mergeCommit
-# {“state”: “CLOSED”, “mergedAt”: null, “mergeCommit”: null}
+# state CLOSED, mergedAt null, mergeCommit null
 
 # 1. Put the branch back at the PR’s last commit. GitHub keeps that commit under
 # refs/pull/N/head. Your local branch can be older. If the branch exists again
@@ -183,7 +183,7 @@ gh pr reopen <N>
 # 3. Wait for mergeability to compute
 sleep 5
 gh pr view <N> --json mergeable,mergeStateStatus
-# {“mergeStateStatus”: “CLEAN”, “mergeable”: “MERGEABLE”}
+# mergeStateStatus CLEAN, mergeable MERGEABLE
 
 # 4. Only if it says MERGEABLE: merge once the checks are green
 gh pr checks <N> --watch && gh pr merge <N> --squash --subject "..." --body "..."
@@ -257,11 +257,11 @@ After recovery, verify:
 ```bash
 # Old PR is closed-unmerged, an intentional dead state
 gh pr view <DEAD_PR> --json state,mergedAt
-# {“state”:“CLOSED”,“mergedAt”:null}
+# state CLOSED, mergedAt null
 
 # New PR is open against main with the expected diff
 gh pr view <NEW_PR> --json state,baseRefName,headRefName
-# {“state”:“OPEN”,“baseRefName”:“main”,“headRefName”:“feature-pr2”}
+# state OPEN, baseRefName main, headRefName feature-pr2
 
 # New PR’s diff matches what you intended, with none of PR1’s changes in it
 gh pr diff <NEW_PR> | head -50
