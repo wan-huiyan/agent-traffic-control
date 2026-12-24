@@ -4,8 +4,8 @@ listing_tier: name-led
 description: |
   Before deleting a base branch in a stack, or when a dependent PR shows CLOSED and `gh pr reopen` fails.
 author: Claude Code
-version: 1.2.1
-date: 2026-05-19
+version: 1.3.0
+date: 2026-12-24
 symptom_area: pr
 symptom: "A dependent pull request shows `CLOSED` after you deleted its base branch, and `gh pr reopen` fails."
 first_step: "Open a new pull request from the same head branch against `main`."
@@ -192,26 +192,25 @@ Then and only then is the branch safe to delete.
 
 Pick ONE of these patterns when working with stacked PRs + worktrees:
 
-### Pattern A — Merge both PRs before any branch cleanup
+### Pattern A — Merge from the top down
 
-Don't delete PR1's branch until PR2 is also merged. After PR1 squash-merges,
-GitHub automatically marks PR1's branch as "ready to delete" but doesn't
-delete it. Leave it alone. Merge PR2 (which still has `base: PR1-branch`).
-Once both are merged, clean up:
+While PR1 is still open, merge PR2 into PR1's branch, then merge PR1 into
+`main`. PR1 now carries both changes, so review it as one. Clean up only when
+both read `MERGED`:
 
 ```bash
 gh api -X DELETE repos/<owner>/<repo>/git/refs/heads/feature-pr1
 gh api -X DELETE repos/<owner>/<repo>/git/refs/heads/feature-pr2
 ```
 
-This is the cheapest and safest pattern. PR2 doesn't need to be retargeted —
-it merges with `base: feature-pr1`, and GitHub computes the diff correctly
-(PR2's head minus PR1's head, which is just PR2's specific commits).
+**Not after PR1 has merged.** A pull request merges into its base. If PR1 is
+already in `main` and PR2 still has `base: feature-pr1`, merging PR2 puts its
+work on the old branch: it reads `MERGED` and `main` never gets it. Use
+Pattern B then. (Until 1.3.0 this page recommended that order; it was wrong.)
 
 ### Pattern B — Retarget PR2 to main BEFORE deleting PR1's branch
 
-If you need to delete PR1's branch immediately after merge (e.g., automation
-constraints):
+The usual choice, and the only one once PR1 has merged:
 
 ```bash
 # 1. Squash-merge PR1
@@ -299,8 +298,8 @@ Sequence that hit the trap:
    reused the body, linked the review-comment thread on the dead #461.
    PR #465 squash-merged successfully.
 
-Total recovery time: ~5 minutes. Could have been zero with Pattern A
-(don't delete PR1's branch until PR2 is also merged).
+Total recovery time: ~5 minutes. Could have been zero with Pattern B
+(retarget PR2 to `main` before deleting PR1's branch).
 
 ## Example — 2026-05-18 iql-sync session (the `gh pr merge --delete-branch` variant)
 
