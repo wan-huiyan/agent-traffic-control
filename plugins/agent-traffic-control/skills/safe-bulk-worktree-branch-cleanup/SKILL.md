@@ -10,8 +10,8 @@ description: |
   request's state instead. Salvages untracked files before `git worktree remove` discards them.
   Not for one branch that will not merge.
 author: Claude Code
-version: 1.1.0
-date: 2026-05-20
+version: 1.2.0
+date: 2026-12-24
 symptom_area: wt
 symptom: "Dozens of old worktrees and branches, and `git branch --merged` calls squash-merged ones unmerged."
 first_step: "Decide by pull request state, and save untracked files before removing a worktree."
@@ -113,7 +113,7 @@ git push origin --delete <b1> <b2> ... # remote branches, one push, multiple ref
 ```
 
 You cannot remove the worktree you are currently inside — hand the user that
-one command.
+one command. Removing it anyway breaks your shell: see [Also covers](#also-covers).
 
 ## Verification
 
@@ -169,8 +169,8 @@ stale. Every deleted SHA was recorded on a `salvage/worktree-cleanup-*` branch.
   shared repo. Protect `main`, the default branch, and every open-PR branch.
 - See also: `gh-pr-merge-worktree-checkout-trap` (merging when a sibling
   worktree holds the base branch), `git-recover-lost-branch` (post-hoc
-  recovery), `verify-a-squash-merge-by-content-not-lineage` and
-  `reland-work-that-missed-a-squash-merge` (other squash-merge effects).
+  recovery), `verify-a-squash-merge-by-content-not-lineage` (other squash-merge
+  effects).
 
 ## References
 
@@ -185,5 +185,28 @@ refuses them: open the file with Read when one matches what you are looking at.
 
 - [`pr-hijack-via-stale-worktree-branch-ref`](../pr-hijack-via-stale-worktree-branch-ref/SKILL.md) — a force push from a long-lived worktree replaced another session's branch and its open PR
 - [`deploy-from-stale-worktree-silent-rollback`](../deploy-from-stale-worktree-silent-rollback/SKILL.md) — a deploy built from a stale worktree silently rolled back recently merged fixes in production
-- [`docs-branch-off-feature-branch-smuggles-code`](../docs-branch-off-feature-branch-smuggles-code/SKILL.md) — a docs-only follow-up PR ships the parent feature's code because the branch was cut from the wrong place
-- [`waiter-pgrep-matches-its-own-command-line`](../waiter-pgrep-matches-its-own-command-line/SKILL.md) — before removing a worktree you check whether its owning session is still alive, and a process search can match a shell that only mentions the words
+- [`check-a-stale-branch-is-not-undoing-newer-main-work`](../check-a-stale-branch-is-not-undoing-newer-main-work/SKILL.md) — a docs-only follow-up PR ships the parent feature's code because the branch was cut from the wrong place
+- [`poll-loop-treats-an-unreadable-status-as-finished`](../poll-loop-treats-an-unreadable-status-as-finished/SKILL.md) — before removing a worktree you check whether its owning session is still alive, and a process search can match a shell that only mentions the words
+
+## Also covers
+
+Also covers: shell-pinned-to-deleted-worktree-cwd-blocks-git.
+
+### Every command fails after a worktree was removed
+
+Your shell was standing in a folder that no longer exists: you removed the worktree, or the harness
+cleaned it up after the merge. The end of the message says what to do.
+
+- **`No such file or directory`** (`fatal: Unable to read current working directory: No such file or
+  directory`): `cd <a folder that exists>` fixes it. Tested on macOS on 2026-12-24.
+- **`Operation not permitted`** (`fatal: Unable to read current working directory: Operation not
+  permitted`; in Python `PermissionError: [Errno 1] Operation not permitted`): seen once, in June 2026,
+  in Claude Code on macOS. `pwd` printed the right folder after `cd`, and `git` in the same command still
+  failed. `git -C`, making the folder again and switching the sandbox off did not help. Start a new
+  shell: a new session, or a terminal the user opens. Try `cd` once, then stop trying.
+
+Until then, Write and Edit still work, because they take full paths. Finish the files, and give the user
+the exact git commands. Whatever was pushed or merged before is safe.
+
+To avoid it, finish the git work of a worktree before its branch is merged and deleted, and run the
+removal from the main checkout.
