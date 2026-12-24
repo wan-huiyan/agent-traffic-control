@@ -190,7 +190,7 @@ root cause (the same long-lived worktree was still on main).
   ```bash
   git fetch origin
   git pull --ff-only                            # sync main locally
-  wt="../<feature-worktree>"                    # release the branch, unless it holds commits on no branch
+  wt="../<feature-worktree>"
   [ -z "$(git -C "$wt" log --oneline HEAD --not --branches --tags --remotes 2>&1)" ] && git worktree remove "$wt" \
     || echo "KEPT $wt: commits on no branch, unsaved files, or not readable"
   git fetch origin refs/pull/<n>/head \

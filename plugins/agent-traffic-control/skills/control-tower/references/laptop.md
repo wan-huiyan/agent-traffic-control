@@ -117,7 +117,7 @@ If nothing is running and work is waiting, the next action is yours. Name what y
 
 ```bash
 ps -axww -o pid,ppid,etime,command | grep -E 'sh -[a-z]*c' | grep -E 'pgrep -f|until|while'   # every session's loops, with parent and age
-ps -axww -o pid,etime,command | grep -F '<job script>' | grep -vE 'sh -[a-z]*c|grep -F'               # the real job, if any
+ps -axww -o pid,etime,command | grep -F '<job script>' | grep -vE '(^|[ /-])(ba|z|da|k)?sh -[a-z]*c( |$)|grep -F'               # the real job, if any
 ```
 
 If the second command prints nothing, and the job is not still queued or running on another machine, the loops that name it are waiting on nothing.

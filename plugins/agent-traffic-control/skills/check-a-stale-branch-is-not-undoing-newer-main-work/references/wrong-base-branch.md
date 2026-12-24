@@ -34,14 +34,16 @@ Do not use "the merge base equals `origin/main`" as the test. It is also true fo
 
 ```bash
 git fetch origin <docs branch> && git log --oneline <docs branch>..origin/<docs branch>   # must be empty: pushes you do not have
-bk="backup/<docs branch>-$(date +%Y%m%d-%H%M%S)"   # a new name each time you run this
+bk="backup/<docs branch>-$(date +%Y%m%d-%H%M%S)"
 git branch "$bk" <docs branch> && echo "backup: $bk" \
   && git rebase --onto origin/main <feature branch> <docs branch>
 git log origin/main..HEAD --oneline             # all of your commits and no others; one missing? take it from the backup
 git diff --name-only origin/main...HEAD
 git merge-base --is-ancestor origin/<docs branch> "<backup name printed above>" \
-  && git push --force-with-lease origin <docs branch>   # no push: the pull request has commits you lack, or that is not today's backup
+  && git push --force-with-lease origin <docs branch>
 ```
+
+The backup gets a new name each time you run this. No push means that the pull request has commits you lack, or that you named an old backup.
 
 **The feature was already squash-merged.** A fresh branch is quicker. Pick the commits rather than copying whole files, which would undo newer edits on main:
 

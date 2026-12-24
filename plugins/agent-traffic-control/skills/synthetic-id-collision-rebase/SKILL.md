@@ -97,7 +97,7 @@ The cleanest path is to reset to current main and cherry-pick only the substanti
 ```bash
 git rebase --abort                                      # back out of the conflict
 git log --oneline origin/main..HEAD                     # note the ids of the commits you will replay
-bk="backup/<branch>-$(date +%Y%m%d-%H%M%S)"   # a new name each time you run this
+bk="backup/<branch>-$(date +%Y%m%d-%H%M%S)"
 git branch "$bk" && echo "backup: $bk" \
   && git reset --keep origin/main \
   && git cherry-pick <your-substantive-commit-sha>      # the actual feature/doc work
