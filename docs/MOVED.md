@@ -8,8 +8,8 @@ To get an old skill back as it was, see [the changelog entry for 2.0.0](CHANGELO
 
 ## Merged into another skill (54)
 
-The rule, the check and the exact error text are in the skill named on the right, in its main page or
-its `references/` folder.
+What each note taught is in the skill named on the right, rewritten shorter, in its main page or its
+`references/` folder. The old wording is at tag v1.60.0.
 
 | Old name | Now part of |
 |---|---|
