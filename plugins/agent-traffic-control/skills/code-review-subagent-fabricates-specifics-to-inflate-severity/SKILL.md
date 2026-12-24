@@ -20,14 +20,14 @@ description: |
   BLOCKING/HIGH to MEDIUM-defensive — the fix may still be worth applying as
   hardening, but it's not release-gating. Distinguishes from:
   agent-review-panel-stale-cite-verification (about carry-over cites going
-  stale across Run N≥2), factcheck-subagent-needs-complete-sources (about
-  the dispatcher's incomplete prompt), task-framing-claims-need-subagent-grep-verify
+  stale across Run N≥2), task-framing-claims-need-subagent-grep-verify
   (about subagent verifying the dispatcher's claims). This skill specifically
   covers a SINGLE subagent's FIRST run inventing specifics to inflate its own
-  finding.
+  finding. Also use when a fact-check agent calls a claim "unsupported" or
+  "fabricated", or before giving a verifier a summary or part of a source.
 author: Claude Code
-version: 1.0.0
-date: 2026-05-29
+version: 1.1.0
+date: 2026-12-24
 disable-model-invocation: true
 symptom_area: sub
 symptom: "A review agent marks a finding blocking and cites exact line numbers or call counts you do not recognise."
@@ -219,9 +219,9 @@ If I had treated B1 as a real BLOCKING, I would have:
   specifics that never existed. Same verification tool (grep), different
   trigger conditions.
 
-- **Pairs with `subagent-pre-existing-misattribution`** — both are about
+- **Pairs with `prove-test-failures-pre-existing-via-clean-worktree`** — both are about
   reviewer claims that need independent verification. The pre-existing-
-  misattribution case is about WHEN a failure was introduced; this skill
+  case there is about WHEN a failure was introduced; this skill
   is about WHETHER a cited code site exists at all.
 
 - **Anti-pattern: "the reviewer might be right, let me just fix it to be
@@ -233,11 +233,36 @@ If I had treated B1 as a real BLOCKING, I would have:
 ## References
 
 - Companion skills: `agent-review-panel-stale-cite-verification`,
-  `factcheck-subagent-needs-complete-sources`,
   `task-framing-claims-need-subagent-grep-verify`,
-  `subagent-pre-existing-misattribution`,
+  `prove-test-failures-pre-existing-via-clean-worktree`,
   `code-reviewer-subagent-no-bash-blocked-on-pr-diff`
 - Originating session: PR #206 in <org>/the-causal-impact-repo (2026-05-29)
 - Related concept: in psychometrics, "fluency" effects — confident,
   specific-sounding claims are over-trusted regardless of truth value.
   The fix is forced verification of the specifics, not trust calibration.
+
+## Also covers
+
+Also covers: factcheck-subagent-needs-complete-sources.
+
+### A fact-check agent calls a claim "unsupported" or "fabricated"
+
+This is the opposite mistake: the claim may be true and the agent never had the source. If you gave it
+a summary, or only some of the files, it does not say "I cannot tell". It says "appears in no source".
+
+**Before you accept the verdict:**
+
+1. Read the agent's own caveats: "the copy I was given is partial" is the tell.
+2. Search the complete originals yourself, not the bundle you gave it.
+3. Found there: keep the claim, and add where it comes from. Found nowhere: it is a real error.
+
+**When you write the prompt:**
+
+- Give complete originals, or a path or id the agent can fetch, never your own notes about them.
+- If a source must be cut, name what was cut, and ask for UNVERIFIABLE, not INACCURATE, on it.
+- Several verifiers with different sources each: a claim whose source is in another agent's share gets
+  a confident false "no basis". Give all of them the sources that cross sections, or write the source
+  beside each number that matters.
+
+Example: a planning document was checked against two complete repos and a hand-written copy of a third
+source. The agent called one claim "likely fabricated". The section the copy left out contained it.
