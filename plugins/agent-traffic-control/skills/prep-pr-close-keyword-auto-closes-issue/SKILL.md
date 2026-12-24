@@ -75,7 +75,8 @@ closing keyword means the trap fired. Reopen with the reason:
 
 ```bash
 gh issue reopen <N> --comment "Re-opened: PR #<M> closed this by keyword, but its diff does not do the work."
-gh issue view <N> --json state --jq .state   # OPEN
+# OPEN
+gh issue view <N> --json state --jq .state
 ```
 
 ## Example

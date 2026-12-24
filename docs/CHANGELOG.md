@@ -2,6 +2,14 @@
 
 ## Version history
 
+- **v2.0.1** (2026-12-24) — **Commands can be pasted into zsh, the Mac's default shell.** Typed or pasted there, `#` does not start a comment, so a note at the end of a command line became part of the command. 298 notes moved out of the way: none shares a line with a command any more, and a test keeps it so. A line of its own that starts with `#` can still print `command not found: #`, which is harmless.
+
+  Two cases were worse than an error message:
+
+  - *Replaying your work under a new number* (`synthetic-id-collision-rebase`, step 3): the abort failed, and the block went on. 2.0.0 made this worse: it then backed up the half-finished rebase instead of your branch, and could reset in the middle of it. The chain now starts with the abort and stops if it fails.
+  - *Sweeping up wait loops* (`control-tower`, lesson 28): the search for the real job printed errors and no job, which the text reads as "nothing is running". The search also missed a job with `sh -c` later in its command line, such as `docker run ... sh -c`.
+
+  Also: the clean-up block in `gh-pr-merge-worktree-checkout-trap` says that removing a worktree deletes ignored files such as `.env`.
 - **v2.0.0** (2026-12-24) — **Breaking: 124 skills become 27 in this plugin, and two move to a second plugin.** Skill names that worked in 1.60.0 may be gone. [MOVED.md](MOVED.md) says where every one is now. 54 short notes are merged into the longer skill that covers the same moment, rewritten shorter; their old symptoms still lead there from the symptom page. The old wording is at tag v1.60.0. 41 are retired to `archive/`: still readable, not installed, each with a line saying why, and where one held a check worth keeping it was copied into a surviving skill first. `research-lane-coordinator` and `learning-loop` are now the separate, optional `research-lanes` plugin. 21 skills are still listed for Claude and 6 are hidden. **To get an old skill back**, read it in `archive/` (retired ones), or take the folder from the previous release (retired or merged):
 
   ```bash

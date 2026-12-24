@@ -58,7 +58,8 @@ succeeded.
 - **To decide retries, CHECK DISK, not the agent return.** Enumerate the expected
   output paths; re-dispatch only the chunks whose files are **missing or empty**:
   ```bash
-  N=28   # how many you dispatched
+  # how many you dispatched
+  N=28
   for n in $(seq -w 1 "$N"); do
     f="out/.chunk_${n}.json"
     [ -f "$f" ] && [ -s "$f" ] || echo "MISSING $n"

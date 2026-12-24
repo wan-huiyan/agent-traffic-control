@@ -32,6 +32,43 @@ def fences(rel, lang):
             re.findall(r"^[ \t]*```%s\n(.*?)^[ \t]*```" % lang, text, re.M | re.S)]
 
 
+def comment_at(line, quote=""):
+    """Where a shell comment starts in the line (-1 if none), and the quote still open at its end."""
+    i = 0
+    while i < len(line):
+        c = line[i]
+        if quote == "'":
+            quote = "" if c == "'" else quote
+        elif c == "\\":
+            i += 1
+        elif quote:
+            quote = "" if c == '"' else quote
+        elif c in "'\"":
+            quote = c
+        elif c == "#" and (i == 0 or line[i - 1] in " \t;("):
+            return i, quote
+        i += 1
+    return -1, quote
+
+
+def notes_zsh_trips_over(text):
+    """Notes in shell blocks that break a paste into interactive zsh, where # does not start a comment."""
+    bad = []
+    for block in re.findall(r"^[ \t]*```(?:bash|sh|zsh|shell)\n(.*?)^[ \t]*```", text, re.M | re.S):
+        quote, here = "", None
+        for line in block.split("\n"):
+            if here:
+                here = None if line.strip() == here else here
+                continue
+            at, quote = comment_at(line, quote)
+            if at >= 0 and (line[:at].strip() or re.search(r"[^\w\s]*['\"`()<>|&;\\]", line[at:])) \
+                    and not line.lstrip().startswith("#!"):
+                bad.append(line.strip())
+            start = re.search(r"<<-?\s*['\"]?(\w+)", line[:at] if at >= 0 else line)
+            here = start.group(1) if start and not quote else None
+    return bad
+
+
 class Commands(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -140,6 +177,23 @@ class Commands(unittest.TestCase):
         # The fetch moves the ref the lease compares with, so commits only the PR has must be looked for.
         rebase = text.index("git rebase origin/main")
         self.assertIn("git log --oneline HEAD..origin/<your-branch>", text[:min(reset, rebase)])
+
+    def test_no_note_shares_a_line_with_a_command(self):
+        self.assertEqual(len(notes_zsh_trips_over("```bash\ngit pull  # sync\n# don't\necho '# text'\n# fine: a = b?\n```\n")), 2)
+        bad = []
+        for top in ("plugins", "docs", "README.md"):
+            top = os.path.join(ROOT, top)
+            files = [top] if os.path.isfile(top) else [
+                os.path.join(d, n) for d, _, names in os.walk(top) for n in names if n.endswith(".md")]
+            for path in files:
+                with open(path, encoding="utf-8") as fh:
+                    bad += [os.path.relpath(path, ROOT) + ": " + x for x in notes_zsh_trips_over(fh.read())]
+        self.assertEqual(bad, [], "put the note in the text, or on its own line without quotes or ( ) < > | & ;")
+
+    def test_a_rebase_that_was_not_aborted_never_reaches_the_reset(self):
+        block, = [b for b in fences("synthetic-id-collision-rebase/SKILL.md", "bash") if "rebase --abort" in b]
+        self.assertRegex(block, r'git rebase --abort && git branch "\$bk" <branch> && ')
+        self.assertLess(block.index("rebase --abort"), block.index("reset --keep"))
 
 
 if __name__ == "__main__":

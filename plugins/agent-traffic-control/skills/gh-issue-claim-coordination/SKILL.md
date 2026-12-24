@@ -169,9 +169,12 @@ GitHub's closing-keyword parser can auto-close the parent issue on a partial PR 
 
 ```bash
 C="<this skill's folder>/scripts/claim.py"
-python3 "$C" claim 123             # 0 go ahead, 3 stop, 2 could not tell
-python3 "$C" release 123           # your own claim, after the merge
-python3 "$C" release 123 --force   # someone else's, only when the user says so
+# 0 go ahead, 3 stop, 2 could not tell
+python3 "$C" claim 123
+# your own claim, after the merge
+python3 "$C" release 123
+# someone else’s, only when the user says so
+python3 "$C" release 123 --force
 
 gh issue list --label wip --state open --limit 200 --json number,title,assignees,updatedAt,url \
   --jq '.[] | select((now - (.updatedAt | fromdateiso8601)) > 86400)'
@@ -196,7 +199,8 @@ A handoff brief says it is the next one to take, but its work may already be mer
 tell you: the session that did the work is the one that should have updated it. Before you start:
 
 ```bash
-grep -oE '#[0-9]+' <brief>.md | sort -u                    # then, for each issue it names:
+# then, for each issue it names:
+grep -oE '#[0-9]+' <brief>.md | sort -u
 gh issue view <N> --json state,title
 gh pr list --state merged --search "<brief file name>" --json number,title,mergedAt
 ```

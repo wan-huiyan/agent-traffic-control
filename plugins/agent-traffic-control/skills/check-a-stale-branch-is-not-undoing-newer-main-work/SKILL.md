@@ -38,8 +38,10 @@ is 0, and `git merge origin/main` says "Already up to date".
 
 ```sh
 git fetch origin main -q
-git diff --stat origin/main...HEAD                         # only files you meant to touch
-git diff --no-renames --diff-filter=D --name-only origin/main...HEAD   # only files you meant to delete or rename
+# only files you meant to touch
+git diff --stat origin/main...HEAD
+# only files you meant to delete or rename
+git diff --no-renames --diff-filter=D --name-only origin/main...HEAD
 ```
 
 - **Far too many files?** It may be a false alarm (two dots, or a stale local `main`). Compare

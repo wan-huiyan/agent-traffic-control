@@ -22,7 +22,8 @@ Read this when a check found a problem, when the bad merge has already landed, o
   ```sh
   # commit your own edits first: this overwrites the file on disk
   git fetch origin main -q && git checkout origin/main -- docs/site/assets/data.js
-  python3 scripts/apply_my_rows.py                  # re-run YOUR splicing script
+  # re-run YOUR splicing script
+  python3 scripts/apply_my_rows.py
   node docs/site/tools/validate_data.mjs
   ```
 
@@ -50,9 +51,11 @@ offending diff and later edits first, and recover only what is missing into curr
 
 ```sh
 git fetch origin main -q
+# stay here: the checkouts below overwrite files
 git worktree add --no-track -b fix/recover-A-after-B .claude/worktrees/recover-A-after-B origin/main \
-  && cd .claude/worktrees/recover-A-after-B      # stay here: the checkouts below overwrite files
-git diff <pre-A-base>..<PR-A-merge-commit> -- path/to/affected.html   # A's intended edits
+  && cd .claude/worktrees/recover-A-after-B
+# A’s intended edits
+git diff <pre-A-base>..<PR-A-merge-commit> -- path/to/affected.html
 ```
 
 - **Inventory** each lost edit against current main:
@@ -102,11 +105,12 @@ Write a needle per **claim** and save it as `needle-audit.sh`, because you will 
 once:
 
 ```sh
-REF=${REF:-origin/main}                       # override to check a BRANCH pre-merge
+# override to check a BRANCH pre-merge
+REF=${REF:-origin/main}
 f() { git show "$REF:$2" | grep -qF -- "$3" && echo "OK   $1" || echo "LOST $1"; }
 f "ruling: the amendment"    path/to/ledger.js "AMENDED: approved revision"
 f "caveat: pinned, not open" path/to/ledger.js "PINNED: reviewed value"
-# for anything computed, re-measure instead of grepping (this reads the files on disk, not $REF):
+# for anything computed, re-measure instead of grepping. This reads the files on disk, not $REF
 n=$(pytest docs -q --co 2>&1 | tail -1 | awk '{print $1}')
 r=$(grep -oE '[0-9]+ collected' README.md | head -1 | cut -d' ' -f1)
 [ -n "$n" ] && [ "$n" = "$r" ] && echo "OK   count $n" || echo "LOST count: README '$r', measured '$n'"
@@ -133,8 +137,10 @@ deletion. The failure is two-sided:
 
 ```sh
 git fetch origin main -q
-REF=<suspect-squash-sha> sh needle-audit.sh   # did THAT merge drop it?
-REF=origin/main          sh needle-audit.sh   # is it there right now?
+# did THAT merge drop it?
+REF=<suspect-squash-sha> sh needle-audit.sh
+# is it there right now?
+REF=origin/main          sh needle-audit.sh
 ```
 
 Then tell the other sessions: losses are per-session and nobody else can see yours; a broadcast

@@ -31,7 +31,8 @@ If more open than merge, the queue grows no matter how hard anyone works. Say so
 **How to check.** Exactly one runner process is alive (search for it carefully: see `poll-loop-treats-an-unreadable-status-as-finished`). Every write to the queue file takes the lock (`flock` or the platform equivalent). Rewriting a pull request's lines leaves no line naming its old head:
 
 ```bash
-grep -c "<old head sha>" <queue file>   # expect 0 after the rewrite
+# expect 0 after the rewrite
+grep -c "<old head sha>" <queue file>
 ```
 
 A loop that opened the queue file once may never see an in-place edit. Only append to a live queue; to change anything else, stop the loop between submits and rebuild the queue from the runner's own log. For a shared list that several writers add to, one marker file per item beats one list that everybody rewrites.
@@ -101,7 +102,8 @@ Give the tool a `lone` command that runs `lone()` over the live queue, and run i
 **How to check.** Ask what the gate actually needs to know. For a per-month spend ledger, a file last modified before the month began cannot hold a row for that month, so its modification time answers the question with no read. Before you trust the rule, run it against the real folder using metadata only, and count how many files would still need a read. On macOS an evicted file carries the `SF_DATALESS` flag:
 
 ```bash
-stat -f '%Sf %m %N' <file>   # "dataless" in the flags means a read will block on a download
+# “dataless” in the flags means a read will block on a download
+stat -f '%Sf %m %N' <file>
 ```
 
 Wrap every `stat` and read of that folder in a timeout, and treat a timeout as "unknown", never as "absent".
@@ -135,7 +137,8 @@ If a fetch fails, stop: nothing below it was checked. All three must match what 
 **How to check.** After the first result should exist, list the copies on the kept machine and open one:
 
 ```bash
-ls -l <local results folder>     # one file per finished unit, newest within the copy interval
+# one file per finished unit, newest within the copy interval
+ls -l <local results folder>
 ```
 
 Before the time limit, the number of local copies equals the number of units the machine reports finished.

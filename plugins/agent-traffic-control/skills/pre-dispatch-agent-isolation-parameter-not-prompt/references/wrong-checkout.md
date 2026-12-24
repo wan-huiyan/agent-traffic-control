@@ -11,8 +11,10 @@ environment. The commit succeeds, on whatever branch the main checkout has. The 
 in `git log` and honestly reports DONE.
 
 ```bash
-git -C "<worktree>" log --oneline -1        # after every agent that commits: is it the one it reported?
-git branch --contains <sha>                 # no? this branch has it
+# after every agent that commits: is it the one it reported?
+git -C "<worktree>" log --oneline -1
+# no? this branch has it
+git branch --contains <sha>
 ```
 
 Put it where it belongs. Take it off the main checkout only if the cherry-pick worked, it is the last
@@ -51,7 +53,8 @@ real line numbers from old code, with no error. Signs: two audits disagree, a fe
 ```bash
 git fetch origin main --quiet &&
 git cat-file -e origin/main:<path> && echo "on main"
-git log --all --oneline -- <path>           # on any branch? nothing = never committed
+# on any branch? nothing = never committed
+git log --all --oneline -- <path>
 ```
 
 Before you publish a note or a pull request text that says files are on `main`, check every path in it:

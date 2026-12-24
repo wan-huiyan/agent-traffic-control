@@ -111,15 +111,15 @@ usually one line. Zero hits prove nothing until the pattern covers both quote
 styles and calls split over several lines, so read the cited lines as well. The results shown are from the first case, found with narrower searches:
 
 ```bash
-# "There are 4 flash(..., 'warning') calls at lines 3174, 3230, 3251"
+# “There are 4 flash warning calls at lines 3174, 3230, 3251”
 grep -nE "[\"']warning[\"']" webapp/views/analysis.py
 # → 0 results. Reviewer fabricated the calls.
 
-# "This affects 15 templates across the repo"
+# “This affects 15 templates across the repo”
 git grep -l "pattern" -- '*.html' | wc -l
 # → 2 templates. Reviewer inflated by 7.5x.
 
-# "Line 3174 contains the broken handler"
+# “Line 3174 contains the broken handler”
 awk 'NR==3174' webapp/views/foo.py
 # → empty line. Or completely unrelated code.
 ```

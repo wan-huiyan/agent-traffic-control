@@ -13,10 +13,14 @@ Read this before you start, stop or watch anything on a shared laptop, and when 
 **How to check.**
 
 ```bash
-uptime                                   # load
-memory_pressure | tail -1                # macOS: free memory percentage
-free -m                                  # Linux equivalent
-ls -l <hold file directory>              # who holds the slot, and since when
+# load
+uptime
+# macOS: free memory percentage
+memory_pressure | tail -1
+# Linux equivalent
+free -m
+# who holds the slot, and since when
+ls -l <hold file directory>
 ```
 
 When you lend the machine to a peer through a hold file and a text grant, read [rules for briefs and shared windows](agents.md#rules-for-briefs-and-shared-windows).
@@ -52,7 +56,8 @@ When you lend the machine to a peer through a hold file and a text grant, read [
 **How to check.** Before any kill, list what the pattern would hit, and compare it with the IDs you recorded:
 
 ```bash
-pgrep -fl "<pattern>"    # every hit that is not in your recorded list is someone else's
+# every hit that is not in your recorded list is someone else’s
+pgrep -fl "<pattern>"
 # the system reuses numbers: kill only if that number is still the command you started
 ps -ww -o command= -p <pid you recorded> | grep -F '<command you started>' && kill <pid you recorded>
 ```
@@ -68,7 +73,8 @@ ps -ww -o command= -p <pid you recorded> | grep -F '<command you started>' && ki
 **How to check.** Use a harmless stand-in that writes the same lines, or the real runner only when no job or submit is in flight. Restart it and confirm the watcher still reports. Then stop it and confirm the watcher reports the stop:
 
 ```bash
-ls -lt <log directory> | head -3   # the newest file should be the one the watcher reads
+# the newest file should be the one the watcher reads
+ls -lt <log directory> | head -3
 ```
 
 <a id="lesson-12"></a>
@@ -113,14 +119,14 @@ If nothing is running and work is waiting, the next action is yours. Name what y
 
 **Why.** Two kinds of loop never end. One searches for the job by name with `pgrep -f`, and the name is also in the loop's own command line, so the loop finds itself (`poll-loop-treats-an-unreadable-status-as-finished`). In one session nine such loops ran for 20 hours after the real test had finished. The other waits for a line in a log file that the job no longer writes, because the run was later split into several parts with their own logs. Both kinds hold no resources, but they keep the agent shown as "running", and the owner has to ask whether it is stuck.
 
-**How to check.** List long-running shells and read what each one waits for. Then look for the real job with a pattern that cannot match a shell:
+**How to check.** List long-running shells and read what each one waits for. Then look for the real job, leaving out plain `sh -c` wrappers and the search itself:
 
 ```bash
-ps -axww -o pid,ppid,etime,command | grep -E 'sh -[a-z]*c' | grep -E 'pgrep -f|until|while'   # every session's loops, with parent and age
-ps -axww -o pid,etime,command | grep -F '<job script>' | grep -vE '(^|[ /-])(ba|z|da|k)?sh -[a-z]*c( |$)|grep -F'               # the real job, if any
+ps -axww -o pid,ppid,etime,command | command grep -E 'sh -[a-z]*c' | command grep -E 'pgrep -f|until|while'
+ps -axww -o pid,etime,command | command grep -F '<job script>' | command grep -vE '^ *[0-9]+ +[0-9:-]+ +-?([^ ]*/)?((ba|z|da|k)?sh -[a-z]*c|grep -F)( |$)'
 ```
 
-If the second command prints nothing, and the job is not still queued or running on another machine, the loops that name it are waiting on nothing.
+The first command shows every session's loops, with parent and age. The second shows the real job, if there is one; a line that is itself a wait loop, such as `bash -o pipefail -c '...'`, is not the job. If the second command prints nothing and no error, and the job is not still queued or running on another machine, the loops that name it are waiting on nothing. An error message is not an empty result: run the command again.
 
 <a id="lesson-29"></a>
 
@@ -177,11 +183,14 @@ df -h <data volume>; tmutil listlocalsnapshots /; pgrep -lf softwareupdate
 **How to check.**
 
 ```bash
-ps -axo pid,ppid,etime,command | grep -iE '[p]ython[0-9.]* -m pytest'    # read the lines: same parent or same test file = one run
-vm_stat | awk -v p="$(pagesize)" '/Pages (free|inactive)/{gsub(/\./,"",$3); print $1,$2,int($3*p/1048576),"MB"}'; sysctl -n vm.swapusage   # macOS; take several samples
+# read the lines: same parent or same test file = one run
+ps -axo pid,ppid,etime,command | grep -iE '[p]ython[0-9.]* -m pytest'
+# macOS, take several samples
+vm_stat | awk -v p="$(pagesize)" '/Pages (free|inactive)/{gsub(/\./,"",$3); print $1,$2,int($3*p/1048576),"MB"}'; sysctl -n vm.swapusage
 # guard and start in one command
 legs=$(ps -axww -o command | grep -iE '[p]ython[0-9.]* -m pytest' | grep -vcE '^[^ ]*sh -[a-z]*c '); free=$(vm_stat | awk -v p="$(pagesize)" '/Pages free/{gsub(/\./,"",$3); print int($3*p/1048576)}')
-log="leg-$(date +%Y%m%d-%H%M%S).log"    # a new log per run, or an old exit=0 speaks for a killed one
+# a new log per run, or an old exit=0 speaks for a killed one
+log="leg-$(date +%Y%m%d-%H%M%S).log"
 if [ "$legs" -eq 0 ] && [ "$free" -ge 200 ]; then { <the test command>; } >"$log" 2>&1; echo "exit=$?" >>"$log"
 else echo "not started: $legs runs, $free MB free"; fi
 ```

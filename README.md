@@ -175,9 +175,12 @@ not test the hooks. [Situations, answers and scores](docs/with-and-without/).
 ## Check it yourself
 
 ```bash
-python3 -m unittest discover -s tests/claim        # the issue claim
-python3 -m unittest discover -s tests/repo         # the symptom page and these docs
-python3 scripts/check_skill_routes.py .            # every hidden skill can be reached, no dead link
+# the issue claim
+python3 -m unittest discover -s tests/claim
+# the symptom page and these docs
+python3 -m unittest discover -s tests/repo
+# every hidden skill can be reached, no dead link
+python3 scripts/check_skill_routes.py .
 python3 -m pytest plugins/agent-traffic-control/hooks/leg-guard/tests -q
 python3 -m pytest plugins/agent-traffic-control/hooks/resume-gate/tests -q
 ```

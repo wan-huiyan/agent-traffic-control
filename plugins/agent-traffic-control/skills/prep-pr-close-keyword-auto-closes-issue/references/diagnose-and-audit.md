@@ -187,7 +187,7 @@ After Step 3 re-close (real implementation merged):
 ```bash
 gh issue view <N> --json state,closedAt,stateReason --jq .
 # Should print: state=CLOSED, closedAt = recent timestamp, stateReason=COMPLETED
-# AND the closing PR's diff should touch implementation paths, not just docs
+# AND the closing PR’s diff should touch implementation paths, not just docs
 ```
 
 After Step 5 audit on a clean repo: zero rows (or only rows that pass Step 1's

@@ -15,9 +15,9 @@ Jev's quality.
 ```sh
 ENGINE=<memory-hygiene@bf32ef4>/plugins/memory-hygiene/scripts
 ATC=<checkout>/plugins/agent-traffic-control
-# Egress overlay: the 23 live skills only. public_summary is each skill's own public
+# Egress overlay: the 23 live skills only. public_summary is each skill’s own public
 # frontmatter description. The engine REFUSES egress_approved without reviewed: true
-# ("egress_requires_reviewed_summary"), which is the right guard and was hit first try.
+# “egress_requires_reviewed_summary”, which is the right guard and was hit first try.
 python "$ATC/context-routing/adapter.py" --engine "$ENGINE" --root "$ATC" \
   index --metadata egress-meta.json > registry.json
 python "$ATC/context-routing/adapter.py" --engine "$ENGINE" --root "$ATC" \

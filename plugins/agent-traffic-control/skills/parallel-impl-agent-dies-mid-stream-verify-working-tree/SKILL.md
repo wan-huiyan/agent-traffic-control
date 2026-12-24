@@ -59,10 +59,14 @@ safely on `origin`. Check, in this order:
 
 ```sh
 git fetch origin
-git log --oneline origin/main..origin/<branch>     # which stages actually landed?
-gh pr list --head <branch> --state all             # did it get as far as opening a PR?
-git log --oneline <branch> --not --remotes=origin  # committed on this machine, never pushed?
-git -C "<the agent's worktree>" status --short     # only NOW look at the tree
+# which stages actually landed?
+git log --oneline origin/main..origin/<branch>
+# did it get as far as opening a PR?
+gh pr list --head <branch> --state all
+# committed on this machine, never pushed?
+git log --oneline <branch> --not --remotes=origin
+# only NOW look at the tree
+git -C "<the agent's worktree>" status --short
 ```
 
 Then **re-dispatch only the missing stages**, with a brief that states what's already committed.
@@ -151,9 +155,12 @@ in another. The edit tool reports success and the file may still compile.
 ```bash
 f="<large file, relative to this folder>"; base=<commit before the agent ran>
 decl='^[[:space:]]*([[:alnum:]_@()]+[[:space:]]+)*(struct|class|enum|protocol|extension|func|def|function|interface|type) '
-git cat-file -e "${base}:./$f" && {        # an error here means nothing was compared
-  diff <(git show "${base}:./$f" | grep -E "$decl") <(grep -E "$decl" "$f")   # every "<" line must be a planned removal
-  git diff --stat "$base" -- "$f"                                             # deletions should match the plan's size
+# an error here means nothing was compared
+git cat-file -e "${base}:./$f" && {
+  # every “under ” line must be a planned removal
+  diff <(git show "${base}:./$f" | grep -E "$decl") <(grep -E "$decl" "$f")
+  # deletions should match the plan’s size
+  git diff --stat "$base" -- "$f"
 }
 ```
 
@@ -166,7 +173,8 @@ Do not start replacements yet. Agents frozen by a credit, network or MCP failure
 clears, and then two agents work on one branch. For each old agent, check three things first:
 
 ```bash
-stat -L -f "%Sm  %z bytes" "<the agent's output file>"    # macOS; Linux: stat -L -c '%y %s'
+# macOS. On Linux use stat -L -c with the format %y %s
+stat -L -f "%Sm  %z bytes" "<the agent's output file>"
 git -C "<worktree>" status -sb; git -C "<worktree>" log --oneline origin/main..HEAD
 gh pr list --state all --head <branch> --json number,state,mergedAt
 ```

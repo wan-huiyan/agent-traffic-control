@@ -13,7 +13,8 @@ Read this before you merge anything, and straight after each landing. The one-li
 **How to check.** Before the first test request for a new batch, a census file for that batch exists and is younger than the batch's head. The census has one line per open pull request:
 
 ```bash
-gh pr list --state open --limit 500 --json number --jq length   # must equal the census line count
+# must equal the census line count
+gh pr list --state open --limit 500 --json number --jq length
 ```
 
 Every "out" line names a person or session, a place (branch or worktree) and a time. No "out" line gives the batch's own test pass as its reason. Lesson 40 is the same idea for the checks the flip will demand.
@@ -29,7 +30,8 @@ Every "out" line names a person or session, a place (branch or worktree) and a t
 **How to check.** Give the reviewer the merged commit's sha and confirm its report names that sha. Ask it to check whether the change ships a fresh instance of the defect it repairs. If its fixes touch only the pull request body, the tree is unchanged and so is the receipt. Confirm it:
 
 ```bash
-git rev-parse 'HEAD^{tree}'   # same value before and after the review's fixes
+# same value before and after the review’s fixes
+git rev-parse 'HEAD^{tree}'
 ```
 
 <a id="lesson-18"></a>
@@ -43,7 +45,8 @@ git rev-parse 'HEAD^{tree}'   # same value before and after the review's fixes
 **How to check.** After the landing, read the runner's last lines. If it says "queue empty", count the deferred jobs. Then confirm no queue line still names a commit that lacks main:
 
 ```bash
-git fetch origin main   # with an old origin/main every job looks current; if this fails, stop
+# with an old origin/main every job looks current. If this fails, stop
+git fetch origin main
 git merge-base --is-ancestor origin/main <job commit> || echo "stale: <job commit>"
 ```
 
@@ -58,8 +61,10 @@ git merge-base --is-ancestor origin/main <job commit> || echo "stale: <job commi
 **How to check.**
 
 ```bash
-gh pr checks <n>   # at least one line, none pending, none fail; no lines means no check has started
-gh api repos/<owner>/<repo>/branches/main/protection --jq '.required_status_checks.contexts'   # empty or an error means nothing is required
+# at least one line, none pending, none fail. No lines means no check has started
+gh pr checks <n>
+# empty or an error means nothing is required
+gh api repos/<owner>/<repo>/branches/main/protection --jq '.required_status_checks.contexts'
 ```
 
 A check your repo keeps red on drafts is no exception: while it is red, no test suite has run on this code. Do not merge past it.
@@ -77,12 +82,13 @@ A check your repo keeps red on drafts is no exception: while it is red, no test 
 ```bash
 git fetch origin
 git merge-tree --write-tree --name-only origin/main <follow-up head>; echo "exit=$?"
-# only on exit=1. It stops if another branch is checked out, the tree is dirty, your copy differs from the forge's, or <old base head> is not in the branch
+# only on exit=1. It stops if another branch is checked out, the tree is dirty, your copy differs from the forge’s, or old base head is not in the branch
 b=<follow-up branch>; old=<old base head>; bk="backup/$b-$(date +%Y%m%d-%H%M%S)"
+# carries over only the follow-up’s own commits
 [ "$(git branch --show-current)" = "$b" ] && [ -z "$(git status --porcelain)" ] && [ "$(git rev-parse "$b")" = "$(git rev-parse "origin/$b")" ] \
   && git merge-base --is-ancestor "$old" "$b" && git branch "$bk" "$b" && echo "backup: $bk" \
   && git rebase --onto origin/main "$old" "$b" \
-  && git range-diff "$old..$bk" "origin/main..$b"   # carries over only the follow-up's own commits
+  && git range-diff "$old..$bk" "origin/main..$b"
 ```
 
 If the rebase stops on a conflict, settle it, run `git rebase --continue`, and then the `git range-diff` line with the backup name it printed. Read its output: no commit may be missing. Only then push, which is refused if anyone pushed since the backup:
@@ -104,8 +110,10 @@ See `stacked-pr-base-branch-deletion-auto-closes-dependent` for reviewing the st
 **How to check.** For each member:
 
 ```bash
-git fetch origin && git fetch origin refs/pull/<member>/head     # objects only; the head itself is read from the forge
-head=$(gh pr view <member> --json headRefOid --jq .headRefOid)   # its head now, so a push after the merge counts
+# objects only. The head itself is read from the forge
+git fetch origin && git fetch origin refs/pull/<member>/head
+# its head now, so a push after the merge counts
+head=$(gh pr view <member> --json headRefOid --jq .headRefOid)
 git merge-base --is-ancestor "$head" <batch head> \
   && git diff --quiet '<batch head>^{tree}' '<squash commit>^{tree}' \
   && git merge-base --is-ancestor <squash commit> origin/main \
@@ -142,7 +150,8 @@ git fetch origin
 for h in <candidate head> <in-flight batch head>; do git cat-file -e "$h^{commit}" || echo "COULD NOT CHECK: no commit $h"; done
 git merge-tree --write-tree --name-only origin/main <candidate head>; echo "exit=$?"
 comm -12 <(git diff --no-renames --name-only origin/main...<candidate head> | sort) <(git diff --no-renames --name-only origin/main...<in-flight batch head> | sort)
-gh pr list --state open --limit 500 --json number,autoMergeRequest --jq '.[] | select(.autoMergeRequest != null) | .number'   # armed auto-merges to hold
+# armed auto-merges to hold
+gh pr list --state open --limit 500 --json number,autoMergeRequest --jq '.[] | select(.autoMergeRequest != null) | .number'
 ```
 
 Any file printed by `comm`, with a run in flight, means the candidate waits; so does "COULD NOT CHECK". Lesson 76 says when a pass survives a merge of main.
@@ -158,9 +167,11 @@ Any file printed by `comm`, with a run in flight, means the candidate waits; so 
 **How to check.**
 
 ```bash
-gh pr checks <n>    # a red or cancelled line on an auto-merge-armed pull request needs action now
+# a red or cancelled line on an auto-merge-armed pull request needs action now
+gh pr checks <n>
 gh pr view <n> --json isDraft,autoMergeRequest,statusCheckRollup --jq '{isDraft,armed:(.autoMergeRequest!=null),conclusions:[.statusCheckRollup[].conclusion]}'
-gh pr ready <n> --undo   # before pushing the fix
+# before pushing the fix
+gh pr ready <n> --undo
 ```
 
 <a id="lesson-40"></a>
@@ -174,7 +185,8 @@ gh pr ready <n> --undo   # before pushing the fix
 **How to check.** Before sending a test request for a head:
 
 ```bash
-git diff --name-only origin/main...<head>   # do these paths owe the slow files? if so, name them in this request
+# do these paths owe the slow files? if so, name them in this request
+git diff --name-only origin/main...<head>
 ```
 
 Then read the request body back and confirm each owed file is named in it.
@@ -190,8 +202,9 @@ Then read the request body back and confirm each owed file is named in it.
 **How to check.** Before the flip:
 
 ```bash
-gh run list --workflow <ci workflow> --branch main --limit 3 --json conclusion,event,createdAt   # any red on main the full run will meet?
-# list the legs the FULL run executes (not your change's usual legs), then submit each to the free machine on <head>
+# any red on main the full run will meet?
+gh run list --workflow <ci workflow> --branch main --limit 3 --json conclusion,event,createdAt
+# list the legs the FULL run executes, not your change’s usual legs, then submit each to the free machine on head
 # and flip only when every one of them is green
 ```
 
@@ -217,7 +230,7 @@ gh run list --workflow <ci workflow> --branch main --limit 3 --json conclusion,e
 
 ```bash
 git fetch origin && git rev-parse origin/main
-# then read the commit production reports: a version endpoint, or the deploy tool's current revision
+# then read the commit production reports: a version endpoint, or the deploy tool’s current revision
 ```
 
 Production's commit must be main's head or contain the change. A deploy log that says "skipped" or "refused" is a failure, not a success. If the deploy run was `skipped`, a label or path filter stopped it: see [merged but not deployed](../../deploy-from-stale-worktree-silent-rollback/references/merged-but-not-deployed.md). See also `verify-live-prod-before-shipping-superseded-fix`.
@@ -233,9 +246,12 @@ Production's commit must be main's head or contain the change. A deploy log that
 **How to check.**
 
 ```bash
-gh pr ready <n> --undo                                        # the hold
-gh pr view <n> --json state,isDraft,autoMergeRequest,mergedAt # isDraft true
-gh pr merge <n> --disable-auto                                # the weaker form, after the agent has stopped; autoMergeRequest must then read null
+# the hold
+gh pr ready <n> --undo
+# isDraft true
+gh pr view <n> --json state,isDraft,autoMergeRequest,mergedAt
+# the weaker form, after the agent has stopped. autoMergeRequest must then read null
+gh pr merge <n> --disable-auto
 gh pr list --limit 500 --json number,isDraft,autoMergeRequest --jq '.[] | select(.autoMergeRequest != null and .isDraft == false) | .number'
 ```
 
@@ -253,8 +269,9 @@ A held list says what enforces each line: "draft", "disarmed, agent stopped 14:0
 
 ```bash
 git fetch origin
-git merge-tree --write-tree --name-only origin/main <branch>; echo "exit=$?"    # 0 clean; 1 conflicts, files listed
-# only on exit=0, in the branch's own worktree with nothing uncommitted
+# 0 clean. 1 conflicts, files listed
+git merge-tree --write-tree --name-only origin/main <branch>; echo "exit=$?"
+# only on exit=0, in the branch’s own worktree with nothing uncommitted
 b=<branch>; expected=$(git merge-tree --write-tree origin/main "$b") \
   && [ "$(git branch --show-current)" = "$b" ] && [ -z "$(git status --porcelain)" ] \
   && git merge --no-edit origin/main && [ "$(git rev-parse 'HEAD^{tree}')" = "$expected" ] && echo "git's own merge"

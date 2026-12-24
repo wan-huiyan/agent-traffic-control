@@ -70,7 +70,8 @@ version leaves stale content behind a correct-looking label.
 filename are labels; a label matching is not evidence the contents match.
 
 ```bash
-md5 -q "$BUILT/App" ; md5 -q "$INSTALLED/App"        # bytes, not names
+# bytes, not names
+md5 -q "$BUILT/App" ; md5 -q "$INSTALLED/App"
 diff -q <(git show HEAD:path/to/file) cache/path/to/file
 ```
 
@@ -87,7 +88,8 @@ No output means the log holds no such path, not that the run is clean.
 **2. Prevent rather than detect**, where the artefact is an install:
 
 ```bash
-xcrun simctl uninstall "$UDID" com.example.app        # before every run
+# before every run
+xcrun simctl uninstall "$UDID" com.example.app
 ```
 
 This deletes the app and its data, so use a simulator that only your session uses.
@@ -163,7 +165,8 @@ path, so `import <pkg>` finds that copy from any folder. Ask Python before you t
 
 ```bash
 WT="<worktree>"; PY="<main checkout>/.venv/bin/python"
-cd "$WT" && PYTHONPATH="$WT" "$PY" -c 'import <pkg>; print(<pkg>.__file__)'     # must be a path under the worktree
+# must be a path under the worktree
+cd "$WT" && PYTHONPATH="$WT" "$PY" -c 'import <pkg>; print(<pkg>.__file__)'
 cd "$WT" && PYTHONPATH="$WT" "$PY" -m pytest tests/ -q
 ```
 

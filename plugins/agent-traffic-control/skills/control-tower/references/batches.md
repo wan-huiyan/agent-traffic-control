@@ -11,7 +11,8 @@ Read this when you choose a batch's members or build and test a batch. The one-l
 ```bash
 git fetch origin
 git merge-tree --write-tree --name-only origin/main <candidate head>
-echo "exit=$?"   # 0 = merges cleanly; 1 = conflicts, and the file names are listed; 1 with no list, or anything else = it did not run
+# 0 = merges cleanly. 1 = conflicts, and the file names are listed. 1 with no list, or anything else = it did not run
+echo "exit=$?"
 ```
 
 **Why.** A probe of members against each other cannot see something that landed on main a minute ago. One member-against-member probe missed five pull requests that each conflicted with work that had just landed.
@@ -50,7 +51,7 @@ If the merge is clean and gives main's own tree, the pull request adds nothing. 
 git fetch origin
 # 1. nobody pushed to N after N+1 was built on it
 git merge-base --is-ancestor <N final head> <N+1 head before the merge> && echo "N+1 contains all of N"
-# 2. main moved by exactly batch N: main's tree is N's final tree
+# 2. main moved by exactly batch N: main’s tree is N’s final tree
 [ "$(git rev-parse 'origin/main^{tree}')" = "$(git rev-parse '<N final head>^{tree}')" ] && echo "main is exactly N"
 # 3. after the merge, the tree is unchanged
 [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse '<N+1 head before the merge>^{tree}')" ] && echo "tree unchanged"
@@ -71,7 +72,8 @@ If the first or second check prints nothing, main holds something N+1 lacks. Kee
 ```bash
 git fetch origin
 git merge-base --is-ancestor origin/main <job commit> && echo "contains main"
-git log --merges --oneline <job commit> -1   # the newest merge should be the main merge, made before the tests were queued
+# the newest merge should be the main merge, made before the tests were queued
+git log --merges --oneline <job commit> -1
 ```
 
 <a id="lesson-25"></a>
@@ -85,8 +87,10 @@ git log --merges --oneline <job commit> -1   # the newest merge should be the ma
 **How to check.** Find what derives from the regenerated file, then check each one:
 
 ```bash
-grep -rln "<regenerated file name>" . --exclude-dir=.git   # candidates that read or hash it
-<builder> --check   # one run per builder found; each must exit 0
+# candidates that read or hash it
+grep -rln "<regenerated file name>" . --exclude-dir=.git
+# one run per builder found, each must exit 0
+<builder> --check
 ```
 
 <a id="lesson-26"></a>
@@ -136,14 +140,15 @@ The mirror: a rule, ruling or tally that everyone must follow is in force only w
 **How to check.**
 
 ```bash
-# bash or zsh; member heads as positional parameters, because zsh does not split $VAR
+# bash or zsh. The member heads are positional parameters, because zsh does not split $VAR
 set -- <member head 1> <member head 2>
 BASE=origin/main; W=$(mktemp -d); git fetch origin
 for m in "$@"; do git cat-file -e "$m^{commit}" || echo "COULD NOT CHECK: no commit $m"; done
 { git ls-tree -r --name-only $BASE; for m in "$@"; do git diff --name-only --diff-filter=AMR "$BASE...$m"; done; } | sort -u > "$W/will_exist"
 for m in "$@"; do git diff "$BASE...$m" | grep '^+' | grep -v '^+++' \
   | grep -oE '[A-Za-z0-9_./-]+/[A-Za-z0-9_.-]+\.(md|py|json|html|js|mjs|cjs|ya?ml|txt|csv|jsonl)'; done | sort -u > "$W/cited"
-echo "docs/this/does/not/exist.md" >> "$W/cited"; sort -u -o "$W/cited" "$W/cited"     # a planted miss: it must be printed
+# a planted miss: it must be printed
+echo "docs/this/does/not/exist.md" >> "$W/cited"; sort -u -o "$W/cited" "$W/cited"
 wc -l "$W/will_exist" "$W/cited"; comm -23 "$W/cited" "$W/will_exist"
 ```
 
@@ -169,15 +174,17 @@ For a rule: `git cat-file -e origin/main:<path>` says whether the default reader
 **How to check.**
 
 ```bash
-gh pr view <n> --json number,state,headRefOid,title      # per member
-# --no-track: otherwise the new branch's upstream is main
+# per member
+gh pr view <n> --json number,state,headRefOid,title
+# --no-track: otherwise the new branch’s upstream is main
 git fetch origin && git worktree add --no-track -b <new branch> "<full path of the new folder>" origin/main \
   && cd "<full path of the new folder>" && git merge --no-ff <member head>
 # step 3, for one conflicted file
 cd "<full path of the new folder>" && f="<file>" && W=$(mktemp -d) \
   && git show <old main>:"$f" > "$W/base" && git show HEAD:"$f" > "$W/current" && git show <old batch head>:"$f" > "$W/old" && {
   git merge-file -p "$W/current" "$W/base" "$W/old" > "$W/new"; n=$?
-  [ "$n" -lt 128 ] && cp "$W/new" "$f"; echo "conflicts left=$n"; }      # 128 or more: not merged (a binary file, say), "$f" left alone
+  # 128 or more: not merged, for example a binary file. “$f” is left alone
+  [ "$n" -lt 128 ] && cp "$W/new" "$f"; echo "conflicts left=$n"; }
 # step 5: anything printed needs reading
 cd "<full path of the new folder>" || echo "COULD NOT CHECK: wrong folder"
 for c in <old main> <old batch head> origin/main HEAD; do git cat-file -e "$c^{commit}" 2>/dev/null || echo "COULD NOT CHECK: no commit $c"; done
@@ -185,7 +192,8 @@ for c in <old main> <old batch head> origin/main HEAD; do git cat-file -e "$c^{c
   | sort -zu | while IFS= read -r -d '' f; do
   git diff --quiet <old main> origin/main -- "$f" && { git diff --quiet <old batch head> HEAD -- "$f" || echo "DIFFERS, main never touched it: $f"; }
 done
-grep -rn "PENDING-RECOUNT" .       # must print nothing
+# must print nothing
+grep -rn "PENDING-RECOUNT" .
 ```
 
 For files main did touch, read `git diff <old batch head> HEAD -- <file>`: every hunk must be main's change. Every open member's head is an ancestor of the new head, and no closed member's is.

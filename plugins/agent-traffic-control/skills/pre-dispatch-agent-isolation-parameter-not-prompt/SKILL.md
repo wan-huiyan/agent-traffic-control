@@ -80,8 +80,10 @@ Require this as the agent's **first** bash call, and require both values echoed 
 final report:
 
 ```bash
-git rev-parse --show-toplevel      # which checkout am I in?
-git branch --show-current          # on which branch?
+# which checkout am I in?
+git rev-parse --show-toplevel
+# on which branch?
+git branch --show-current
 ```
 
 Then read the reports as a set:

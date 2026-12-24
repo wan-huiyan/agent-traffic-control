@@ -13,9 +13,11 @@ Read this before you rely on this skill on a machine, or after a long gap. The o
 **How to check.**
 
 ```bash
-claude plugin details <plugin> | head -1     # the installed version: "<plugin> <version>"
+# the installed version: “plugin version”
+claude plugin details <plugin> | head -1
 jq -r '.plugins["<plugin>@<marketplace>"][] | .version + "  " + .installPath' ~/.claude/plugins/installed_plugins.json
-gh api repos/<owner>/<repo>/contents/plugins/<plugin>/.claude-plugin/plugin.json -H 'Accept: application/vnd.github.raw' | jq -r .version   # the latest
+# the latest
+gh api repos/<owner>/<repo>/contents/plugins/<plugin>/.claude-plugin/plugin.json -H 'Accept: application/vnd.github.raw' | jq -r .version
 ```
 
 If they differ, refresh the marketplace's listing and then the plugin. Run both: the second is what updates the installed plugin.

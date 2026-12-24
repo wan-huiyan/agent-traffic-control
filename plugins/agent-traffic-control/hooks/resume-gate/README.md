@@ -224,8 +224,10 @@ a plugin cache directory, or `/tmp`.**
 
 ```bash
 cd plugins/agent-traffic-control/hooks/resume-gate
-python3 -m pytest tests/ -q          # or: uv run --python 3.11 --with pytest python -m pytest tests/ -q
-python3 tests/mutation_check.py      # 41 mutations; exit 0 = every one killed
+# or: uv run --python 3.11 --with pytest python -m pytest tests/ -q
+python3 -m pytest tests/ -q
+# 41 mutations, exit 0 = every one killed
+python3 tests/mutation_check.py
 ```
 
 108 tests, stdlib plus pytest only.

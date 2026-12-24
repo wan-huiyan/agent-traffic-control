@@ -8,7 +8,8 @@ Many repos deploy from a workflow on `pull_request: types: [closed]`, behind a l
 
 ```bash
 gh run list --workflow=<deploy workflow>.yml --branch <merged branch> --limit 5 --json status,conclusion,createdAt,headSha,event
-grep -nE -A6 "^on:|paths:|^ *if:|workflow_dispatch" .github/workflows/<deploy workflow>.yml      # what is the condition?
+# what is the condition?
+grep -nE -A6 "^on:|paths:|^ *if:|workflow_dispatch" .github/workflows/<deploy workflow>.yml
 gh run list --workflow=<deploy workflow>.yml --status success --limit 3 --json createdAt,headBranch,headSha
 ```
 
@@ -64,8 +65,10 @@ An automatic label covers the whole service folder, including files the image ne
 
 ```bash
 gh pr view <n> --json labels
-gh pr edit <n> --remove-label auto-deploy      # before merging; a new push puts it back
-gh run list --workflow=<deploy workflow>.yml --limit 2 --json conclusion,displayTitle      # after merging: skipped
+# before merging, a new push puts it back
+gh pr edit <n> --remove-label auto-deploy
+# after merging: skipped
+gh run list --workflow=<deploy workflow>.yml --limit 2 --json conclusion,displayTitle
 ```
 
 If such pull requests are common, exclude those folders in the deploy workflow's path filter and in the labeler, so that a labelled one is kept out too.

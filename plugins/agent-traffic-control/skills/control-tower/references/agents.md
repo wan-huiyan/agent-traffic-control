@@ -72,7 +72,8 @@ Then check that the diff touches no production switch.
 **How to check.** List the non-test files the fix changed. The list must be empty or fully explained. Each re-pin must cite the change that moved the figure:
 
 ```bash
-git diff <before> <after> --name-only | grep -Ev '(^|/)(tests?|test_[^/]*|[^/]*_test\.[a-z]+)(/|$)'   # empty, or every line explained
+# empty, or every line explained
+git diff <before> <after> --name-only | grep -Ev '(^|/)(tests?|test_[^/]*|[^/]*_test\.[a-z]+)(/|$)'
 ```
 
 <a id="lesson-31"></a>
@@ -221,10 +222,14 @@ gh pr view <n> --json body --jq .body | head -5
 
 ```bash
 B=$(gh pr view <n> --json headRefName -q .headRefName)
-gh pr checks <n>                                            # its current head is finished and green
-gh pr view <n> --json mergeStateStatus -q .mergeStateStatus # BEHIND
-gh run list --branch "$B" --status in_progress --json databaseId -q length   # 0
-gh run list --branch "$B" --status queued --json databaseId -q length        # 0
+# its current head is finished and green
+gh pr checks <n>
+# BEHIND
+gh pr view <n> --json mergeStateStatus -q .mergeStateStatus
+# 0
+gh run list --branch "$B" --status in_progress --json databaseId -q length
+# 0
+gh run list --branch "$B" --status queued --json databaseId -q length
 ```
 
 Without `--branch` the last two are the rule that stalls.

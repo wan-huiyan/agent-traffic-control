@@ -71,10 +71,12 @@ After `MERGED`, clean up in this order (the worktree holds the branch, so it goe
 wt=".claude/worktrees/<your-feature-worktree>"
 [ -z "$(git -C "$wt" log --oneline HEAD --not --branches --tags --remotes 2>&1)" ] && git worktree remove "$wt" \
   || echo "KEPT $wt: commits on no branch, unsaved files, or not readable"
+# kept if it has commits the PR never had
 git fetch origin refs/pull/<n>/head \
   && git merge-base --is-ancestor <feature-branch> FETCH_HEAD \
-  && git branch -D <feature-branch>          # kept if it has commits the PR never had
-git ls-remote origin refs/heads/<branch>     # the remote branch often survives the error
+  && git branch -D <feature-branch>
+# the remote branch often survives the error
+git ls-remote origin refs/heads/<branch>
 ```
 
 The first check matters for a worktree on a detached HEAD: its commits are on no branch, and removing it
@@ -88,11 +90,13 @@ your own PR unmerged. If somebody pushed after the merge, their commits go too. 
 delete in the same command block as the merge without a gate:
 
 ```bash
-gh pr merge <n> --squash            # NO --delete-branch (it half-runs on error)
+# NO --delete-branch: it half-runs on error
+gh pr merge <n> --squash
 head=$(gh pr view <n> --json headRefOid -q .headRefOid)
+# merged, no open PR on it, not moved since
 test "$(gh api repos/<owner>/<repo>/pulls/<n> --jq .merged)" = "true" \
   && test "$(gh pr list --base <branch> --state open --json number -q length)" = "0" \
-  && git push --force-with-lease="<branch>:$head" origin --delete <branch>   # merged, no open PR on it, not moved since
+  && git push --force-with-lease="<branch>:$head" origin --delete <branch>
 ```
 
 To avoid the error altogether, leave out `--delete-branch`: `gh` then does no local branch step (read

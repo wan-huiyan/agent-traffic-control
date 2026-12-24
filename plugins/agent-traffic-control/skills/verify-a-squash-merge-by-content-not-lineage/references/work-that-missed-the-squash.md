@@ -15,7 +15,8 @@ The edits are still in your folder, and they come along when you switch to a new
 git fetch origin
 git switch --no-track -c hotfix/<name> origin/<base>
 git add <the files that were left behind>
-git diff --staged                       # read it before you commit
+# read it before you commit
+git diff --staged
 ```
 
 If git refuses to switch because the files differ, commit them on the old branch and cherry-pick that
@@ -29,8 +30,10 @@ You pushed again after feedback, but the user had already merged; or you added a
 note, say) on the merged branch. GitHub does not move it to `main`.
 
 ```bash
-gh pr view <n> --json state,commits -q '.state, .commits[].oid'    # what the merged pull request had
-git log --oneline <last of those>..<branch>                        # what came later
+# what the merged pull request had
+gh pr view <n> --json state,commits -q '.state, .commits[].oid'
+# what came later
+git log --oneline <last of those>..<branch>
 ```
 
 Do not use `git log origin/main..<branch>` for this: after a squash it lists every commit, landed or
@@ -54,9 +57,12 @@ moves, the branch does not. `git log` starts from `HEAD`, so every check looks r
 the branch, which stopped early. On `main`, files are missing: `ModuleNotFoundError`, "no such file".
 
 ```bash
-git symbolic-ref -q HEAD || echo DETACHED                       # each agent's first command
-git log --reverse --topo-order --format='%H %s' <branch>..HEAD  # the commits left behind, oldest first
-git reflog show <branch> | head -1                              # where the branch stopped
+# each agent’s first command
+git symbolic-ref -q HEAD || echo DETACHED
+# the commits left behind, oldest first
+git log --reverse --topo-order --format='%H %s' <branch>..HEAD
+# where the branch stopped
+git reflog show <branch> | head -1
 ```
 
 Before the merge: `git push origin HEAD:<branch>`, if the branch is an ancestor of `HEAD`
@@ -73,7 +79,8 @@ the early sign.
 
 ```bash
 git fetch origin
-git show origin/main:<file> | head -20      # the final version, not the first commit's
+# the final version, not the first commit’s
+git show origin/main:<file> | head -20
 ```
 
 Then repeat what the user saw fail.

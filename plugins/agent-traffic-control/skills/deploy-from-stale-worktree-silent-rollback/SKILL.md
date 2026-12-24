@@ -78,11 +78,16 @@ needing to inspect Cloud Build tarballs after the fact.
 ```sh
 # the dir whose path the deploy script feeds to gcloud builds submit
 cd "<main-repo-root>" && git fetch origin main && {
-  git status -sb                           # FIRST line: if not "## main", see the table below
-  git rev-list --count HEAD..origin/main   # must be 0 to deploy
-  git status --porcelain                   # must be empty (uncommitted = will deploy)
-  git log --oneline -1                     # verify HEAD advanced (don't trust git pull's "Updating X..Y" line)
-  grep -F "<sentinel-string-from-latest-commit>" "<expected-file>"   # proof the working tree matches the commit
+  # FIRST line: if not “## main”, see the table below
+  git status -sb
+  # must be 0 to deploy
+  git rev-list --count HEAD..origin/main
+  # must be empty: anything uncommitted will be deployed
+  git status --porcelain
+  # verify HEAD advanced: don’t trust git pull’s “Updating X..Y” line
+  git log --oneline -1
+  # proof the working tree matches the commit
+  grep -F "<sentinel-string-from-latest-commit>" "<expected-file>"
 }
 ```
 
@@ -123,9 +128,11 @@ the next command runs regardless.
 **Prevention — add two lines to the preflight:**
 
 ```sh
-# (after `git pull --ff-only origin main`)
-git log --oneline -1                                           # must show the SHA you expected
-grep -F "<sentinel-from-latest-commit>" <expected-file>        # must succeed (exits 0)
+# after git pull --ff-only origin main
+# must show the SHA you expected
+git log --oneline -1
+# must succeed: exits 0
+grep -F "<sentinel-from-latest-commit>" <expected-file>
 ```
 
 For the second check, pick any unique short string from the most
@@ -164,15 +171,15 @@ Three steps. Each one rules out alternatives.
 ### Step 1: identify the deployed image and its build
 
 ```sh
-# What revision is serving traffic? (after a rollback it is not the latest ready one)
+# What revision is serving traffic? After a rollback it is not the latest ready one
 gcloud run services describe <SERVICE> --region=<REGION> --project=<PROJECT> \
   --format="yaml(status.traffic)"
 
-# Recent revisions (look for who deployed and when)
+# Recent revisions: look for who deployed and when
 gcloud run revisions list --service=<SERVICE> --region=<REGION> --project=<PROJECT> \
   --limit=5 --format="table(metadata.name,metadata.creationTimestamp,metadata.annotations['serving.knative.dev/creator'],spec.containers[0].image.basename())"
 
-# Recent builds (find the build that produced the deployed digest)
+# Recent builds: find the build that produced the deployed digest
 gcloud builds list --project=<PROJECT> --limit=5 \
   --format="table(id,createTime,status,images[0])"
 ```
@@ -187,11 +194,12 @@ gcloud builds describe <BUILD_ID> --project=<PROJECT> \
 ### Step 2: download the build source tarball + inspect
 
 ```sh
-mktemp -d      # a new empty folder: write its path for <build> below, so no older build is left in it
+# a new empty folder: write its path for build below, so no older build is left in it
+mktemp -d
 gcloud storage cp gs://<bucket>/<object> "<build>/source.tgz" --project=<PROJECT> \
   && tar -xzf "<build>/source.tgz" -C "<build>"
 
-# Inspect the file the user reports as broken (e.g. a template, a Python module)
+# Inspect the file the user reports as broken, e.g. a template or a Python module
 grep -n "<unique-string-from-the-fix>" "<build>/<path/to/file>"
 ```
 
@@ -214,13 +222,14 @@ deploy ran. Now find the worktree.
 ### Step 3: identify the stale worktree
 
 ```sh
-# Find worktrees whose copy of the file matches the deployed (stale) version
+# Find worktrees whose copy of the file matches the deployed, stale version
 # Run it in the repo, and once in each separate clone
 git worktree list --porcelain | sed -n 's/^worktree //p' | while IFS= read -r wt; do
   f="$wt/<path/to/file>"
   [[ -f "$f" ]] || continue
   if diff -q "$f" "<build>/<path/to/file>" >/dev/null 2>&1; then
-    mtime=$(stat -f "%Sm" "$f")      # macOS; on Linux: stat -c %y "$f"
+    # macOS. On Linux use stat -c %y
+    mtime=$(stat -f "%Sm" "$f")
     echo "MATCH  $mtime  $wt"
   fi
 done
@@ -231,7 +240,8 @@ the one the user deployed from. Confirm by checking how far behind it is:
 
 ```sh
 cd "<suspect-worktree>" && git fetch origin main && {
-  git rev-list --count HEAD..origin/main      # commits missing
+  # commits missing
+  git rev-list --count HEAD..origin/main
   git merge-base --is-ancestor <fix-commit> HEAD && echo "fix present" || echo "FIX MISSING"
 }
 ```
@@ -262,7 +272,8 @@ A new folder is clean, current and disturbs nobody, but it has no ignored
 files. Copy in the ones the deploy script reads, such as `.env`. Then:
 
 ```sh
-cd "<new folder>" && bash "<path-to-deploy-script>"      # the copy in the new folder
+# the copy in the new folder
+cd "<new folder>" && bash "<path-to-deploy-script>"
 ```
 
 Verify with the diagnostic (Step 2): the new build's tarball should contain
@@ -310,14 +321,16 @@ After the proper rebuild:
 gcloud run revisions list --service=<SERVICE> --region=<REGION> \
   --project=<PROJECT> --limit=2
 
-# 2. Pull the new build's source tarball + grep for the fix
+# 2. Pull the new build’s source tarball + grep for the fix
+# pick yours: another session may have built since
 gcloud builds list --project=<PROJECT> --limit=3 \
-  --format="table(id,createTime,status,images[0])"     # pick yours: another session may have built since
+  --format="table(id,createTime,status,images[0])"
 SOURCE=$(gcloud builds describe <NEW_BUILD_ID> --project=<PROJECT> \
   --format="value(source.storageSource.bucket,source.storageSource.object)")
+# should now find it
 NEW=$(mktemp -d) && gcloud storage cp gs://${SOURCE/$'\t'//} "$NEW/src.tgz" --project=<PROJECT> \
   && tar -xzf "$NEW/src.tgz" -C "$NEW" \
-  && grep -n "<fix-marker>" "$NEW/<path/to/file>"      # should now find it
+  && grep -n "<fix-marker>" "$NEW/<path/to/file>"
 ```
 
 ## Worked example (a client analytics dashboard, 2026-05-07)
@@ -348,7 +361,8 @@ your-project_cloudbuild  source/1778148635.480733-c08dc0a63ec245b98158888fdb0fd3
 $ gcloud storage cp gs://your-project_cloudbuild/source/1778148635...tgz /tmp/build.tgz
 $ tar -xzf /tmp/build.tgz -C /tmp/build
 $ grep -n "Feature Snapshot" /tmp/build/templates/drivers.html
-92:    Feature Snapshot           # ← THE SECTION HEADER, not a comment
+# ← THE SECTION HEADER, not a comment
+92:    Feature Snapshot
 ```
 
 The deployed `drivers.html` line 92 was the section header, NOT the
@@ -363,7 +377,8 @@ $ git log --all --oneline --format="%H" -- ...drivers.html | while read -r sha; 
       | diff -q - /tmp/build/templates/drivers.html >/dev/null \
       && echo "MATCH: $sha"
   done | head
-MATCH: 53dbf71181...    # PR #303, BEFORE PR #317
+# PR #303, BEFORE PR #317
+MATCH: 53dbf71181...
 ```
 
 Worktree search:
@@ -374,7 +389,8 @@ $ for wt in .../.claude/worktrees/*/; do
       diff -q "$wt/...drivers.html" /tmp/build/templates/drivers.html >/dev/null \
       && echo "MATCH $(stat -f %Sm $wt/...drivers.html)  $wt"
   done
-MATCH May  7 10:40:47 2026  .../worktrees/monitor_poor/   # ← deploy mtime ~9:40 UTC
+# ← deploy mtime ~9:40 UTC
+MATCH May  7 10:40:47 2026  .../worktrees/monitor_poor/
 ```
 
 `monitor_poor/` HEAD = `6149771d` (PR #311 squash, S140b's `/actions`

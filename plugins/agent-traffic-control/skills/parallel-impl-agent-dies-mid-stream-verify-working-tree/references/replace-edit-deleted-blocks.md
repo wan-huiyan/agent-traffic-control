@@ -39,7 +39,8 @@ copy=$(mktemp) && cp "$f" "$copy" && echo "damaged file kept in $copy" && git ch
 Then make the change yourself or dispatch again with a match that occurs once:
 
 ```bash
-grep -cF '<one line of the text you will match>' "$f"   # must print 1
+# must print 1
+grep -cF '<one line of the text you will match>' "$f"
 ```
 
 Do not patch the damaged file back together by hand: you can restore an old copy of a block over a
