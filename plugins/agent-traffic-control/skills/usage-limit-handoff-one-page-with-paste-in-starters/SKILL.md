@@ -3,8 +3,8 @@ name: usage-limit-handoff-one-page-with-paste-in-starters
 listing_tier: short
 description: |
   A usage limit is near, or another account or a fresh session must take over several live workstreams: write one handover page with a paste-in starter for each.
-version: 1.1.0
-date: 2026-12-12
+version: 1.2.0
+date: 2026-12-24
 author: wan-huiyan
 symptom_area: claim
 symptom: "A usage-limit warning while several workstreams are live."
@@ -89,7 +89,34 @@ When you are the one inheriting: read the whole page, re-measure the "live right
 
 ## See also
 
-- `session-context-runs-out-mid-brief-measure-first-hand-back-early`: the same problem for one
-  dispatched session's context budget.
-- `credit-stall-mid-orchestration-revive-collision`: stalled agents reviving beside their
+- `parallel-impl-agent-dies-mid-stream-verify-working-tree`: stalled agents reviving beside their
   replacements.
+
+## Also covers
+
+Also covers: session-context-runs-out-mid-brief-measure-first-hand-back-early.
+
+### One session will run out before it finishes its brief
+
+A dispatched session will run out of context before it finishes its brief. What survives is what it
+measured and wrote down somewhere else. What it read and understood is lost.
+
+1. **First answer the questions the brief calls unknown or "not measured".** They are usually cheap: one
+   search, one read-only query. This is not the best order for the work. It is the safe one.
+2. **Send each answer at once**, to the coordinator, an issue or a committed file, with how and when it
+   was measured: "the service may already read that API: role X covers it. Read-only check, <time>. No
+   new permission needed." "It seems fine" is not an answer.
+3. **Do not start the code to have something to show.** Half a change without its author is worth less
+   than two checked facts.
+4. **When the rest will not fit, stop and say so in three lists:** measured, not measured, not done. Say
+   what is in your worktree, or remove it if `git status --porcelain` is empty.
+5. **Decline new work before you read it or claim anything.** "I cannot take this, I am out of budget, I
+   have touched nothing" is reassigned in minutes. A claimed and abandoned task leaves a worktree, a claim
+   and a branch for someone to check. The same answer holds for every later offer, however small.
+
+This is for a hard limit you can see coming. If you are only slow, carry on; if you are blocked, say so
+and wait.
+
+Example: a session read code until its budget was gone. With the little that was left it answered the
+two open questions in its brief. One answer corrected the brief, the other showed that no new permission
+was needed. That was all the next session could use; the hours of reading were lost.
