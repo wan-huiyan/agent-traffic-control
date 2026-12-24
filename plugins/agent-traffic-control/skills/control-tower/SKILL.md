@@ -23,6 +23,7 @@ Your job is to keep that moving without wasting test time, landing anything unch
 
 Related skills:
 
+- `research-lanes:research-lane-coordinator` (a separate, optional plugin) splits research from the queue.
 - `gh-issue-claim-coordination` for claiming work so two peers do not pick up the same thing.
 - `pr-conflict-from-mid-flight-merges` for a pull request that went stale while it sat open.
 - `stacked-pr-review-per-base-diff-and-attach` for reviewing a stack of dependent pull requests.

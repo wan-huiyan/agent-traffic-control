@@ -18,8 +18,8 @@ Checks (stdlib only, no external deps):
      docs do NOT state a cap, so this is a PORTABILITY gate, not a local style rule -- an
      over-long name loads here and fails a spec validator elsewhere. Five skills shipped
      at 65-72 characters, four of them in v1.7.0, and nothing here noticed until v1.25.0.
-  7. If a VERSION file exists: it is non-empty; and for a single-plugin repo it must
-     equal that plugin's plugin.json version (drift guard).
+  7. If a VERSION file exists: it is non-empty, and every plugin's plugin.json
+     version must equal it (drift guard).
   8. Every marketplace entry's `version` equals that plugin's plugin.json version.
      Without this, a release can bump VERSION + plugin.json and leave the marketplace
      entry consumers actually read on the previous version, and CI passes anyway.
@@ -170,11 +170,14 @@ def main():
             version = f.read().strip()
         if not version:
             err("VERSION file is empty")
-        elif len(registered) == 1:
-            only = next(iter(registered.values()))
-            pjd = load_json(os.path.join(ROOT, only, ".claude-plugin", "plugin.json"))
-            if pjd and pjd.get("version") and pjd["version"] != version:
-                err(f"VERSION ({version}) != single plugin version ({pjd['version']})")
+        else:
+            # Every plugin here ships under the one repo version. This used to run only
+            # for a single-plugin repo, so adding a second plugin would have switched it off.
+            for name, rel in registered.items():
+                pj = os.path.join(ROOT, rel, ".claude-plugin", "plugin.json")
+                pjd = load_json(pj) if os.path.isfile(pj) else None
+                if pjd and pjd.get("version") != version:
+                    err(f"VERSION ({version}) != `{name}` plugin version ({pjd.get('version')})")
 
     check_hook_parity(ROOT)
     return finish()

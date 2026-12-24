@@ -8,7 +8,7 @@ Check the host's model, reasoning and context-inheritance semantics. An omitted 
 
 For a substantial fan-out, state the model or tier, effort, planned count or ceiling, and purpose before launch. Include nested agents and external consultations in the budget. Coordinate timing with an existing queue owner where needed. Existing authorization still applies; this announcement is not a new mandatory approval ceremony. A peer's timing agreement does not expand the user's permissions. Read recorded decisions before dispatching a team to rediscover them.
 
-For simple work, an efficient model may suffice; difficult diagnosis or synthesis may merit stronger reasoning. Verify current model options rather than treating brand names as permanent capability rankings. Use [fan-out cost control](../../fan-out-cost-control/SKILL.md) when context or nested consultation costs become material.
+For simple work, an efficient model may suffice; difficult diagnosis or synthesis may merit stronger reasoning. Verify current model options rather than treating brand names as permanent capability rankings. When context or nested consultation costs become material, say the model tier and the agent count before a fan-out (the `control-tower` skill of the `agent-traffic-control` plugin, if installed, has the rule).
 
 ## Escalate for a reason, not through a ladder
 

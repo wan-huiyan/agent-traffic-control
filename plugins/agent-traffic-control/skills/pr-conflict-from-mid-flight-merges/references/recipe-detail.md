@@ -140,8 +140,7 @@ Most are hidden from the skill list (`disable-model-invocation: true`), so the S
 refuses them: open the file with Read when one matches what you are looking at.
 
 - [`verify-a-squash-merge-by-content-not-lineage`](../../verify-a-squash-merge-by-content-not-lineage/SKILL.md) — checking whether an upstream commit survived a propagation PR (ancestry says no, content says yes), or `gh pr merge --squash` printing far more files than your PR touched
-- [`reland-work-that-missed-a-squash-merge`](../../reland-work-that-missed-a-squash-merge/SKILL.md) — commits pushed to an open PR branch never reached main because it was squash-merged between pushes
-- [`gh-pr-merge-unstable-state-needs-auto-and-watch-branch-deletes`](../../gh-pr-merge-unstable-state-needs-auto-and-watch-branch-deletes/SKILL.md) — `gh pr merge` fails in a way that looks like a conflict but is an UNSTABLE mergeStateStatus
+- [`gh-pr-merge-worktree-checkout-trap`](../../gh-pr-merge-worktree-checkout-trap/SKILL.md) — `gh pr merge` fails in a way that looks like a conflict but is an UNSTABLE mergeStateStatus
 - [two dots against three](../../check-a-stale-branch-is-not-undoing-newer-main-work/references/checks.md#two-dots-three-dots) — a false "this PR deletes files on main" alarm from using two-dot instead of three-dot diff
 - [`check-a-stale-branch-is-not-undoing-newer-main-work`](../../check-a-stale-branch-is-not-undoing-newer-main-work/SKILL.md) — a PR from an old branch point silently reverts files that landed on main afterwards, or `git diff main...<branch>` reports dozens of upstream files because the local `main` ref is stale
 - [`control-tower` lesson 68](../../control-tower/references/batches.md#lesson-68) — the stale branch is a BATCH of several member pull requests and merging main into it conflicts in dozens of files: rebuild it from the members on current main, replaying the old resolutions and re-deriving counted pins from the code

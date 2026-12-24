@@ -1,14 +1,10 @@
 ---
 name: research-lane-coordinator
 description: Coordinate research lanes, evidence and PR handoffs. Use for multi-session research; skip routine edits.
-disable-model-invocation: true
-symptom_area: other
-symptom: "Several research lanes need one record of evidence and handoffs."
-first_step: "Keep one progress record linking each goal to its evidence, owner and next step."
 ---
 # Research Garden
 
-The stable invocation name remains `research-lane-coordinator` so existing links and task prompts keep working.
+This skill is in the `research-lanes` plugin, so its full name is `research-lanes:research-lane-coordinator`. Before version 2.0.0 it was part of `agent-traffic-control`.
 
 Use this as a working aid, not a fixed ceremony. Scale coordination to the question; one agent is enough when work cannot profitably split. The user's goals and current repository instructions take precedence over examples and workflow preferences here.
 
@@ -16,7 +12,7 @@ Use this as a working aid, not a fixed ceremony. Scale coordination to the quest
 
 Read the owner's goals and latest handoff, then reconcile relevant current code, merged work, open PRs, active writers and saved experiments. Keep one progress record linking each original goal to its evidence, limitation, owner and next action. A side discovery must not erase an unfinished goal.
 
-For lane ownership, worker briefs and the boundary with a separate PR-queue coordinator, read [coordination](references/coordination.md). Use the project's existing queue and release procedure. Research acceptance, merged content and verified deployment are separate claims.
+For lane ownership, worker briefs and the boundary with a separate PR-queue coordinator (the `control-tower` skill of the `agent-traffic-control` plugin, if installed), read [coordination](references/coordination.md). Use the project's existing queue and release procedure. Research acceptance, merged content and verified deployment are separate claims.
 
 For model choice, reasoning escalation, context reuse and fan-out cost, read [dispatch and effort](references/dispatch-and-effort.md). These are choices within the host and owner’s permissions, not a fixed model ladder.
 
@@ -48,4 +44,4 @@ This is an event-driven loop within authorized work, not a background scheduler 
 
 ## Related skills
 
-- [`usage-limit-handoff-one-page-with-paste-in-starters`](../usage-limit-handoff-one-page-with-paste-in-starters/SKILL.md): open with Read when the account's usage limit is near and another account must pick up the live lanes.
+- `usage-limit-handoff-one-page-with-paste-in-starters`, in the `agent-traffic-control` plugin: when the account's usage limit is near and another account must pick up the live lanes.

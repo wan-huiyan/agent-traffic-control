@@ -1,10 +1,6 @@
 ---
 name: learning-loop
 description: Turn failures and user corrections into tested workflow improvements. Use for lessons and retrospectives.
-disable-model-invocation: true
-symptom_area: other
-symptom: "A user correction or a failure should change how the work is done."
-first_step: "Reproduce the cause, make one small change and check it against the failure and a legitimate case."
 ---
 # Learning Loop
 
@@ -24,7 +20,7 @@ Distinguish a user's policy choice from a claimed empirical result. A user can c
 
 Record the correction as incorporated and checked, rejected with evidence, or pending a specific missing input. Preserve mixed outcomes. Revisit when later evidence challenges the rule; narrow, replace or remove it if its cost exceeds its demonstrated benefit. Do not recursively run self-improvement because this skill describes it, or require a review panel for every change.
 
-For an authorized memory audit, read [memory-hygiene integration](references/memory-hygiene.md) and the installed audit skill's own instructions. The integration is optional. For multiple research lanes, use [Research Garden](../research-lane-coordinator/SKILL.md); for shared worktrees and PRs, use the applicable traffic-control procedure. Do not load these other workflows just because this skill mentions them.
+For an authorized memory audit, read [memory-hygiene integration](references/memory-hygiene.md) and the installed audit skill's own instructions. The integration is optional. For multiple research lanes, use [Research Garden](../research-lane-coordinator/SKILL.md); for shared worktrees and PRs, use the applicable procedure in the `agent-traffic-control` plugin, if installed. Do not load these other workflows just because this skill mentions them.
 
 ## When the same mistake comes back
 

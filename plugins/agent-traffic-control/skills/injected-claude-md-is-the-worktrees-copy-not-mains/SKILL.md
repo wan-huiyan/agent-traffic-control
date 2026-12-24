@@ -230,7 +230,7 @@ A cache directory named for a version is a label, not an identity.
 ## Notes
 
 - **This is not the same as a peer editing the file under you.**
-  [`isolate-subagent-verification-from-live-worktree`](../isolate-subagent-verification-from-live-worktree/SKILL.md)
+  [`dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit`](../dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/SKILL.md)
   covers a live worktree changing DURING a run. Here nothing changes: the file is
   quietly a different, older file for the whole session.
 - **It reaches every automatically-injected file**, not just `CLAUDE.md`:

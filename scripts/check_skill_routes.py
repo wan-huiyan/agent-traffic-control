@@ -24,9 +24,9 @@ WHAT IT CHECKS
     1. reachability -- every reference-only skill is named in the body of at
        least one live skill, or on the SYMPTOMS.md page that a live skill's
        body links to (that skill's folder, so it ships with the plugin).
-    2. links        -- every `../<name>/SKILL.md` relative link resolves. A link
-       to a skill that ships in a DIFFERENT plugin is dead on a plugin install
-       (see v1.11.1); name those in backticks instead of linking them.
+    2. links        -- every relative link in a plugin's markdown resolves INSIDE
+       that plugin. A link into another plugin, docs/ or archive/ is dead on a
+       plugin install (see v1.11.1); name those in backticks or link the full URL.
     3. index rows   -- every skill has exactly one row in docs/SKILLS.md, and no
        row points at a directory that does not exist.
     4. counts       -- every "N skills" claim in README.md and docs/SKILLS.md
@@ -34,6 +34,8 @@ WHAT IT CHECKS
        "N are hidden" claim there equals the live / reference-only count.
     5. citations    -- no markdown file cites a backticked skill-shaped name that
        resolves to nothing, unless it is recorded in `.skill-citations-accepted`.
+       History files (archive/, the changelog, docs/MOVED.md) may also name a
+       skill listed as moved in docs/MOVED.md.
     6. symptom page -- every hidden skill is on it, it matches the skills it is
        generated from, and the messages it quotes are in those skills.
 
@@ -83,6 +85,53 @@ from build_symptom_index import page_problems  # noqa: E402
 
 SKILLS_REL = "plugins/agent-traffic-control/skills"
 INDEX_REL = "docs/SKILLS.md"
+MOVED_REL = "docs/MOVED.md"
+# Files that record the past, so may name a skill that has since moved. Only the old names
+# listed in MOVED_REL are allowed in them; anywhere else an old name is still dangling.
+HISTORY_DIR, HISTORY_FILES = "archive" + os.sep, ("docs/CHANGELOG.md", MOVED_REL)
+
+
+def plugin_skill_names(root: str) -> set:
+    """Skill folder names across every plugin in the repo."""
+    base = os.path.join(root, "plugins")
+    return {d for p in os.listdir(base)
+            for d in (os.listdir(os.path.join(base, p, "skills"))
+                      if os.path.isdir(os.path.join(base, p, "skills")) else [])}
+
+
+def moved_names(root: str) -> set:
+    """Old names: the first cell of each table row in docs/MOVED.md."""
+    path = os.path.join(root, MOVED_REL)
+    if not os.path.isfile(path):
+        return set()
+    with open(path, encoding="utf-8") as fh:
+        return set(re.findall(r"(?m)^\| `([a-z0-9-]+)` \|", fh.read()))
+
+
+def links_leaving_the_plugin(root: str):
+    """(file, link) for each relative link that will not exist after an install.
+
+    Plugins are copied one folder at a time, so a link into another plugin, docs/ or
+    archive/ works in the repository and is dead for everyone who installs.
+    """
+    base = os.path.join(root, "plugins")
+    for plugin in sorted(os.listdir(base)):
+        home = os.path.normpath(os.path.join(base, plugin))
+        for dirpath, _, filenames in os.walk(home):
+            for fn in sorted(filenames):
+                if not fn.endswith(".md"):
+                    continue
+                path = os.path.join(dirpath, fn)
+                with open(path, encoding="utf-8") as fh:
+                    text = fh.read()
+                text = re.sub(r"(?ms)^[ \t]*```.*?^[ \t]*```", "", text)
+                text = re.sub(r"`[^`\n]*`", "", text)
+                for link in re.findall(r"\]\(([^)#\s]+)(?:#[^)\s]*)?\)", text):
+                    if ":" in link:
+                        continue
+                    target = os.path.normpath(os.path.join(dirpath, link))
+                    if not (target + os.sep).startswith(home + os.sep) or not os.path.exists(target):
+                        yield os.path.relpath(path, root), link
 
 
 def split_frontmatter(text: str) -> str:
@@ -333,7 +382,8 @@ def check_citations(root: str, skills: dict) -> bool:
     if accepted is None:
         return False
 
-    known = set(skills)
+    known = set(skills) | plugin_skill_names(root)
+    old = moved_names(root)
     hooks = os.path.join(root, "plugins/agent-traffic-control/hooks")
     if os.path.isdir(hooks):
         known |= {d for d in os.listdir(hooks)
@@ -372,6 +422,9 @@ def check_citations(root: str, skills: dict) -> bool:
                 pm = PLUGIN_QUALIFIED.match(tok)
                 name = pm.group(2) if pm else None
             if not name or name in known or name in accepted:
+                continue
+            if name in old and (rel.startswith(HISTORY_DIR)
+                                or rel.replace(os.sep, "/") in HISTORY_FILES):
                 continue
             hits.setdefault(name, []).append((rel, lineno))
 
@@ -441,21 +494,17 @@ def main() -> int:
         print(f"  reachability  OK — all {len(ref)} reference-only skills are named "
               f"by a live skill")
 
-    # 2. relative links resolve
-    broken = []
-    for d, v in skills.items():
-        for m in re.finditer(r"\]\((\.\./[^)]+)\)", open(v["path"], encoding="utf-8").read()):
-            tgt = os.path.normpath(os.path.join(sk_dir, d, m.group(1)))
-            if not os.path.exists(tgt):
-                broken.append((d, m.group(1)))
+    # 2. relative links resolve, inside their own plugin
+    broken = list(links_leaving_the_plugin(root))
     if broken:
         failed = True
         print(f"\n  BROKEN LINKS ({len(broken)}) — dead on a plugin install")
         for d, l in broken:
             print(f"    · {d}  →  {l}")
-        print("  A skill from another plugin is not at ../<name>/. Name it in backticks.")
+        print("  A file outside the plugin folder is not installed. Name it in backticks,\n"
+              "  or link its full GitHub URL.")
     else:
-        print(f"  links         OK — every ../<name>/SKILL.md link resolves")
+        print(f"  links         OK — every relative link stays inside its plugin and resolves")
 
     # 3. README index rows
     index_path = os.path.join(root, INDEX_REL)
