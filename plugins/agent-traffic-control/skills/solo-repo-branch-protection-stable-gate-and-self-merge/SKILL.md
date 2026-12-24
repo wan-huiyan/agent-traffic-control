@@ -10,8 +10,8 @@ description: |
   `required_approving_review_count: 0` is what lets you self-merge — `enforce_admins` does the
   OPPOSITE, it removes your bypass. Not for an undeployed merge.
 author: wan-huiyan
-version: 1.0.1
-date: 2026-06-01
+version: 1.1.0
+date: 2026-12-24
 symptom_area: pr
 symptom: "Broken code reached `main` by a direct push, or a required check never turns green."
 first_step: "Require one stable aggregation check by its exact run name."
@@ -128,9 +128,9 @@ must be made through a pull request. ... Required status check "test-gate" is ex
 Most are hidden from the skill list (`disable-model-invocation: true`), so the Skill tool
 refuses them: open the file with Read when one matches what you are looking at.
 
-- [`workflow-run-deploy-gate-fork-pr-ref-name-escalation`](../workflow-run-deploy-gate-fork-pr-ref-name-escalation/SKILL.md) — a deploy gated on `on: workflow_run` and a branch name can be escalated from a fork PR
-- [`merged-pr-not-deployed-gate-label-missing`](../merged-pr-not-deployed-gate-label-missing/SKILL.md) — the PR merged and CI is green but production never got it — a deploy gate label was missing
-- [`ci-leg-skipping-moves-minutes-it-does-not-remove-them`](../ci-leg-skipping-moves-minutes-it-does-not-remove-them/SKILL.md) — a filter that makes a leg skip on pull requests moves its minutes to the merge run rather than deleting them
+- [references/deploy-after-ci-fork-trap.md](references/deploy-after-ci-fork-trap.md) — a deploy gated on `on: workflow_run` and a branch name can be escalated from a fork PR
+- [`deploy-from-stale-worktree-silent-rollback`](../deploy-from-stale-worktree-silent-rollback/SKILL.md) — the PR merged and CI is green but production never got it — a deploy gate label was missing
+- [`control-tower`](../control-tower/SKILL.md) — a filter that makes a leg skip on pull requests moves its minutes to the merge run rather than deleting them
 
 ## Neighbouring skills
 
@@ -139,5 +139,13 @@ resident in context on every turn, so a cross-link there costs budget on every
 turn and buys nothing -- a user never types another skill's name. They belong
 here, where the model reads them once retrieval has already succeeded.
 
-- [`gh-pr-merge-unstable-state-needs-auto-and-watch-branch-deletes`](../gh-pr-merge-unstable-state-needs-auto-and-watch-branch-deletes/SKILL.md)
-- [`gh-pr-checks-exit-code-folds-a-by-design-red-wait-on-the-row`](../gh-pr-checks-exit-code-folds-a-by-design-red-wait-on-the-row/SKILL.md) — once the required check is an aggregation context, a repo that reds it on purpose (on a draft, say) makes `gh pr checks` exit non-zero on a healthy pull request, so a background waiter keyed on the exit status reports a failure that is not there
+- [`gh-pr-merge-worktree-checkout-trap`](../gh-pr-merge-worktree-checkout-trap/SKILL.md) — also covers `gh pr merge` refusing with conflict advice when a check is pending
+- [`control-tower`](../control-tower/SKILL.md) — once the required check is an aggregation context, a repo that reds it on purpose (on a draft, say) makes `gh pr checks` exit non-zero on a healthy pull request, so a background waiter keyed on the exit status reports a failure that is not there
+
+## Also covers
+
+Also covers: workflow-run-deploy-gate-fork-pr-ref-name-escalation.
+
+A `workflow_run` deploy job trusts the triggering branch name `main`. A fork can name its branch `main`
+too, so its pull request can start your deploy with your credentials. Also require a push event from your
+own repository: [references/deploy-after-ci-fork-trap.md](references/deploy-after-ci-fork-trap.md).
