@@ -95,6 +95,8 @@ More, including how to uninstall: [resume-gate](plugins/agent-traffic-control/ho
 
 The plugin does **not** install the hooks; they run only if you install them as above.
 
+**Check that the installed copy is the latest.** A marketplace added from a personal GitHub repo, like this one, does not update by default, so an install can sit months behind while new lessons land here. Compare `claude plugin details agent-traffic-control | head -1` with the `version` in [`plugin.json`](plugins/agent-traffic-control/.claude-plugin/plugin.json). If it is behind, run `claude plugin marketplace update wan-huiyan-agent-traffic-control` and then `claude plugin update agent-traffic-control@wan-huiyan-agent-traffic-control`. To keep it current, run `/plugin`, open the Marketplaces tab, select this marketplace and switch auto-update on (an administrator can set `"autoUpdate": true` on its `extraKnownMarketplaces` entry in managed settings).
+
 Of the skills, 21 are listed for Claude, so it can pick them up by itself. The other 103 are hidden to
 keep the skill list short. Every hidden one is on one page you can search by error message or by what
 you see: **[What are you seeing?](plugins/agent-traffic-control/skills/find-by-symptom/SYMPTOMS.md)**.

@@ -18,8 +18,8 @@ description: |
   will delete a draft/unmerged PR's branch and close it — always gate deletes on `mergedAt != null`.
   Sibling to `gh-pr-merge-worktree-checkout-trap` (different failure mode — worktree holding main).
 author: Claude Code
-version: 1.1.1
-date: 2026-06-08
+version: 1.1.2
+date: 2026-12-24
 disable-model-invocation: true
 symptom_area: pr
 symptom: "`gh pr merge` says to add the `--auto` flag and resolve conflicts, although you just pushed a clean resolution."
@@ -165,8 +165,8 @@ merge-success, never on branch-existence:**
 
 ```bash
 gh pr merge <N> --squash
-if [ "$(gh pr view <N> --json mergedAt -q .mergedAt)" != "null" ]; then
-  # delete remote ref only now
+if [ "$(gh api repos/<owner>/<repo>/pulls/<N> --jq .merged)" = "true" ]; then
+  gh api -X DELETE repos/<owner>/<repo>/git/refs/heads/<branch>   # only if merged
 fi
 ```
 

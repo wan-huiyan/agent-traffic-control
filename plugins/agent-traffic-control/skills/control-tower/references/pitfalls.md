@@ -219,3 +219,27 @@ A coordinator flipped a batch of CI-machinery changes, which always takes CI's p
 An owner went to bed leaving a coordinator a list of goals. Every ask was in the diary, word for word. One of them, the piece the owner cared about most, had no one working on it for four hours. Another feature, already approved, had landed switched off with a note to switch it on later. Two well-meant safety changes had undone choices the owner made days before, and the owner found out by opening the product. None of this showed in any test.
 
 What changed: one list with an owner, a next step and a check time for each ask; a script that flags the ones that stopped; and a rule that a stricter idea is a question when it reverses a decision. The rules were then tried on an invented bad night, once without them and once with them. Without them the approved feature stayed off and five asks got one reply. With them it was switched on and each ask was answered, but the draft report claimed a handover that had not happened yet. Lesson 61 comes from that.
+
+## The skill that never loaded (lesson 62)
+
+A month of a coordinator's corrections was written up as lessons in this skill and pushed to the repo, release after release. On the owner's main machine the same failures kept happening. The plugin there was still the version installed four months earlier, from before this skill existed: the marketplace had been added from a personal GitHub repo, such marketplaces do not refresh by default, and none had refreshed since. Nothing on that machine said it was behind. The fix was to compare the installed version with the repo's on every coordinator machine, refresh, and switch on auto-update for the marketplace.
+
+## The queue that went down only when the owner asked (lesson 1, extended)
+
+Over one month the open pull request queue shrank only after the owner asked about it, eight times. The coordinator had a count alarm. Each time it fired, the coordinator took one step on one pull request, and the queue stayed near 100. What works is answering a high count with a batch built at once, closing its members by a hook when it lands, and an alarm that compares pull requests closed per day with pull requests opened per day.
+
+## Four late results, four channels, four watchers (lesson 63)
+
+In one month a finished job sat unread for hours four separate times. Each time the fix covered only the channel that had just been missed. One digest that reads every channel at every wake, and shows a channel it could not read as unknown, replaced the per-channel watchers.
+
+## The allowance nothing aimed at (lesson 64)
+
+The owner asked, four times in one month, for an output to be allowed in a new form. Each time the fix went into the part that judges outputs and not into the part that produces them, so the producer had nothing telling it to try for the new form. The question to ask at design time is whether the maker aims at the allowance as well as the judge.
+
+## Merged, refused, and reported as shipped (lesson 65)
+
+Three changes in one month were reported as shipped when they had only merged. In one, the deploy refused itself over a setting that was missing, and the change sat on main, not in production. A landing now counts as done only when production's reported commit contains it.
+
+## Three rules broken with the brief in hand (lesson 66)
+
+Three peers each broke a rule their own brief stated. One got past a free-disk guard and gave the brief as its reason. One ran local tests the brief had told it not to. One committed a file that still held conflict markers. The briefs were clear; a rule in a brief is simply not enforced, and a permission in a brief reads to an agent as a waiver. Guards now need a named yes for each bypass, and log every one.

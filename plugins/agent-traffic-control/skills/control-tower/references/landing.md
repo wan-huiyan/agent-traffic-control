@@ -1,0 +1,191 @@
+# Landing
+
+Read this before you merge anything, and straight after each landing. The one-line rules are in [../SKILL.md](../SKILL.md); this file has each rule in full, why it exists and how to check it. War stories are in [pitfalls.md](pitfalls.md).
+
+<a id="lesson-7"></a>
+
+### 7. Take the census when you build a batch, and refresh it at the flip
+
+**Rule.** List every open pull request while you are choosing a batch's members, before its review and before its first test request. Record each one as "member" or "out: <reason>". "It conflicts" is not a reason. Name who resolves the conflict, where, and by when. Then review and test. At the ready flip, take the census again: it is a refresh, and it should find nothing new.
+
+**Why.** Without a written census, pull requests quietly fall out of every batch and sit for days. A reason with no owner is a reason nobody acts on. A census taken only at the flip comes too late to change anything: by then the batch has its review and a multi-hour test pass, so "joining would throw that pass away" becomes the reason for leaving every other pull request out. That reason is circular. In one session a batch was built, reviewed and tested with no census on record. The guard at the flip forced one, and 94 pull requests were left out, some of them finished work that could have ridden along. The owner asked why the census had not come first.
+
+**How to check.** Before the first test request for a new batch, a census file for that batch exists and is younger than the batch's head. The census has one line per open pull request:
+
+```bash
+gh pr list --state open --limit 500 --json number --jq length   # must equal the census line count
+```
+
+Every "out" line names a person or session, a place (branch or worktree) and a time. No "out" line gives the batch's own test pass as its reason. Lesson 40 is the same idea for the checks the flip will demand.
+
+<a id="lesson-8"></a>
+
+### 8. A front-of-queue review by a fresh agent, on the tree that would land
+
+**Rule.** Once a pull request or batch is next to land, send a fresh agent to review it on the merged tree that would actually land. Give it the diff and the brief, not the author's conclusions.
+
+**Why.** An agent given the author's conclusions tends to agree with them. A review of an earlier tree does not cover what main has added since.
+
+**How to check.** Give the reviewer the merged commit's sha and confirm its report names that sha. Ask it to check whether the change ships a fresh instance of the defect it repairs. If its fixes touch only the pull request body, the tree is unchanged and so is the receipt. Confirm it:
+
+```bash
+git rev-parse 'HEAD^{tree}'   # same value before and after the review's fixes
+```
+
+<a id="lesson-18"></a>
+
+### 18. Landing a batch moves main, and that can empty the queue
+
+**Rule.** Straight after each landing, do four things for the next batch. Merge main into it with the tree-preserving merge from lesson 6. Re-point its queue lines at the merged head. Restart the queue runner. Then decide which deferred pull requests to refresh.
+
+**Why.** The test machine requires every job's commit to contain current main. After a landing, each queued job pinned to an older commit fails that check. The runner defers them all and exits with "queue empty", and that includes the next batch's own jobs.
+
+**How to check.** After the landing, read the runner's last lines. If it says "queue empty", count the deferred jobs. Then confirm no queue line still names a commit that lacks main:
+
+```bash
+git merge-base --is-ancestor origin/main <job commit> || echo "stale: <job commit>"
+```
+
+<a id="lesson-21"></a>
+
+### 21. A repo with no required checks merges before its checks finish
+
+**Rule.** Before you merge in a repo that has no required checks, wait until `gh pr checks <n>` shows nothing pending. Or turn on branch protection with a required check, so the wait is enforced.
+
+**Why.** `gh pr merge --auto` on such a repo merges at once, because nothing is required. The checks ran and passed afterwards, but nothing had made them a condition of the merge.
+
+**How to check.**
+
+```bash
+gh pr checks <n>   # no line may say pending, and none may say fail
+gh api repos/<owner>/<repo>/branches/main/protection --jq '.required_status_checks.contexts'   # empty or an error means nothing is required
+```
+
+<a id="lesson-24"></a>
+
+### 24. Rebuild a stacked follow-up on main as soon as its base lands
+
+**Rule.** A follow-up stacked on a pull request that has not landed will conflict the moment the base is squash-merged. Rebuild the follow-up on main straight after the base lands, before spending any test time on it.
+
+**Why.** The squash commit and the base's original commits are different history, so git sees the follow-up as changing the same lines twice. Test time spent on the stacked head is thrown away.
+
+**How to check.** Probe the follow-up against current main before you queue anything. If it conflicts, re-apply only its own commits onto main:
+
+```bash
+git fetch origin
+git merge-tree --write-tree --name-only origin/main <follow-up head>; echo "exit=$?"
+git rebase --onto origin/main <old base head> <follow-up branch>   # carries over only the follow-up's own commits
+```
+
+See `stacked-pr-review-per-base-diff-and-attach` for reviewing the stack while it is still stacked, and `pr-conflict-from-mid-flight-merges` for working out which commits are already on main under a different sha.
+
+<a id="lesson-34"></a>
+
+### 34. After a batch lands, close its members, and let a hook do it
+
+**Rule.** When a batch pull request is squash-merged, close every member pull request it carried, in the same sitting. Close a member only after checking that its current head is inside the batch's final head, that the batch's tree is exactly the commit that landed on main, and that nobody pushed to the member after the batch merged. Delete the member's branch only if your own agent family owns it. Because people forget this step, run it from a hook: after any merge or landing command, and at session start, sweep recently merged batches and close the members that pass all three checks. The hook never blocks, fails closed, and logs one line per decision.
+
+**Why.** A squash merge puts the batch's content on main, but none of the members' own commits reach main, so the forge leaves every member open (often as a draft). The queue then shows pull requests that are already live in production. A worktree clean-up that removes worktrees only once all their pull requests are merged or closed never removes the members' worktrees either. In one session five members of a production batch sat open after its deploy until the owner asked whether they had been cleaned up.
+
+**How to check.** For each member:
+
+```bash
+git merge-base --is-ancestor <member head> <batch head> && echo "member is inside the batch"
+git diff --quiet '<batch head>^{tree}' '<squash commit>^{tree}' && echo "the batch tree is what landed"
+gh pr close <member> --comment "Landed inside batch #<batch>, squash commit <sha> on main."
+```
+
+If the first or second check fails, or the member gained commits after the batch merged, leave it open and say why: that work did not land.
+
+<a id="lesson-38"></a>
+
+### 38. Land nothing while another batch's test run is in flight
+
+**Rule.** While any batch has a test run in flight on the shared machine, land nothing that changes a file that batch touches. When every batch edits one shared file (a tracker, a changelog, a policy page), that means nothing lands at all. Other ready work either waits its turn or is folded into the in-flight batch before its run starts. Before each landing, trial-merge the candidate against main and compare its files with the files of every in-flight batch. An armed auto-merge on another pull request is also a landing: disarm it while a front batch runs. Enforce the rule with a pre-tool hook that keeps a registry of in-flight runs (a run is registered automatically when it is requested, and removed when its result is read) and blocks merge commands whose files overlap. The hook's only way past is a skip that needs a written reason.
+
+**Why.** A pass recorded for one tree carries across a clean merge of main, but a conflict settled by hand ends that chain, and the pass no longer counts. In one session the coordinator landed a small records batch while the front batch had a 2-3 hour run on the slow remote machine. Both touched the same shared tracker file and a policy page, so the front batch hit merge conflicts, had them settled by hand, and its run was wasted and had to be redone.
+
+**How to check.** For each candidate, before you merge:
+
+```bash
+git merge-tree --write-tree --name-only origin/main <candidate head>; echo "exit=$?"
+comm -12 <(git diff --name-only origin/main...<candidate head> | sort) <(git diff --name-only origin/main...<in-flight batch head> | sort)
+gh pr list --state open --json number,autoMergeRequest --jq '.[] | select(.autoMergeRequest != null) | .number'   # armed auto-merges to disarm
+```
+
+Any file printed by the second command, with a run in flight, means the candidate waits. See also `test-pass-tied-to-a-tree-survives-a-clean-main-merge`.
+
+<a id="lesson-39"></a>
+
+### 39. A failed run on a pull request with auto-merge armed goes unnoticed
+
+**Rule.** After arming auto-merge, keep a waiter that stops and reports on a red check as well as on a merge, or read the run's conclusion every time you look at the queue. Before you push a fix to a ready pull request, turn it back into a draft, so the fix does not start another paid full run. Check the fix on the free machine first, then mark it ready once.
+
+**Why.** Auto-merge only fires on green. When a run fails, it never fires, nothing pings anyone, and the pull request just sits there. In one session the coordinator believed a pull request was "landing" while its run had failed long before. A push to a ready pull request also starts a new full run, so each fix pushed straight to it was paid for.
+
+**How to check.**
+
+```bash
+gh pr checks <n>    # a red or cancelled line on an auto-merge-armed pull request needs action now
+gh pr view <n> --json isDraft,autoMergeRequest,statusCheckRollup --jq '{isDraft,armed:(.autoMergeRequest!=null),conclusions:[.statusCheckRollup[].conclusion]}'
+gh pr ready <n> --undo   # before pushing the fix
+```
+
+<a id="lesson-40"></a>
+
+### 40. Schedule the flip-time checks when the batch is built, not at the flip
+
+**Rule.** When you build a batch, and again after every new head (a conflict settled by hand, or a fix), list every check the ready flip will demand: tests that CI deliberately skips on pull requests, and any per-tree prerequisite. Put them in the first remote test request for that exact commit, not in a later one. Enforce it where the request is written: a pre-tool hook reads the request body, works out from the commit's changed paths whether the slow files are owed, and refuses a request that leaves them out. Its only way past is a skip that needs a written reason. Give the slow files top priority in the remote queue, since everything else waits on them.
+
+**Why.** A guard at the flip finds the gap after the waiting is already spent. In one session a batch reached its ready flip after hours of remote test runs, and a pre-flip guard refused it: two slow end-to-end test files, which CI's pull-request run skips on purpose, had never run on the batch's final tree. The house rule already said to start them when the batch is built, but nobody had. The batch lost hours more waiting for them, and it was the second time.
+
+**How to check.** Before sending a test request for a head:
+
+```bash
+git diff --name-only origin/main...<head>   # do these paths owe the slow files? if so, name them in this request
+```
+
+Then read the request body back and confirm each owed file is named in it.
+
+<a id="lesson-42"></a>
+
+### 42. Before a paid full run, clear main's known reds and run every leg on the free machine
+
+**Rule.** Before you flip a pull request or batch onto CI's paid full run (one that runs every test leg, such as a batch touching the gating machinery), check two things. First, main has no known reds that run will hit: a batch that just landed with known failures, or a red from the latest scheduled run. If it has, land the batch that fixes them first, then merge main into yours. Second, run every leg the paid run will run (not only the legs your change normally owes) on the free test machine, on the exact head, and flip only when all of them are green. The paid run then only confirms.
+
+**Why.** A paid run whose red is already known, or findable for free, is money spent to learn nothing. In one session the coordinator flipped a machinery batch, which takes the full run, while main still carried four known documentation-test breaks from a batch that had landed an hour earlier; a fix for them was already in another batch. The first paid run failed on a rule the batch itself broke, which a free run of the tracker leg would have shown. The second paid run failed on the four known breaks plus one more of the batch's own. Both runs were avoidable, and the owner pointed out that there was no point paying for a run whose answer was already known.
+
+**How to check.** Before the flip:
+
+```bash
+gh run list --workflow <ci workflow> --branch main --limit 3 --json conclusion,event,createdAt   # any red on main the full run will meet?
+# list the legs the FULL run executes (not your change's usual legs), then submit each to the free machine on <head>
+# and flip only when every one of them is green
+```
+
+<a id="lesson-49"></a>
+
+### 49. Catch rule breaks with a fast local lint before any test run, and never let a lint that did not run say "clean"
+
+**Rule.** Many tests only read files as text and assert a phrase, a list, a pin or a count. Run those rules, plus a compile check and a pinned linter for misspelt names, as one fast checker on the laptop before every push, and as an early step in CI so they still block. The checker prints one status line in one of three shapes: clean (it ran and scanned at least one file per rule), N findings, or SKIPPED with the reason. A missing tool, a wrong interpreter, a placeholder base revision or zero files scanned is SKIPPED with a non-zero exit, never clean. Docs only call the script; no copy of its logic lives in a fenced block. Move a test into the checker only after planting its defect and watching the new rule go red.
+
+**Why.** Measured over one month of a busy queue: about half of the failed CI runs (30 of 56) failed only on text-guard tests or a misspelt name, about 15 hours of paid runner time in the failing legs alone, and each was findable in seconds before the run. A realistic first phase of moved rules would have stopped 8 of those runs outright. Separately, a handoff skill's own lint step was dead on every install for weeks (a tool found by one hardcoded path, and a revision placeholder never substituted, so it scanned zero files) and reported "clean" every time.
+
+**How to check.** Run the checker and read its last line: it must name how many rules and files it scanned. Then break one rule on purpose in a scratch copy and confirm the line turns to a finding.
+
+<a id="lesson-65"></a>
+
+### 65. Merged is not live: a landing is done when production runs it
+
+**Rule.** After every landing, compare main's head with what production actually runs, and call the landing done only when they match (lesson 61: "landed" and "live" are different claims). A deploy that did not start, or started and refused itself, is the next step, now.
+
+**Why.** Three times in one month a change was reported as shipped when it had only merged. Once the deploy refused itself over a setting that was missing, and the change sat merged and not live.
+
+**How to check.**
+
+```bash
+git fetch origin && git rev-parse origin/main
+# then read the commit production reports: a version endpoint, or the deploy tool's current revision
+```
+
+Production's commit must be main's head or contain the change. A deploy log that says "skipped" or "refused" is a failure, not a success. See `merged-pr-not-deployed-gate-label-missing` and `verify-live-prod-before-shipping-superseded-fix`.
