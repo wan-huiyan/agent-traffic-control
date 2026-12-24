@@ -57,9 +57,11 @@ git merge-base --is-ancestor origin/main <job commit> || echo "stale: <job commi
 **How to check.**
 
 ```bash
-gh pr checks <n>   # no line may say pending, and none may say fail, except a check red by design (ci.md, lesson 71)
+gh pr checks <n>   # no line may say pending, and none may say fail
 gh api repos/<owner>/<repo>/branches/main/protection --jq '.required_status_checks.contexts'   # empty or an error means nothing is required
 ```
+
+A check your repo keeps red on drafts is no exception: while it is red, no test suite has run on this code. Do not merge past it.
 
 <a id="lesson-24"></a>
 
@@ -219,13 +221,13 @@ gh pr merge <n> --disable-auto                                # the weaker form,
 gh pr list --limit 500 --json number,isDraft,autoMergeRequest --jq '.[] | select(.autoMergeRequest != null and .isDraft == false) | .number'
 ```
 
-A held list says what enforces each line: "draft", "disarmed, agent stopped 14:02, read again 14:11", or "announced only: anything may merge this". Do not hold by deleting the branch: that closes the pull request. A clean-up that deletes branches must first see that the pull request merged, or it closes your held drafts.
+A held list says what enforces each line: "draft", "disarmed, agent stopped 14:02, read again 14:11", or "announced only: anything may merge this". Do not hold by deleting the branch: that closes the pull request. If it happened, restore the branch from the forge's own copy (`git fetch origin refs/pull/<n>/head`, then push `FETCH_HEAD` to the branch name) and reopen it. A clean-up that deletes branches must first see that the pull request merged, or it closes your held drafts.
 
 <a id="lesson-76"></a>
 
 ### 76. Main moved after a pass: probe the merge before you queue another run
 
-**Rule.** Where a recorded pass (a receipt) can stand in for a run, a merge of main that git made by itself usually keeps the pass, and a merge with any conflict ends it, even when a tool resolved the conflict correctly. Probe first and queue a new run only on a conflict, once, after main has stopped moving for this batch. When several batches wait, land the one with the longest test run first, keep shared tracker and generated files out of the later ones, and probe every waiting batch after each landing.
+**Rule.** Where a recorded pass (a receipt) can stand in for a run, a merge of main that git made by itself usually keeps the pass, and a merge with a conflict ends it, even when a tool resolved the conflict correctly. The one exception is lesson 6: the merged tree is byte-identical to the tree that passed. Probe first and queue a new run only on a conflict, once, after main has stopped moving for this batch. When several batches wait, land the one with the longest test run first, keep shared tracker and generated files out of the later ones, and probe every waiting batch after each landing.
 
 **Why.** After one landing, two batches with passes were probed. One merged cleanly and spent nothing. The other conflicted in one tracker file and needed one new run. Without the probe, people pay for both. The check cannot see who resolved a conflict, only that git did not.
 

@@ -4,7 +4,7 @@ Read this before a redesign, restructure or migration replaces shared templates,
 
 ## Before the plan: which open branches touch these files?
 
-Auditing main is not enough. A long-running branch (a client variant, a release, staging) may hold fixes to a file you are about to rewrite. Every one of your pull requests will merge cleanly, and afterwards those fixes, often accessibility and safety ones, cannot be cherry-picked: they conflict head-on with the new markup. In one redesign, ten commits on a release branch were missed and four of them touched a rewritten page.
+Auditing main is not enough. A long-running branch (a client variant, a release, staging) may hold fixes to a file you are about to rewrite. Every one of your pull requests will merge cleanly, and afterwards those fixes, often accessibility and safety ones, cannot be cherry-picked: they conflict head-on with the new markup. In one redesign, ten commits on a release branch were missed and four of them touched files the redesign replaced.
 
 ```bash
 git fetch origin
@@ -58,7 +58,11 @@ One pull request moved a section from page X to page Y. Another, written before 
 grep -rln '<the section id or heading>' <templates folder>      # more than one file: found it
 ```
 
-Then render each route and count the id. Delete the copy, usually in the newer page, with a comment that says where the section lives now. Update any test that asserted the copy, and check that scripts looking for the id still find it on the right page.
+```bash
+gh pr list --state merged --limit 30 --json number,title,mergedAt --jq '.[] | "\(.mergedAt)  #\(.number)  \(.title)"'    # a "move" and a "copy" or "promote" close together
+```
+
+Then render each route and count the id: exactly one should show it. With Flask, for example, `app.test_client().get(route).data.decode().count("<id>")`. Delete the copy, usually in the newer page, with a comment that says where the section lives now. Update any test that asserted the copy, and check that scripts looking for the id still find it on the right page.
 
 To prevent it, rebase the copying branch before it merges and look for "moved X to Y" among recent merges. "Mergeable" is only a check of the text. For sections with one home, a test settles it whichever lands first:
 

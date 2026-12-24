@@ -50,7 +50,7 @@ Once drafts are ready, batch them and test the batch head once (lessons 3 and 7)
 
 **Rule.** While a pull request conflicts with its base, no new `pull_request` run is created. Waiting, an empty commit and `gh pr update-branch` all do nothing. Ask git whether it conflicts, resolve it, and push the resolution before your local test runs finish. The push is what lets any run start.
 
-**Why.** The run tests an automatic merge of head and base, and that merge cannot be built. The status line then misleads. In `#1234 DRAFT UNKNOWN (git: CONFLICTED vs origin/main abc1234de) gates=failure auto-merge=NOT armed`, only the words from git are a fact. `UNKNOWN` means "not worked out since the base moved", never "no conflict". The red check can be a draft's deliberate red, or a run from before the conflict. So the run list is usually not empty: read the newest run's age, not the count. In one case the only run on the head was a day old. Pushing first gave a finished whole-diff check 14 minutes before the local tests ended. `mergeStateStatus: BLOCKED` is normal while a run is going.
+**Why.** The run tests an automatic merge of head and base, and that merge cannot be built. The status line then misleads. In `#1234 DRAFT UNKNOWN (git: CONFLICTED vs origin/main abc1234de) gates=failure auto-merge=NOT armed`, only the words from git are a fact. `UNKNOWN` means "not worked out since the base moved", never "no conflict". The red check can be a draft's deliberate red, or a run from before the conflict. So the run list is usually not empty: read the newest run's age, not the count. In one case the only run on the head was a day old. In one case, pushing first gave a finished whole-diff check 14 minutes before the full run could even be started. `mergeStateStatus: BLOCKED` is normal while a run is going.
 
 **How to check.**
 
@@ -67,7 +67,7 @@ A short sha returns 0 runs whatever the truth is. A run can also just be slow to
 
 ### 71. `gh pr checks` has one exit code for everything: wait on the row you need
 
-**Rule.** A wait loop reads the named check's own row and sets its own exit code. It never trusts the exit code of `gh pr checks`, which is non-zero when any check is red, including one your repo keeps red on purpose (a required summary check that is red on drafts, a placeholder, a job allowed to fail). `8` means pending, not failed.
+**Rule.** A wait loop reads the named check's own row and sets its own exit code. It never trusts the exit code of `gh pr checks`, which is non-zero when any check is red, including one your repo keeps red on purpose (a required summary check that is red on drafts, a placeholder, a job allowed to fail). `0` means every check passed, `8` that some are pending, `1` that something is not passing (`gh pr checks --help`).
 
 **Why.** A background poll came back "failed with exit code 1" on a draft where every job that ran had passed. The one red row was the summary check, red on drafts by design. The next step would have been to hunt a defect that did not exist. `until gh pr checks <n>; do sleep 30; done` waits for ever on such a pull request, and `--watch --fail-fast` stops at once.
 
@@ -83,7 +83,7 @@ echo "${s:-no such row}"; [ "$s" = "pass" ]
 gh run view <run id> --job <job id> --log | grep -i draft     # is this red the deliberate one? no match: a real failure
 ```
 
-Keep the list of deliberately red checks beside the waiter and treat every other red as real. Run the waiter on a healthy draft and see it exit 0. `--required` narrows the rows to required checks. Do not make the deliberate red green: a required check that is green when no test ran is how an untested change merges.
+Keep the list of deliberately red checks beside the waiter and treat every other red as real. Run the waiter on a healthy draft and see it exit 0. `--required` narrows the rows to required checks, and `--json name,state,bucket` gives them as data. Do not make the deliberate red green: a required check that is green when no test ran is how an untested change merges.
 
 <a id="lesson-72"></a>
 

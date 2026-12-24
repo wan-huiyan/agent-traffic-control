@@ -98,11 +98,11 @@ One entry per lesson: the rule and its check. Numbers never change, so "`control
 - **[Lesson 49](references/landing.md#lesson-49).** Run text rules, a compile check and a pinned linter as one fast local checker before every push and early in CI. A checker that could not run or scanned nothing says SKIPPED and exits non-zero, never clean. Check: the last line counts rules and files; a planted break shows.
 - **[Lesson 65](references/landing.md#lesson-65).** Merged is not live. A landing is done only when production's reported commit contains it; a skipped or refused deploy is the next step, now. Check: compare main's head with production's reported commit.
 - **[Lesson 75](references/landing.md#lesson-75).** Hold a pull request by making it a draft. A disarm fails while its agent lives. Check: `isDraft` is true.
-- **[Lesson 76](references/landing.md#lesson-76).** Main moved after a pass: a clean merge usually keeps it, any conflict ends it. Check: `git merge-tree` before queueing a run.
+- **[Lesson 76](references/landing.md#lesson-76).** Main moved after a pass: a clean merge usually keeps it, a conflict usually ends it. Check: `git merge-tree` before queueing a run.
 
 ### CI runs and checks
 
-- **[Lesson 69](references/ci.md#lesson-69).** Many pull requests `BEHIND`, none landing: stop merging, land one at a time, open new ones as drafts. Check: the `BEHIND` count falls.
+- **[Lesson 69](references/ci.md#lesson-69).** Pull requests `BEHIND`, none landing: stop merging, land one at a time, open new ones as drafts. Check: the `BEHIND` count falls.
 - **[Lesson 70](references/ci.md#lesson-70).** A conflicted pull request starts no new run: push the resolution first. Check: the newest run is younger than your push.
 - **[Lesson 71](references/ci.md#lesson-71).** `gh pr checks` exits non-zero for a red that is by design. Check: read the named row.
 - **[Lesson 72](references/ci.md#lesson-72).** Skipping a job on pull requests usually moves its minutes. Check: which other triggers run it?

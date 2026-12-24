@@ -15,7 +15,7 @@ Examples: a site or roadmap built by a script, an API client built from a spec, 
    |---|---|
    | the generator's source | resolve by hand: this is the real conflict |
    | its output | take either side, it is about to be replaced |
-   | two different files added under one name | not generated output: read both, then keep the fuller one or rename one |
+   | two different files added under one name | not generated output: read both, then keep the fuller one or rename one. To see it coming: `git ls-tree origin/main -- <path>` before you commit a new file |
    | written by people | merge as usual |
 
 3. **Resolve the source.** For lists that only grow (tracker entries, decision records), keep every entry from both sides, in date order. If one entry differs, keep the fuller or newer text, often main's. Configs and schemas: merge by meaning.

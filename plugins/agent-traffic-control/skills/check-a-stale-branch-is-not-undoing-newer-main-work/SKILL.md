@@ -2,7 +2,7 @@
 name: check-a-stale-branch-is-not-undoing-newer-main-work
 listing_tier: name-led
 description: |
-  Before or after merging a branch cut from an old main: a small PR touches files you never changed, or merged work has vanished.
+  Before or after merging a branch cut from an old main: a small PR touches files you never changed, or merged work has vanished. Also before a big redesign.
 version: 1.2.0
 date: 2026-12-24
 author: wan-huiyan

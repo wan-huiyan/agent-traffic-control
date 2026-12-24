@@ -2,7 +2,7 @@
 name: deploy-from-stale-worktree-silent-rollback
 listing_tier: name-led
 description: |
-  You deployed and merged fixes are broken again in production, or before deploying from one of several worktrees.
+  You deployed and merged fixes are broken again in production, or a merged change is not live, or before deploying from one of several worktrees.
 author: Claude Code
 version: 1.3.0
 date: 2026-12-24

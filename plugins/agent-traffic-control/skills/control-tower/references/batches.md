@@ -171,6 +171,7 @@ f=<file>; W=$(mktemp -d)
 git show <old main>:"$f" > $W/base; git show HEAD:"$f" > $W/current; git show <old batch head>:"$f" > $W/old
 git merge-file -p $W/current $W/base $W/old > "$f"; echo "conflicts left=$?"
 # step 5: anything printed needs reading
+for c in <old main> <old batch head> origin/main HEAD; do git cat-file -e "$c^{commit}" 2>/dev/null || echo "COULD NOT CHECK: no commit $c"; done
 git diff --name-only origin/main HEAD | while IFS= read -r f; do
   git diff --quiet <old main> origin/main -- "$f" && { git diff --quiet <old batch head> HEAD -- "$f" || echo "DIFFERS, main never touched it: $f"; }
 done
