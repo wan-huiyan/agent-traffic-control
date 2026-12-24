@@ -7,10 +7,10 @@ description: |
   view N --json mergeable,mergeStateStatus` returns CONFLICTING and DIRTY, when your branch
   carries commits you do not recognise, or when some of yours are already on main under a
   different sha from a squash merge. Find which landed and which of yours are redundant, then
-  reset to the origin tip, rebase and force push with lease. Special case: a stated test count
-  both sides added. Not for generated output.
+  reset to the origin tip, rebase and force push with lease. Also: a stated test count both
+  sides added, or conflicts in generated files.
 author: Claude Code
-version: 1.2.0
+version: 1.3.0
 date: 2026-12-24
 symptom_area: pr
 symptom: "\"This branch has conflicts that must be resolved\" on a pull request that was clean when opened."
@@ -23,13 +23,17 @@ first_step: "Find which commits already landed, then rebase the rest and push wi
 A PR was clean when opened or last pushed. Other PRs then landed on `main`, and GitHub now says
 "This branch has conflicts that must be resolved": `mergeable: "CONFLICTING"`,
 `mergeStateStatus: "DIRTY"`. A further sign is commits on your branch that you do not recognise.
-Not for generated output.
+If the conflicting files are output a script generates, or another session is editing the same
+deliverable right now, use [references/generated-files.md](references/generated-files.md).
+
+Also covers: merge-conflict-generated-files, parallel-session-coedit-via-source-mtime-and-idempotent-rebuild.
 
 ## The rule
 
 Rebase only your real work. Find what already landed (a squash merge puts it on main under another
 sha) and which local commits are redundant before you rebase. Never settle a stated count by copying
-either side.
+either side. Never hand-merge generated output: resolve its sources, run the generator again and
+stage what it writes.
 
 ## The check
 
@@ -94,6 +98,9 @@ a changelog entry already on main through a release PR. Resetting to the PR's ti
 cleanly, git skipping one already-applied commit. A follow-up commit added the missing version row.
 
 ## Read more
+
+[references/generated-files.md](references/generated-files.md): generated output in a conflict, and
+editing a built deliverable beside a live session.
 
 [references/recipe-detail.md](references/recipe-detail.md): when you cannot tell whether a local
 commit is redundant, when a count is in dispute, or when the real problem is a neighbour of this one
