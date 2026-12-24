@@ -23,15 +23,12 @@ Your job is to keep that moving without wasting test time, landing anything unch
 
 Related skills:
 
-- `research-lane-coordinator` splits the work between a research lead and a separate queue coordinator.
 - `gh-issue-claim-coordination` for claiming work so two peers do not pick up the same thing.
-- `git-worktree` for giving each peer its own checkout.
 - `pr-conflict-from-mid-flight-merges` for a pull request that went stale while it sat open.
 - `stacked-pr-review-per-base-diff-and-attach` for reviewing a stack of dependent pull requests.
-- `remote-queue-quiet-check-what-you-promised-it` for a peer or remote runner that has gone quiet: check what you promised it first.
+- `poll-loop-treats-an-unreadable-status-as-finished` for a peer or runner that has gone quiet, and waits that mislead.
 - `usage-limit-handoff-one-page-with-paste-in-starters` for handing the whole desk to another account or another agent family.
-- `agent-replace-edit-silently-deletes-neighbouring-blocks` for checking a builder agent's edit to a large shared file.
-- `ui-test-fails-in-setup-before-launch-is-not-a-regression` for a block of device test failures in a batch's run.
+- `parallel-impl-agent-dies-mid-stream-verify-working-tree` for checking a builder agent's edit to a large shared file.
 
 ## The recurring failures: check these every wake-up
 

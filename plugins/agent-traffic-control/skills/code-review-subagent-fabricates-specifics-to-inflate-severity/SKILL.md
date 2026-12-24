@@ -20,8 +20,7 @@ description: |
   BLOCKING/HIGH to MEDIUM-defensive — the fix may still be worth applying as
   hardening, but it's not release-gating. Distinguishes from:
   agent-review-panel-stale-cite-verification (about carry-over cites going
-  stale across Run N≥2), task-framing-claims-need-subagent-grep-verify
-  (about subagent verifying the dispatcher's claims). This skill specifically
+  stale across Run N≥2). This skill specifically
   covers a SINGLE subagent's FIRST run inventing specifics to inflate its own
   finding. Also use when a fact-check agent calls a claim "unsupported" or
   "fabricated", or before giving a verifier a summary or part of a source.
@@ -233,9 +232,7 @@ If I had treated B1 as a real BLOCKING, I would have:
 ## References
 
 - Companion skills: `agent-review-panel-stale-cite-verification`,
-  `task-framing-claims-need-subagent-grep-verify`,
-  `prove-test-failures-pre-existing-via-clean-worktree`,
-  `code-reviewer-subagent-no-bash-blocked-on-pr-diff`
+  `prove-test-failures-pre-existing-via-clean-worktree`
 - Originating session: PR #206 in <org>/the-causal-impact-repo (2026-05-29)
 - Related concept: in psychometrics, "fluency" effects — confident,
   specific-sounding claims are over-trusted regardless of truth value.

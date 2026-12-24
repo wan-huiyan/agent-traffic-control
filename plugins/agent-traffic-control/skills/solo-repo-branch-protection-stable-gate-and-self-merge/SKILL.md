@@ -118,7 +118,7 @@ must be made through a pull request. ... Required status check "test-gate" is ex
   keep an admin bypass. You own the repo, so this state is always recoverable.
 - `strict: true` means a branch must be up to date with main before merge (rebase if stale).
 - `gh pr create --fill` aborts if run from the wrong cwd / before the branch is detected;
-  pass `--repo`/`--base`/`--head` explicitly (see `gh-pr-create-orchestration-cwd-wrong-head`).
+  pass `--repo`/`--base`/`--head` explicitly.
 - To fan out across many solo repos, script the PUT per repo after confirming each has a
   `test-gate`-style stable check. See also `claude-plugin-repo-ci-release`, a plugin in the
   `claude-ecosystem-hygiene` marketplace rather than this one.

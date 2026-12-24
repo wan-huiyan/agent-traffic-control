@@ -189,8 +189,6 @@ Most are hidden from the skill list (`disable-model-invocation: true`), so the S
 refuses them: open the file with Read when one matches what you are looking at.
 
 - [`prep-pr-close-keyword-auto-closes-issue`](../prep-pr-close-keyword-auto-closes-issue/SKILL.md) — a prep/planning PR's `Closes #N` closed the issue before the work was done
-- [`wip-branch-linter-revert-system-reminder-trap`](../wip-branch-linter-revert-system-reminder-trap/SKILL.md) — a linter or automation quietly reverted a deliberate wip-branch framing
-- [`rule-cited-by-title-proposes-work-the-ledger-says-is-built`](../rule-cited-by-title-proposes-work-the-ledger-says-is-built/SKILL.md) — the preflight table's CLOSED row, generalised past issues: the work you are about to pick up may already be **built and waiting on a human**, recorded in a shared ledger under a status word (`open`) that reads as "not started". Read it when a rule, decision or policy — not an issue — is what sent you at the work
 - [`control-tower`](../control-tower/SKILL.md) — the record that would have stopped you may exist, be correct, and sit on a branch `main` does not have. A session built work its owner had declined by name an hour earlier, because the ruling was unlanded. Search unmerged branches too, not just `main`
 
 ## Also covers

@@ -19,7 +19,7 @@ free -m                                  # Linux equivalent
 ls -l <hold file directory>              # who holds the slot, and since when
 ```
 
-When you lend the machine to a peer through a hold file and a text grant, read `peer-window-grant-copy-the-parser-and-stay-quiet-while-live`.
+When you lend the machine to a peer through a hold file and a text grant, read [rules for briefs and shared windows](agents.md#rules-for-briefs-and-shared-windows).
 
 <a id="lesson-10"></a>
 
@@ -90,7 +90,7 @@ A `file://` link can also show another worktree's copy rather than main's: see [
 
 ### 27. Each time you wake, look for idle capacity and fill it
 
-**Rule.** Every time you wake (a notification, a timer, a message), check whether anything that could be running is idle while work waits. If no device or simulator run is going on the laptop, no front-of-queue review is running, and work is queued, start the next piece yourself: a device test slot, a review of the batch at the front, or the build of the next batch. Do not wait to be asked. Fill an idle test machine by building the next batch, or with short single-file checks, never with the whole test groups of single drafts (lesson 3): a busy machine is not a draining queue. If a peer or remote runner you depend on is the idle one, check what you last promised it before you call it stalled (`remote-queue-quiet-check-what-you-promised-it`).
+**Rule.** Every time you wake (a notification, a timer, a message), check whether anything that could be running is idle while work waits. If no device or simulator run is going on the laptop, no front-of-queue review is running, and work is queued, start the next piece yourself: a device test slot, a review of the batch at the front, or the build of the next batch. Do not wait to be asked. Fill an idle test machine by building the next batch, or with short single-file checks, never with the whole test groups of single drafts (lesson 3): a busy machine is not a draining queue. If a peer or remote runner you depend on is the idle one, check what you last promised it before you call it stalled.
 
 **Why.** A coordinator that only reacts to events leaves slots empty between them. In one session the owner had to ask "is this laptop running any test?" while work was queued and nothing was running. In the same session a remote runner sat idle for about 4 hours because the coordinator never sent a go-ahead it had promised.
 

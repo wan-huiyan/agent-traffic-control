@@ -152,8 +152,6 @@ this audit is not the right priority surface.
 
 ## References
 
-- Sister skill `gh-squash-merge-closes-only-one-issue` v1.0.0 — different
-  failure mode (multi-issue keyword binding on one PR).
 - Sister skill `stacked-pr-base-branch-deletion-auto-closes-dependent`
   v1.0.0 — different auto-close trap (stacked PR base deletion side-effect).
 - GitHub docs on linking PRs to issues:

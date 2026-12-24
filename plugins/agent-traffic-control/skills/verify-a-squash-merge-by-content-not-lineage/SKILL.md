@@ -208,7 +208,7 @@ clean `git checkout main && git pull` before creating new branches.
 - The bug is never `is-ancestor` itself; it reports commit-graph reachability, not content.
 - Distinct from `git-add-all-sweeps-untracked-artifacts-into-commit`: a real staging mistake
   visible in `git status` or the PR diff before merge. Here the PR was clean all along.
-- `gh-squash-merge-closes-only-one-issue`: another squash surprise (only one `Closes #N` closes).
+- Another squash surprise: `Closes #1, #2` closes only the first issue. Write the keyword before each.
 - `byte-identical-sha-gate-as-refactor-safety-net`: the block-hash proof in more depth.
 - `pre-merge-client-variant-regression-audit` uses byte-identical hashes for the same reason.
 

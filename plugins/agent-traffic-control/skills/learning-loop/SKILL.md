@@ -26,8 +26,12 @@ Record the correction as incorporated and checked, rejected with evidence, or pe
 
 For an authorized memory audit, read [memory-hygiene integration](references/memory-hygiene.md) and the installed audit skill's own instructions. The integration is optional. For multiple research lanes, use [Research Garden](../research-lane-coordinator/SKILL.md); for shared worktrees and PRs, use the applicable traffic-control procedure. Do not load these other workflows just because this skill mentions them.
 
-## Reference-only siblings
+## When the same mistake comes back
 
-Open with Read when one matches:
-- [`lesson-that-recurs-after-being-written-becomes-a-check`](../lesson-that-recurs-after-being-written-becomes-a-check/SKILL.md): a lesson already written down was broken again; turn a mechanical rule into a hook or check.
-- [`guard-refuses-a-step-hand-it-to-the-person`](../guard-refuses-a-step-hand-it-to-the-person/SKILL.md): such a check refuses a step the user asked for; hand them the step, never route around it.
+A rule already written down and broken again does not need more words. If a program can decide it,
+make it a hook or CI check whose refusal message names the rule and the one allowed way through, let
+it refuse when it cannot read its inputs, and then put the old mistake back and watch it refuse.
+
+When such a check refuses a step the user asked for, do not reach the same result another way. Say
+which check refused what, and give the person the exact command.
+

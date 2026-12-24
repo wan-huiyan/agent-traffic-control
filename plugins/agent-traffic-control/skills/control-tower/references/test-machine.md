@@ -34,7 +34,7 @@ If more open than merge, the queue grows no matter how hard anyone works. Say so
 grep -c "<old head sha>" <queue file>   # expect 0 after the rewrite
 ```
 
-A loop that opened the queue file once may never see an in-place edit. Read `running-job-queue-ignores-in-place-edits` before you edit a live queue. For a shared list that several writers append to, `shared-mutable-index-rmw-race-use-marker-blob-per-item` shows why one marker per item beats one list that everybody rewrites.
+A loop that opened the queue file once may never see an in-place edit. Only append to a live queue; to change anything else, stop the loop and rebuild the queue from the runner's own log. For a shared list that several writers add to, one marker file per item beats one list that everybody rewrites.
 
 <a id="lesson-3"></a>
 
@@ -78,7 +78,7 @@ def admit(jobs, reason=""):                    # call before every write to the 
     with LOG.open("a") as f: f.write(f"{time.strftime('%FT%TZ', time.gmtime())} {lone(jobs)} {reason.strip()}\n")
 ```
 
-Give the tool a `lone` command that runs `lone()` over the live queue, and run it in the regular check (lesson 58). It lists what was queued before the gate existed or got in another way. See `lesson-that-recurs-after-being-written-becomes-a-check`.
+Give the tool a `lone` command that runs `lone()` over the live queue, and run it in the regular check (lesson 58). It lists what was queued before the gate existed or got in another way.
 
 <a id="lesson-19"></a>
 

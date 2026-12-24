@@ -94,7 +94,7 @@ zero regression risk.
   by refusing to start a leg while a peer's is running.
 - **Read each failure's first message before the comparison.** A UI or device test that failed in
   its own setup, before the app launched, says nothing about your change at all. Fix the run first,
-  then compare. See `ui-test-fails-in-setup-before-launch-is-not-a-regression`.
+  then compare. See [failures that never ran your change](#failures-that-never-ran-your-change).
 - See also: `superpowers:using-git-worktrees` (worktree mechanics), `dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit`.
 
 ## Failures that never ran your change

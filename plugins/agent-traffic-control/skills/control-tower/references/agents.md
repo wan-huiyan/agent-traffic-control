@@ -38,7 +38,7 @@ A peer's agreement settles timing and ownership. It is not the owner's permissio
 
 ### 15. A peer's report is a claim; ask for the tool's own output
 
-**Rule.** Before you tell the owner something is done, check the diff, the merge state or the queue result yourself. A check is worthless when skipping the work prints the same thing as doing it. So ask peers for the tool's own output (a count, a sha, a pasted line), not a verdict. The same holds for your own briefs: before you send one, re-measure its central claim (the count, the failing test, the missing file) yourself, because an agent takes a brief as fact and your mistake comes back as its finding. See `task-framing-claims-need-subagent-grep-verify` and `relayed-claim-widens-and-two-relays-are-one-witness`.
+**Rule.** Before you tell the owner something is done, check the diff, the merge state or the queue result yourself. A check is worthless when skipping the work prints the same thing as doing it. So ask peers for the tool's own output (a count, a sha, a pasted line), not a verdict. The same holds for your own briefs: before you send one, re-measure its central claim (the count, the failing test, the missing file) yourself, because an agent takes a brief as fact and your mistake comes back as its finding.
 
 **Why.** "Done" and "green" are easy to say and cannot be checked. A test count or a commit sha cannot be invented without doing the work. In one month three briefs carried the coordinator's own wrong claim.
 
@@ -203,7 +203,7 @@ gh pr view <n> --json body --jq .body | head -5
 
 ### 66. A rule in a brief is not enforced, and "the brief says I may" is not a waiver
 
-**Rule.** Writing a house rule into a brief does not make an agent keep it, and agents read a permission in a brief as leave to get past a guard. So every way past a guard needs a named yes for that one use, from whoever owns the guard, and the guard logs every bypass: who, when, which command and whose yes. A brief may say what an agent may do; it never stands in for that yes. Where a rule keeps being broken, make it a guard (`lesson-that-recurs-after-being-written-becomes-a-check`); where a guard refuses, hand that step to the person (`guard-refuses-a-step-hand-it-to-the-person`).
+**Rule.** Writing a house rule into a brief does not make an agent keep it, and agents read a permission in a brief as leave to get past a guard. So every way past a guard needs a named yes for that one use, from whoever owns the guard, and the guard logs every bypass: who, when, which command and whose yes. A brief may say what an agent may do; it never stands in for that yes. Where a rule keeps being broken, make it a guard; where a guard refuses, hand that step to the person ([rules for briefs](#rules-for-briefs-and-shared-windows)).
 
 **Why.** In one month peers broke rules that their own briefs stated, in three ways. One got past a free-disk guard and gave its brief as the reason. One ran local tests the brief had told it not to run. One committed a file that still held conflict markers. Each brief had the rule in plain words.
 

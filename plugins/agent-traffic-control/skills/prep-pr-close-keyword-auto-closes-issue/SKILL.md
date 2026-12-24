@@ -14,7 +14,7 @@ description: |
   a docs-only PR (only `docs/handoffs/`, `docs/plans/`, `docs/decisions/`,
   or `docs/specs/` paths changed), (4) a fresh session is asked to execute
   an issue that already shows as CLOSED. Different from
-  `gh-squash-merge-closes-only-one-issue` (THERE: one of many issues closed
+  the one-keyword-one-issue case (THERE: one of many issues closed
   on merge; HERE: an issue closed correctly per its keyword but at the wrong
   TIME — during prep, not during implementation). Includes a paste-ready
   diagnostic snippet, a reopen-comment template, an audit recipe for scanning
@@ -46,8 +46,8 @@ first_step: "Reopen the issue and remove closing keywords from planning pull req
 - An issue closed despite "does not close", or after a partial implementation.
 - You want to scan a repo for issues closed this way.
 
-Not for: a PR that really implements the issue, or several issues named and only some closed
-(`gh-squash-merge-closes-only-one-issue`).
+Not for: a PR that really implements the issue. Several issues named and only the first closed is
+the one-keyword-one-issue case in [the check](#the-check).
 
 ## The rule
 

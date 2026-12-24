@@ -113,18 +113,15 @@ before you act.
 - The dead session's worktree branch + uncommitted WIP may be reconcilable onto current main
   (stash → checkout main → branch → pop) if its base has moved since.
 - See also: `playwright-screenshot-hangs-on-infinite-animation` (a common session-killer),
-  `claude-code-session-shipped-and-agent-labels-from-transcript` (extraction mechanics), `handoff-prompt-stale-user-hint-newer-state` (the
-  related "newer state landed since the prompt" case).
+  `claude-code-session-shipped-and-agent-labels-from-transcript` (extraction mechanics).
 
 ## Related skills in this toolkit
 
 Most are hidden from the skill list (`disable-model-invocation: true`), so the Skill tool
 refuses them: open the file with Read when one matches what you are looking at.
 
-- [`session-handoff-detect-prior-orphan-pr`](../session-handoff-detect-prior-orphan-pr/SKILL.md) — a previous handoff run already left a branch, PR or worktree behind — find it before opening a duplicate
 - [`synthetic-id-collision-rebase`](../synthetic-id-collision-rebase/SKILL.md) — two sessions picked the same handoff number because each only sees what merged on its own branch
 - [`verify-live-prod-before-shipping-superseded-fix`](../verify-live-prod-before-shipping-superseded-fix/SKILL.md) — a parallel session already shipped a different fix to the same live artefact while you were building yours
-- [`durable-script-copy-still-imports-the-session-scratchpad`](../durable-script-copy-still-imports-the-session-scratchpad/SKILL.md) — the dead session's script you are about to re-run was copied somewhere durable but still imports its helper from the scratchpad, so it dies with `/tmp`; and the same check applies to anything YOU save for the next session
 
 ## Also covers
 

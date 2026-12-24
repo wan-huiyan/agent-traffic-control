@@ -233,11 +233,6 @@ A cache directory named for a version is a label, not an identity.
   [`isolate-subagent-verification-from-live-worktree`](../isolate-subagent-verification-from-live-worktree/SKILL.md)
   covers a live worktree changing DURING a run. Here nothing changes: the file is
   quietly a different, older file for the whole session.
-- **Sister skill**: [`inherited-scope-doc-names-may-not-exist`](../inherited-scope-doc-names-may-not-exist/SKILL.md)
-  is the same principle for a plan or scope document from a previous session —
-  verify what an inherited artefact asserts before you dispatch on it. This skill
-  is the case where the inherited artefact is the RULES themselves, injected
-  automatically, with no moment at which you chose to trust it.
 - **It reaches every automatically-injected file**, not just `CLAUDE.md`:
   `AGENTS.md`, `GEMINI.md`, nested per-directory instruction files, and a
   plugin's or skill's installed copy under a cache directory.

@@ -210,6 +210,5 @@ current** (status flipped, PR chip filled, text not the pre-session wording).
 - `pr-conflict-from-mid-flight-merges`: when git does conflict.
 - [big-redesign-beside-other-branches.md](big-redesign-beside-other-branches.md): duplication rather than reversion, and structuring parallel work on one hot file.
 - `synthetic-id-collision-rebase`: two entries claiming one id during a rebase.
-- `shared-mutable-index-rmw-race-use-marker-blob-per-item`: the runtime version of per-entry files.
-- `worktree-outer-ls-mistaken-for-main-state`: stale local state read through `ls`.
+- `pre-dispatch-agent-isolation-parameter-not-prompt`: stale local state read through `ls`.
 - `gh-pr-merge-worktree-checkout-trap`: why checkout of `main` and `--delete-branch` fail from a worktree.

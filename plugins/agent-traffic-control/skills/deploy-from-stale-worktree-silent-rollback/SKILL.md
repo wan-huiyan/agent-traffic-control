@@ -135,11 +135,9 @@ stranded the grep returns non-zero and you stop before the build runs.
 then re-pull. The lock file is always empty (`0` bytes) — verify
 with `ls -la` that no process holds it before deleting.
 
-**Cross-reference:** the `recover-from-an-async-post-commit-hook`
-skill covers the lock-file mechanism itself (and the
-`fatal: unable to read <sha>` errors when the corruption is worse).
-This skill's variant is specifically the *silent* case where neither
-git nor the deploy script signals anything wrong.
+**Related:** a post-commit hook that works in the background can leave the same lock, or fail loudly
+with `fatal: unable to read <sha>`. This variant is the *silent* one: neither git nor the deploy
+script signals anything wrong.
 
 **Worked example (a small web service, 2026-05-27):** PR #84 merged
 a favicon at `f90b952`. The deploy worktree (long-lived `main`
@@ -420,16 +418,9 @@ good revision), then proper rebuild instructions handed back to user
 
 ## Sister skills
 
-- `recover-from-an-async-post-commit-hook` — the underlying
-  lock-file mechanism the v1.2 "silent pull" variant depends on.
-  That skill covers the LOUD case (`fatal: unable to read <sha>`
-  errors); this skill's v1.2 variant covers the SILENT case (no
-  error, pull's "Updating X..Y" line lies, deploy ships old code).
 - `gh-pr-merge-worktree-checkout-trap` — different worktree pitfall
   (gh CLI refusing to delete branch checked out in another worktree).
-- `subagent-bash-cd-wrong-worktree` — subagent context, not deploy.
-- `worktree-historical-test-replay-missing-dirs` — running historical
-  tests against a worktree missing newer dirs.
+- `pre-dispatch-agent-isolation-parameter-not-prompt` — a subagent in the wrong checkout, not a deploy.
 
 ## Changelog
 

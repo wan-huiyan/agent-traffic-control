@@ -213,15 +213,15 @@ print the raw reply; and re-read each job directly before the act.
   looks exactly like one that is still working.
 - **A correctly parsed terminal state is still not proof the work happened.**
   Everything above gets you an honest reading of what the platform says; what
-  the platform says can itself be hollow —
-  `job-reports-success-while-its-worker-was-oom-killed` is a job listed as
-  SUCCEEDED whose forked worker was killed and whose output is empty. That is
+  the platform says can itself be hollow: a job listed as
+  SUCCEEDED whose forked worker was killed and whose output is empty
+  ([below](#three-more-waits-that-mislead)). That is
   the case for Step 7: a marker the work writes last is the only signal that
   survives both a bad parse and an honest-but-hollow success.
 - [Also covers](#also-covers) asks this question of a LOCAL process list, where
   absence cannot tell finished from died, and covers a delayed check that names
-  an old run. Sister skills: `subagent-external-wait-orchestrator-takeover` is the layer above — whether
-  the polling should be happening in this session at all; `control-tower`
+  an old run. Whether
+  the polling belongs in this session at all is the layer above (see the last section). Sister skill: `control-tower`
   covers what a job loses when it is stopped before it writes anything out.
 
 ## References

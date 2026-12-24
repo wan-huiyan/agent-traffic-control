@@ -63,8 +63,8 @@ Don't use this skill when:
   (true-positive close — different problem).
 - The issue is closed but should be reopened for an unrelated reason (drift
   from spec, regression discovered later) — different cause class.
-- Multiple issues referenced in one PR and only some closed — that's
-  `gh-squash-merge-closes-only-one-issue`'s domain.
+- Multiple issues referenced in one PR and only some closed — that is
+  the one-keyword-one-issue rule: GitHub needs a closing keyword before each number.
 
 ## Solution
 
