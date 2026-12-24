@@ -171,15 +171,15 @@ For a rule: `git cat-file -e origin/main:<path>` says whether the default reader
 ```bash
 gh pr view <n> --json number,state,headRefOid,title      # per member
 # --no-track: otherwise the new branch's upstream is main
-git fetch origin && git worktree add --no-track -b <new branch> "<new folder>" origin/main \
-  && cd "<new folder>" && git merge --no-ff <member head>
+git fetch origin && git worktree add --no-track -b <new branch> "<full path of the new folder>" origin/main \
+  && cd "<full path of the new folder>" && git merge --no-ff <member head>
 # step 3, for one conflicted file
-cd "<new folder>" && f="<file>" && W=$(mktemp -d) \
+cd "<full path of the new folder>" && f="<file>" && W=$(mktemp -d) \
   && git show <old main>:"$f" > "$W/base" && git show HEAD:"$f" > "$W/current" && git show <old batch head>:"$f" > "$W/old" && {
   git merge-file -p "$W/current" "$W/base" "$W/old" > "$W/new"; n=$?
   [ "$n" -lt 128 ] && cp "$W/new" "$f"; echo "conflicts left=$n"; }      # 128 or more: not merged (a binary file, say), "$f" left alone
 # step 5: anything printed needs reading
-cd "<new folder>" || echo "COULD NOT CHECK: wrong folder"
+cd "<full path of the new folder>" || echo "COULD NOT CHECK: wrong folder"
 for c in <old main> <old batch head> origin/main HEAD; do git cat-file -e "$c^{commit}" 2>/dev/null || echo "COULD NOT CHECK: no commit $c"; done
 { git diff --no-renames --name-only -z origin/main HEAD; git diff --no-renames --name-only -z <old main> <old batch head>; } \
   | sort -zu | while IFS= read -r -d '' f; do

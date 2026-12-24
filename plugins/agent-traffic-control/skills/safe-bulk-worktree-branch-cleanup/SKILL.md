@@ -92,7 +92,7 @@ step 1 did not list as 0, read what is there and commit it on its own **salvage 
 ```bash
 git -C "<path>" status --short --ignored       # !! = ignored: removal deletes it, add -A skips it
 git -C "<path>" add -f "<file>"                # each ignored file worth keeping
-git -C "<path>" switch -c "salvage/<worktree-name>" && git -C "<path>" add -A &&
+git -C "<path>" switch -c "salvage/<worktree name, without spaces>" && git -C "<path>" add -A &&
   git -C "<path>" commit -m "chore: salvage uncommitted worktree files"
 ```
 

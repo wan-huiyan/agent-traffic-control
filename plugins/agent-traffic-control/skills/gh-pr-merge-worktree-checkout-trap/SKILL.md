@@ -21,8 +21,8 @@ description: |
   --delete-branch` fails locally (same "main is already used by worktree"
   message) BEFORE the auto-merge intent is registered server-side —
   `gh pr view N --json autoMergeRequest` returns null. Workaround: drop
-  `--delete-branch` (`gh pr merge N --auto --squash`), then `git worktree
-  remove` + `git branch -D` manually after the merge lands. The post-merge
+  `--delete-branch` (`gh pr merge N --auto --squash`), then
+  clean up with the gated block in "The check" after the merge lands. The post-merge
   variant in v1.0-1.2 succeeds the merge first then chokes on cleanup;
   this v1.3 variant chokes BEFORE the server-side enable, so verifying
   with `--json autoMergeRequest` (not just `state`) is required.
@@ -68,14 +68,17 @@ gh pr view <number> --json state,mergedAt,autoMergeRequest
 After `MERGED`, clean up in this order (the worktree holds the branch, so it goes first):
 
 ```bash
-git worktree remove .claude/worktrees/<your-feature-worktree>
+wt=".claude/worktrees/<your-feature-worktree>"
+[ -z "$(git -C "$wt" log --oneline HEAD --not --branches --tags --remotes 2>&1)" ] && git worktree remove "$wt" \
+  || echo "KEPT $wt: commits on no branch, unsaved files, or not readable"
 git fetch origin refs/pull/<n>/head \
   && git merge-base --is-ancestor <feature-branch> FETCH_HEAD \
   && git branch -D <feature-branch>          # kept if it has commits the PR never had
 git ls-remote origin refs/heads/<branch>     # the remote branch often survives the error
 ```
 
-`git worktree remove` refuses while the worktree holds uncommitted or untracked files. Save those; do
+The first check matters for a worktree on a detached HEAD: its commits are on no branch, and removing it
+loses them without a message. Put a branch on them first. `git worktree remove` refuses while the worktree holds uncommitted or untracked files. Save those; do
 not add `--force`. It does delete ignored files such as `.env`, so copy out any you need. If the branch
 is kept, `git log FETCH_HEAD..<feature-branch>` shows what never reached the PR.
 

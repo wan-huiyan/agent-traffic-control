@@ -108,7 +108,7 @@ Treat it as a principle-level finding and judge it on its merits.
 
 Verify the specifics, in a checkout of the commit that was reviewed. The grep is
 usually one line. Zero hits prove nothing until the pattern covers both quote
-styles and calls split over several lines, so read the cited lines as well:
+styles and calls split over several lines, so read the cited lines as well. The results shown are from the first case, found with narrower searches:
 
 ```bash
 # "There are 4 flash(..., 'warning') calls at lines 3174, 3230, 3251"

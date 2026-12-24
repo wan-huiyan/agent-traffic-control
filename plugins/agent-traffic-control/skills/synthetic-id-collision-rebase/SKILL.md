@@ -97,14 +97,15 @@ The cleanest path is to reset to current main and cherry-pick only the substanti
 ```bash
 git rebase --abort                                      # back out of the conflict
 git log --oneline origin/main..HEAD                     # note the ids of the commits you will replay
-git branch backup/<branch> \
+bk="backup/<branch>-$(date +%Y%m%d-%H%M%S)"   # a new name each time you run this
+git branch "$bk" && echo "backup: $bk" \
   && git reset --keep origin/main \
   && git cherry-pick <your-substantive-commit-sha>      # the actual feature/doc work
 # Now manually add the register entry under the NEW ID, regenerate derived artifacts
 # (site/index/openapi.json/etc.), commit as a fresh "tracker reroll" commit.
 ```
 
-The backup branch keeps every commit. `--keep` stops if the reset would overwrite an uncommitted edit; `--hard` would discard it. Commit such edits first.
+The backup branch keeps every commit. `--keep` stops if the reset would overwrite an uncommitted edit; `--hard` would discard it. Commit such edits first. It does not protect an ignored file that main tracks, or a staged version of a file you edited again: look at `git status --short --ignored` first, and copy or commit those.
 
 If your branch had multiple commits, cherry-pick each substantive commit, then add ONE final "tracker reroll" commit that puts the register entry under the new ID + regenerates derived artifacts.
 
@@ -122,8 +123,13 @@ git commit -m "chore(tracker): add <new-id> for <feature> (PR #N reroll)"
 ### Step 5 — Force-push and refresh the PR description
 
 ```bash
-git merge-base --is-ancestor origin/<branch> backup/<branch> \
+git merge-base --is-ancestor origin/<branch> "<backup name printed in step 3>" \
   && git push --force-with-lease origin <branch>
+```
+
+Only after the push succeeded:
+
+```bash
 # --body replaces the whole description: paste the existing text in (gh pr view <N> --json body -q .body)
 gh pr edit <N> --body "$(cat <<'EOF'
 <the existing text>
@@ -137,14 +143,15 @@ EOF
 )"
 ```
 
-`--force-with-lease` (not `--force`) refuses if another session pushed to your branch since your last fetch. A fetch in between switches that protection off, so the first line checks that your backup holds everything on the pull request. If nothing is pushed, look at `git log backup/<branch>..origin/<branch>` and cherry-pick what is there.
+`--force-with-lease` (not `--force`) refuses if another session pushed to your branch since your last fetch. A fetch in between switches that protection off, so the first line checks that your backup holds everything on the pull request. If nothing is pushed, look at `git log "<backup name>..origin/<branch>"`: commits you do not know are somebody else's, so cherry-pick them. Your own older commits there mean that you named an old backup.
 
 ### Step 6 — Verify and merge
 
 ```bash
 gh pr view <N> --json mergeable,mergeStateStatus
 # Expect: MERGEABLE / CLEAN. UNKNOWN: ask again in a few seconds
-test "$(gh pr view <N> --json mergeStateStatus -q .mergeStateStatus)" = "CLEAN" && gh pr merge <N> --squash
+test "$(gh pr view <N> --json mergeStateStatus -q .mergeStateStatus)" = "CLEAN" && gh pr merge <N> --squash \
+  || echo "NOT MERGED: read the state above"
 ```
 
 Delete the branch afterwards, with the check in [`gh-pr-merge-worktree-checkout-trap`](../gh-pr-merge-worktree-checkout-trap/SKILL.md).

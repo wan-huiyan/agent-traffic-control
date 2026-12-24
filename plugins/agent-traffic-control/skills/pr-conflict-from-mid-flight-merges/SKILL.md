@@ -56,24 +56,35 @@ the message.
 
 ## Then
 
-First run `git branch backup/<your-branch>`: it keeps every commit you have now, and the push below
-checks against it. If local HEAD holds commits the PR does not, reset to the PR's tip, but only when
-every one of them is confirmed redundant. If any of them is not, skip the reset and rebase as is.
-`--keep` stops if it would overwrite an uncommitted edit; `--hard` would discard it.
+First make a backup branch. It keeps every commit you have now, and the push below checks against it.
+It needs a new name each time: an old backup does not hold today's commits.
 
 ```bash
-git reset --keep origin/<your-branch>
+bk="backup/<your-branch>-$(date +%Y%m%d-%H%M%S)"; git branch "$bk" && echo "backup: $bk"
 ```
+
+If local HEAD holds commits the PR does not, reset to the PR's tip, but only when every one of them is
+confirmed redundant. If any of them is not, skip the reset and rebase as is.
+
+```bash
+[ "$(git rev-parse "<backup name printed above>")" = "$(git rev-parse HEAD)" ] \
+  && git reset --keep origin/<your-branch>
+```
+
+`--keep` stops if it would overwrite an uncommitted edit; `--hard` would discard it. It does not protect an
+ignored file that the other commit tracks, or a staged version of a file you edited again: look at
+`git status --short --ignored` first, and copy or commit those.
 
 Then rebase and push:
 
 ```bash
 git rebase origin/main
-git merge-base --is-ancestor origin/<your-branch> backup/<your-branch> \
-  && git push --force-with-lease origin <your-branch>     # never --force; no push means the PR has commits you lack
+git merge-base --is-ancestor origin/<your-branch> "<backup name printed above>" \
+  && git push --force-with-lease origin <your-branch>     # never --force
 gh pr view <PR#> --json mergeable,mergeStateStatus   # MERGEABLE, CLEAN
 ```
 
+- No push: the PR has commits you lack, or that is not today's backup.
 - `warning: skipped previously applied commit <sha>` is expected: that change is already on main.
   Do not use `--reapply-cherry-picks` unless you have checked the two really differ.
 - Far more commits replaying than you expect: check the branch, and `git rebase --abort`.

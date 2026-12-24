@@ -34,18 +34,19 @@ Do not use "the merge base equals `origin/main`" as the test. It is also true fo
 
 ```bash
 git fetch origin <docs branch> && git log --oneline <docs branch>..origin/<docs branch>   # must be empty: pushes you do not have
-git branch backup/<docs branch> <docs branch> \
+bk="backup/<docs branch>-$(date +%Y%m%d-%H%M%S)"   # a new name each time you run this
+git branch "$bk" <docs branch> && echo "backup: $bk" \
   && git rebase --onto origin/main <feature branch> <docs branch>
 git log origin/main..HEAD --oneline             # all of your commits and no others; one missing? take it from the backup
 git diff --name-only origin/main...HEAD
-git merge-base --is-ancestor origin/<docs branch> backup/<docs branch> \
-  && git push --force-with-lease origin <docs branch>   # no push means the pull request has commits you lack
+git merge-base --is-ancestor origin/<docs branch> "<backup name printed above>" \
+  && git push --force-with-lease origin <docs branch>   # no push: the pull request has commits you lack, or that is not today's backup
 ```
 
 **The feature was already squash-merged.** A fresh branch is quicker. Pick the commits rather than copying whole files, which would undo newer edits on main:
 
 ```bash
-git switch -c <docs branch>-clean origin/main \
+git switch --no-track -c <docs branch>-clean origin/main \
   && git cherry-pick <each docs commit, oldest first> \
   && git push -u origin <docs branch>-clean \
   && gh pr close <n> --comment "Closing: this branch was cut from the feature's old tip. Reopening clean."
@@ -58,8 +59,8 @@ Then run the check again, and correct the pull request's description if it liste
 Name the base every time:
 
 ```bash
-git checkout -b docs/handoff origin/main
-git worktree add /absolute/path/docs-handoff -b docs/handoff origin/main
+git checkout --no-track -b docs/handoff origin/main     # --no-track: otherwise a plain push may go to main
+git worktree add --no-track -b docs/handoff /absolute/path/docs-handoff origin/main
 ```
 
 ## Example

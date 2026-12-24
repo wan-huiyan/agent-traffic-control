@@ -50,7 +50,7 @@ offending diff and later edits first, and recover only what is missing into curr
 
 ```sh
 git fetch origin main -q
-git worktree add .claude/worktrees/recover-A-after-B -b fix/recover-A-after-B origin/main \
+git worktree add --no-track -b fix/recover-A-after-B .claude/worktrees/recover-A-after-B origin/main \
   && cd .claude/worktrees/recover-A-after-B      # stay here: the checkouts below overwrite files
 git diff <pre-A-base>..<PR-A-merge-commit> -- path/to/affected.html   # A's intended edits
 ```

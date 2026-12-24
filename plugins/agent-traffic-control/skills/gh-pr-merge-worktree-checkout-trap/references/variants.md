@@ -93,8 +93,9 @@ read main's files, use a worktree that holds no branch
 That worktree's `git` is the one `gh` will succeed in checking out into.
 
 **Option C — Use `gh api PUT` directly** (Step 1b above) instead of `gh pr
-merge` whenever you're in a long-lived worktree session. Two-liner, no
-local checkout side-effect, no verify-after needed.
+merge` whenever you're in a long-lived worktree session. It has no local
+checkout side-effect. Still read `state` afterwards: the first line does
+nothing unless the pull request reads `CLEAN`.
 
 Most users won't bother with prevention — the post-failure `gh pr view`
 verification is two seconds and the merge already worked.
@@ -142,8 +143,8 @@ root cause (the same long-lived worktree was still on main).
 ## Notes
 
 - The branch switch belongs to `--delete-branch`: without it, `gh pr merge` does no
-  local branch step (read in the source of `gh` 2.63.2). The remote deletion does seem to
-  fail silently too when the local checkout fails, so delete the remote branch
+  local branch step (read in the source of `gh` 2.63.2). In that version a failed local
+  step also means the remote branch is never deleted, so delete the remote branch
   afterwards with the gated command in [../SKILL.md](../SKILL.md#the-check).
 - **WARNING — stacked-PR consequence of the API delete workaround:** if the
   branch you are deleting is the `base` of an open dependent stacked PR
@@ -189,7 +190,9 @@ root cause (the same long-lived worktree was still on main).
   ```bash
   git fetch origin
   git pull --ff-only                            # sync main locally
-  git worktree remove ../<feature-worktree>     # release the branch
+  wt="../<feature-worktree>"                    # release the branch, unless it holds commits on no branch
+  [ -z "$(git -C "$wt" log --oneline HEAD --not --branches --tags --remotes 2>&1)" ] && git worktree remove "$wt" \
+    || echo "KEPT $wt: commits on no branch, unsaved files, or not readable"
   git fetch origin refs/pull/<n>/head \
     && git merge-base --is-ancestor <feature-branch> FETCH_HEAD \
     && git branch -D <feature-branch>           # kept if it has commits the PR never had
@@ -221,7 +224,8 @@ root cause (the same long-lived worktree was still on main).
   # then verify
   gh pr view 88 --json autoMergeRequest,state
   ```
-  Auto-merge enables; when checks pass the PR merges. Once `state` reads
+  (Seen in May 2026. The source of `gh` 2.63.2 skips the local step when auto-merge is on, so a newer
+  `gh` may not do this.) Auto-merge enables; when checks pass the PR merges. Once `state` reads
   `MERGED`, and not before, delete the worktree and branches with the gated
   blocks in [../SKILL.md](../SKILL.md#the-check).
   Diagnostic difference from v1.0-1.2: with the post-merge variant,

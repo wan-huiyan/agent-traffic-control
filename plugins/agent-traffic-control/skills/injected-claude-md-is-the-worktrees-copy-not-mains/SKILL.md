@@ -115,7 +115,8 @@ The third line is the one that tells you whether a rewrite happened and when.
 ### Step 2 — Compare against what you were injected
 
 ```bash
-git show origin/main:CLAUDE.md | cmp -s - CLAUDE.md && echo "SAME" || echo "DIFFERENT"
+git show origin/main:CLAUDE.md | cmp - "$(git rev-parse --show-toplevel)/CLAUDE.md" && echo "SAME" \
+  || echo "DIFFERENT, or could not read: see the line above"
 ```
 
 DIFFERENT means your copy is not the live file, even when the two sizes agree.

@@ -78,17 +78,17 @@ A check your repo keeps red on drafts is no exception: while it is red, no test 
 git fetch origin
 git merge-tree --write-tree --name-only origin/main <follow-up head>; echo "exit=$?"
 # only on exit=1. It stops if another branch is checked out, the tree is dirty, your copy differs from the forge's, or <old base head> is not in the branch
-b=<follow-up branch>; old=<old base head>
+b=<follow-up branch>; old=<old base head>; bk="backup/$b-$(date +%Y%m%d-%H%M%S)"
 [ "$(git branch --show-current)" = "$b" ] && [ -z "$(git status --porcelain)" ] && [ "$(git rev-parse "$b")" = "$(git rev-parse "origin/$b")" ] \
-  && git merge-base --is-ancestor "$old" "$b" && git branch "backup/$b" "$b" \
-  && git rebase --onto origin/main "$old" "$b"   # carries over only the follow-up's own commits
-git range-diff "$old..backup/$b" "origin/main..$b"
+  && git merge-base --is-ancestor "$old" "$b" && git branch "$bk" "$b" && echo "backup: $bk" \
+  && git rebase --onto origin/main "$old" "$b" \
+  && git range-diff "$old..$bk" "origin/main..$b"   # carries over only the follow-up's own commits
 ```
 
-Read the last output: no commit may be missing. Only then push, which is refused if anyone pushed since the backup:
+If the rebase stops on a conflict, settle it, run `git rebase --continue`, and then the `git range-diff` line with the backup name it printed. Read its output: no commit may be missing. Only then push, which is refused if anyone pushed since the backup:
 
 ```bash
-b=<follow-up branch>; git push --force-with-lease="${b}:backup/$b" origin "$b"
+b=<follow-up branch>; bk=<backup name printed above>; git push --force-with-lease="${b}:$bk" origin "$b"
 ```
 
 See `stacked-pr-base-branch-deletion-auto-closes-dependent` for reviewing the stack while it is still stacked, and `pr-conflict-from-mid-flight-merges` for working out which commits are already on main under a different sha.

@@ -118,7 +118,7 @@ done
 `git status` says "Your branch and 'origin/main' have diverged", or a commit sits in `git log origin/main..<branch>` that you expected on main. A squash merge or rebase gives the same content a new sha, so ask about content before any `git reset --hard`:
 
 ```sh
-git switch -c probe/empty-pick origin/main && git cherry-pick <sha>
+git switch --no-track -c probe/empty-pick origin/main && git cherry-pick <sha>
 ```
 
 | After it | Meaning |
@@ -127,7 +127,7 @@ git switch -c probe/empty-pick origin/main && git cherry-pick <sha>
 | `nothing to commit, working tree clean`, with "all conflicts fixed: run "git cherry-pick --continue"" | an empty pick: the content is already on main. `git cherry-pick --abort`, then the local commit can go |
 | a real conflict | partly there: read it and settle it by hand |
 
-Confirm on the files themselves (`git show <sha> --stat`, then search main for a distinctive line). Remove the probe with `git switch - && git branch -D probe/empty-pick` (after a conflict, run `git cherry-pick --abort` first). If the leftover is your local `main`, `git branch -f main origin/main` puts it right, but it drops every commit that `git log origin/main..main` lists, so check each of them first. It works only when no worktree has `main` checked out (`git worktree list | grep '\[main\]'`).
+Confirm on the files themselves (`git show <sha> --stat`, then search main for a distinctive line). Remove the probe with `git switch - && git branch -D probe/empty-pick` (after a conflict, run `git cherry-pick --abort` first; if you started on a detached HEAD, use `git switch --detach -`). If the leftover is your local `main`, `git branch -f main origin/main` puts it right, but it drops every commit that `git log origin/main..main` lists, so check each of them first. It works only when no worktree has `main` checked out (`git worktree list | grep '\[main\]'`).
 
 ## Verification
 

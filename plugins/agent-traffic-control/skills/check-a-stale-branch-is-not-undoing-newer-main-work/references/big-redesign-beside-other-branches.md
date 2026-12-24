@@ -9,7 +9,7 @@ Auditing main is not enough. A long-running branch (a client variant, a release,
 ```bash
 git fetch origin
 set -- <planned file 1> <planned file 2>
-git ls-files --error-unmatch -- "$@" > /dev/null               # an error is a mistyped path, which would count as 0
+for p in "$@"; do git cat-file -e "origin/main:$p" 2>/dev/null || echo "NOT ON MAIN: $p"; done   # from the repo root; a mistyped path would count as 0
 git branch -r --no-merged origin/main --format='%(refname:short)' | while read -r b; do
   n=$(git rev-list --count "origin/main..$b" -- "$@") || { echo "COULD NOT READ $b"; continue; }
   [ "$n" -gt 0 ] && echo "$n commits touch planned files: $b (last: $(git log -1 --format=%ar "$b"))"

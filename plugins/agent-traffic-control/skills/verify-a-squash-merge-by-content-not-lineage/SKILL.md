@@ -168,8 +168,9 @@ Move every file git names into a new backup folder instead of deleting it:
 ```bash
 cd "$(git rev-parse --show-toplevel)" && git fetch origin --quiet
 bak=$(mktemp -d) && echo "backups in: $bak"
-# use the command that was blocked: this one, or git merge --ff-only origin/main
-git checkout main 2>&1 | sed -n "s/^$(printf '\t')//p" | while IFS= read -r f; do
+# use the command that was blocked: this one, or git merge --no-overwrite-ignore --ff-only origin/main
+# --no-overwrite-ignore: without it git replaces an ignored file that main tracks, and does not say so
+git checkout --no-overwrite-ignore main 2>&1 | sed -n "s/^$(printf '\t')//p" | while IFS= read -r f; do
   if git ls-files --error-unmatch -- "$f" >/dev/null 2>&1; then
     echo "TRACKED, has your uncommitted edits, left alone: $f"; continue
   fi
@@ -177,7 +178,7 @@ git checkout main 2>&1 | sed -n "s/^$(printf '\t')//p" | while IFS= read -r f; d
   else echo "DIFFERS, has content of its own: $f"; fi
   mkdir -p "$bak/$(dirname "$f")" && mv "$f" "$bak/$f"
 done
-git checkout main && git merge --ff-only origin/main
+git checkout --no-overwrite-ignore main && git merge --no-overwrite-ignore --ff-only origin/main
 ```
 
 Commit any file listed as TRACKED on its own branch, then repeat; each run prints a new folder. Read
@@ -185,8 +186,9 @@ each file that DIFFERS with `git diff --no-index "<folder printed by that run>/<
 move what you keep out of that folder, which is temporary.
 
 The last resort, with `main` checked out, is `git reset --hard origin/main`. It throws away uncommitted
-edits, unpushed commits and untracked files that also exist on `main`. Run it only if, after
-`git fetch origin`, both `git status --porcelain` and `git log --oneline origin/main..main` print nothing.
+edits, unpushed commits, and untracked or ignored files that also exist on `main`. Run it only if, after
+`git fetch origin`, both `git status --porcelain --ignored` and `git log --oneline origin/main..main` print nothing. For
+an ignored file (`!!`), `git cat-file -e "origin/main:<path>"` succeeding means `main` has it too: copy yours out first.
 
 **Prevention:** clean generated files before switching branches (`git clean -nd path/to/results/` lists
 them, `-fd` deletes them for good); use a separate worktree per parallel task; after a squash lands,
@@ -244,7 +246,8 @@ git cherry-pick <missing-1> <missing-2>               # oldest first, each by na
 git diff origin/main...HEAD --stat                    # only the missing work
 ```
 
-Do not use `git rebase --onto` across a squash: it has dropped the new commit without an error.
+Do not use `git rebase --onto` across a squash without a backup branch and a `git range-diff` ([control-tower,
+lesson 24](../control-tower/references/landing.md#lesson-24)): it has dropped the new commit without an error.
 Details and recovery: [references/work-that-missed-the-squash.md](references/work-that-missed-the-squash.md).
 
 ### Before every merge
