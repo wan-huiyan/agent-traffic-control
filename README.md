@@ -22,6 +22,7 @@ CLAIMED: issue #7 belongs to session session-9c2e. Go ahead.
 
 $ claim.py claim 7                  # in session-a1f3, same GitHub login, at the same time
 STOP: do not start work on issue #7. Session session-9c2e claimed it first.
+[...]
 (exit code 3)
 ```
 

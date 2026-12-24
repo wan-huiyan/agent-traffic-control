@@ -2,7 +2,7 @@
 """leg-guard — refuse to start a heavy local test leg while a peer's is running.
 
 A PreToolUse hook on Bash. It exists because the advisory rule did not work:
-a note now in archive/parallel-gate-legs-killed-for-memory-count-cannot-see-ram has said
+a note now merged into the control-tower skill has said
 "test for ZERO, not for under N" and "put the guard inside the command that
 starts the leg" since 2026-09-17, and on 2026-09-22 four sessions ran the same
 pytest suite concurrently on one laptop anyway, at load average 14. One of those
