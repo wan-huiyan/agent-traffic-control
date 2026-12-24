@@ -17,7 +17,7 @@ Different counts: this is it. Same counts: look for a real cache instead.
 
 ## A local dev server keeps serving the old page
 
-You edited a template in worktree B and the server runs in worktree A. The page comes back byte for byte the same. This happens with any server that watches files, not only Flask.
+You edited a template in worktree B and the server runs in worktree A. The page comes back byte-identical, and `touch app.py` or clearing a template cache does not help. This happens with any server that watches files, not only Flask.
 
 ```bash
 pid=$(lsof -tiTCP:<port> -sTCP:LISTEN | head -1); lsof -a -p "$pid" -d cwd     # which folder does the server run in?

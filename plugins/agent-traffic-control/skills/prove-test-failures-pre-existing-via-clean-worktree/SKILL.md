@@ -114,7 +114,7 @@ Agents keep reporting the same number of "pre-existing" test failures, task afte
 calls a failure "critical, introduced by this PR". Both can be wrong for the same reason: nobody compared
 with `main`.
 
-- **"Verified on a clean tree with `git stash`" proves nothing.** The stash holds only uncommitted edits.
+- **"Verified on a clean tree with `git stash`" proves nothing.** The stash holds only uncommitted edits: with your work committed, `git stash` says `No local changes to save` and the same failures are still there.
   If the change that broke the test is already committed on the branch, the "clean" tree still has it.
 - **"The PR updated X but forgot the test" is a guess** if the agent read only the current files. An
   earlier pull request may have changed X.

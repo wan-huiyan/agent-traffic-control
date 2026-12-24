@@ -57,6 +57,8 @@ help.
 
 ## Calls without content: a rate limit
 
+In the transcript the agent called StructuredOutput with empty input, many times over.
+
 Seen with agents that had read a lot of code: 50 to 90 empty calls each, while a light agent in the same
 run was fine. Send the failed ones again as plain agents that return labelled text, without a schema, in
 batches of at most 5. In the prompt of any agent with a schema: "Finish the investigation first. Then
@@ -65,6 +67,9 @@ make exactly one StructuredOutput call with every required field filled."
 15 or more calls with none filled means the agent is stuck; stop waiting for it.
 
 ## One agent took the whole run down
+
+A run that dies at once with `TypeError: undefined is not an object` or `args.map is not a function`
+was probably given `args` as a JSON string. Pass a real array or object.
 
 Inside `parallel()` and `pipeline()` an agent that throws becomes `null`. A bare `await agent(...)`, often
 the last "critic" or "summary" step, ends the run and hides the work of all the others. Guard it:

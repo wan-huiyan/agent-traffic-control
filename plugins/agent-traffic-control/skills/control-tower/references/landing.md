@@ -208,7 +208,7 @@ Production's commit must be main's head or contain the change. A deploy log that
 
 ### 75. To hold a pull request, make it a draft
 
-**Rule.** Switching auto-merge off does not hold a pull request while the agent that opened it is alive. Arming is a step in that agent's brief, so it arms it again within minutes. Convert it to a draft: GitHub refuses to merge a draft, whichever agent you missed. If it must stay ready for review, the order is: stop the agent and confirm it stopped, disarm, read the state back, then read it again at least five minutes later. The same goes for any state an agent sets (a label, an assignee): stop the setter first.
+**Rule.** Switching auto-merge off does not hold a pull request while the agent that opened it is alive. Arming is a step in that agent's brief, so it arms it again within minutes. Convert it to a draft: GitHub refuses to merge a draft (`Pull Request is still a draft`), whichever agent you missed. If it must stay ready for review, the order is: stop the agent and confirm it stopped, disarm, read the state back, then read it again at least five minutes later. The same goes for any state an agent sets (a label, an assignee): stop the setter first.
 
 **Why.** One pull request was disarmed twice in one run and merged both times. The second try failed like the first, because timing was never the cause. A draft is not proof against an agent told to mark pull requests ready, so stop that agent too.
 

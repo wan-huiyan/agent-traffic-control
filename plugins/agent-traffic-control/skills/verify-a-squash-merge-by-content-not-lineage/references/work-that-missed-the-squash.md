@@ -46,6 +46,8 @@ To avoid it: check the state before each push to a pull request branch. If many 
 
 ## 3. Commits on a detached `HEAD`
 
+`git status` may say `HEAD detached at <sha>`, or the prompt may show the same.
+
 Seen in sessions that send one new agent per task into the same worktree. One agent leaves `HEAD`
 detached (`git checkout <sha>`, a cherry-pick that was stopped). The next agents commit there: `HEAD`
 moves, the branch does not. `git log` starts from `HEAD`, so every check looks right. `git push` sends
