@@ -3,8 +3,8 @@ name: verify-a-squash-merge-by-content-not-lineage
 listing_tier: name-led
 description: |
   After a squash merge git says your work is missing, refuses `branch -d`, or reports untracked files, although the change may well have landed.
-version: 1.0.0
-date: 2026-11-22
+version: 1.1.0
+date: 2026-12-24
 author: wan-huiyan
 symptom_area: git
 symptom: "After a squash merge: `git branch -d` refuses the branch, `git merge-base --is-ancestor` says it is missing, or `untracked working tree files would be overwritten`."
@@ -17,10 +17,10 @@ gh-pr-merge-squash-stdout-shows-sibling-files-as-created, git-pull-after-squash-
 
 ## When to reach for this
 
-After a squash merge, git reports something alarming about work that did land. Use when `git merge-base --is-ancestor <sha> main` says MISSING though the content checks pass, `gh pr merge --squash` prints far more files or `create mode` lines than your PR touched, `git pull` or `git checkout main` fails with "untracked working tree files would be overwritten", or `git branch -d` refuses a merged branch. Not for work that truly missed the squash.
+After a squash merge, git reports something alarming about work that did land. Use when `git merge-base --is-ancestor <sha> main` says MISSING though the content checks pass, `gh pr merge --squash` prints far more files or `create mode` lines than your PR touched, `git pull` or `git checkout main` fails with "untracked working tree files would be overwritten", or `git branch -d` refuses a merged branch. If the work truly missed the squash, see "Also covers" at the end.
 
-If the content check shows the work is **not** on `main`, read
-[`reland-work-that-missed-a-squash-merge`](../reland-work-that-missed-a-squash-merge/SKILL.md).
+If the content check shows the work is **not** on `main`, go to
+[Also covers](#also-covers).
 
 ## Problem
 
@@ -109,8 +109,8 @@ Blind `rm`, `git clean -fd` or `reset --hard` destroys that silently.
   ```
 
   With two parents, `is-ancestor` should work: suspect a wrong SHA or a stale target ref instead.
-- Not this skill: work that genuinely is not in the squash commit (edits never committed, commits
-  pushed after the merge). That is `reland-work-that-missed-a-squash-merge`.
+- Work that genuinely is not in the squash commit (edits never committed, commits pushed after the
+  merge, commits the branch never held) is a different problem: see [Also covers](#also-covers).
 
 ## Solution
 
@@ -218,3 +218,41 @@ clean `git checkout main && git pull` before creating new branches.
   content equivalence).
 - GitHub, about merge methods: https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/about-merge-methods-on-github
   ("the commits on the head branch are not preserved in the history").
+
+## Also covers
+
+Also covers: reland-work-that-missed-a-squash-merge, subagent-driven-branch-ref-froze-stranded-commits.
+
+### The work really is missing from `main`
+
+A squash merge takes what was on the pushed branch at that moment. A fixed bug is back after the merge,
+or the squash commit holds only your first commit; or the pull request merged, but whole files or later
+commits are missing from `main`. Find out which of these it is:
+
+| Look | It means |
+|---|---|
+| `git status --short` lists files you fixed during review | the edits were never committed |
+| the branch has commits after the last one in `gh pr view <n> --json commits -q '.commits[].oid'` | they were pushed, or written, after the merge |
+| `git rev-parse HEAD` and `git rev-parse <branch>` differ | commits were made on a detached `HEAD`; the branch, and so the push, never had them |
+
+Then re-land it. Never build on the merged branch:
+
+```bash
+git fetch origin
+git switch -c <topic>-followup origin/main            # uncommitted edits come along if they do not clash
+git cherry-pick <missing-1> <missing-2>               # oldest first, each by name
+git diff origin/main...HEAD --stat                    # only the missing work
+```
+
+Do not use `git rebase --onto` across a squash: it has dropped the new commit without an error.
+Details and recovery: [references/work-that-missed-the-squash.md](references/work-that-missed-the-squash.md).
+
+### Before every merge
+
+```bash
+git status --short                                                   # nothing you meant to ship
+git rev-parse HEAD <branch> origin/<branch>                          # after a fetch: one commit, three times
+gh pr view <n> --json state,changedFiles                             # still OPEN, and the size you expect
+```
+
+If the three commits differ, stop and push the right one first.
