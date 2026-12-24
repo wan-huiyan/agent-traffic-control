@@ -57,7 +57,7 @@ git merge-base --is-ancestor origin/main <job commit> || echo "stale: <job commi
 **How to check.**
 
 ```bash
-gh pr checks <n>   # no line may say pending, and none may say fail
+gh pr checks <n>   # no line may say pending, and none may say fail, except a check red by design (ci.md, lesson 71)
 gh api repos/<owner>/<repo>/branches/main/protection --jq '.required_status_checks.contexts'   # empty or an error means nothing is required
 ```
 
@@ -97,11 +97,23 @@ gh pr close <member> --comment "Landed inside batch #<batch>, squash commit <sha
 
 If the first or second check fails, or the member gained commits after the batch merged, leave it open and say why: that work did not land.
 
+**When the batch branch is gone, or somebody else built it,** compare content. The batch's subject lists what was put in when it was built, and a member that kept committing afterwards is still named. "All its commits are older than the merge" proves nothing, and after a squash neither does a failed ancestry test. In one case a named member still had 261 added and 257 removed lines that never landed.
+
+```bash
+B=$(git merge-base origin/main <member head>)
+git diff --name-only "$B" <member head> | while IFS= read -r f; do
+  [ "$(git rev-parse -q --verify <member head>:"$f")" = "$(git rev-parse -q --verify origin/main:"$f")" ] && echo "SAME      $f" || echo "DIFFERENT $f"
+done
+git show origin/main:<shared list file> | grep -c '<the member's own row id>'
+```
+
+One difference is expected: the file every member appends to (tracker, changelog, index). Look for the member's own rows there instead. Work out which file that is from this batch, not from memory. Any other `DIFFERENT` file: read its diff before you close anything, because later work on main can also explain it. If work is stranded, rebase the member on main and land it alone. Run the check once on a member you know landed, so you have seen it say yes. To prevent it, freeze members before the batch is built, or write each member's head sha in the batch's description.
+
 <a id="lesson-38"></a>
 
 ### 38. Land nothing while another batch's test run is in flight
 
-**Rule.** While any batch has a test run in flight on the shared machine, land nothing that changes a file that batch touches. When every batch edits one shared file (a tracker, a changelog, a policy page), that means nothing lands at all. Other ready work either waits its turn or is folded into the in-flight batch before its run starts. Before each landing, trial-merge the candidate against main and compare its files with the files of every in-flight batch. An armed auto-merge on another pull request is also a landing: disarm it while a front batch runs. Enforce the rule with a pre-tool hook that keeps a registry of in-flight runs (a run is registered automatically when it is requested, and removed when its result is read) and blocks merge commands whose files overlap. The hook's only way past is a skip that needs a written reason.
+**Rule.** While any batch has a test run in flight on the shared machine, land nothing that changes a file that batch touches. When every batch edits one shared file (a tracker, a changelog, a policy page), that means nothing lands at all. Other ready work either waits its turn or is folded into the in-flight batch before its run starts. Before each landing, trial-merge the candidate against main and compare its files with the files of every in-flight batch. An armed auto-merge on another pull request is also a landing: hold it while a front batch runs, as a draft (lesson 75). Enforce the rule with a pre-tool hook that keeps a registry of in-flight runs (a run is registered automatically when it is requested, and removed when its result is read) and blocks merge commands whose files overlap. The hook's only way past is a skip that needs a written reason.
 
 **Why.** A pass recorded for one tree carries across a clean merge of main, but a conflict settled by hand ends that chain, and the pass no longer counts. In one session the coordinator landed a small records batch while the front batch had a 2-3 hour run on the slow remote machine. Both touched the same shared tracker file and a policy page, so the front batch hit merge conflicts, had them settled by hand, and its run was wasted and had to be redone.
 
@@ -110,10 +122,10 @@ If the first or second check fails, or the member gained commits after the batch
 ```bash
 git merge-tree --write-tree --name-only origin/main <candidate head>; echo "exit=$?"
 comm -12 <(git diff --name-only origin/main...<candidate head> | sort) <(git diff --name-only origin/main...<in-flight batch head> | sort)
-gh pr list --state open --json number,autoMergeRequest --jq '.[] | select(.autoMergeRequest != null) | .number'   # armed auto-merges to disarm
+gh pr list --state open --json number,autoMergeRequest --jq '.[] | select(.autoMergeRequest != null) | .number'   # armed auto-merges to hold
 ```
 
-Any file printed by the second command, with a run in flight, means the candidate waits. See also `test-pass-tied-to-a-tree-survives-a-clean-main-merge`.
+Any file printed by the second command, with a run in flight, means the candidate waits. Lesson 76 says when a pass survives a merge of main.
 
 <a id="lesson-39"></a>
 
@@ -188,4 +200,43 @@ git fetch origin && git rev-parse origin/main
 # then read the commit production reports: a version endpoint, or the deploy tool's current revision
 ```
 
-Production's commit must be main's head or contain the change. A deploy log that says "skipped" or "refused" is a failure, not a success. See `merged-pr-not-deployed-gate-label-missing` and `verify-live-prod-before-shipping-superseded-fix`.
+Production's commit must be main's head or contain the change. A deploy log that says "skipped" or "refused" is a failure, not a success. If the deploy run was `skipped`, a label or path filter stopped it: see [merged but not deployed](../../deploy-from-stale-worktree-silent-rollback/references/merged-but-not-deployed.md). See also `verify-live-prod-before-shipping-superseded-fix`.
+
+<a id="lesson-75"></a>
+
+### 75. To hold a pull request, make it a draft
+
+**Rule.** Switching auto-merge off does not hold a pull request while the agent that opened it is alive. Arming is a step in that agent's brief, so it arms it again within minutes. Convert it to a draft: GitHub refuses to merge a draft, whichever agent you missed. If it must stay ready for review, the order is: stop the agent and confirm it stopped, disarm, read the state back, then read it again at least five minutes later. The same goes for any state an agent sets (a label, an assignee): stop the setter first.
+
+**Why.** One pull request was disarmed twice in one run and merged both times. The second try failed like the first, because timing was never the cause. A draft is not proof against an agent told to mark pull requests ready, so stop that agent too.
+
+**How to check.**
+
+```bash
+gh pr ready <n> --undo                                        # the hold
+gh pr view <n> --json state,isDraft,autoMergeRequest,mergedAt # isDraft true
+gh pr merge <n> --disable-auto                                # the weaker form, after the agent has stopped; autoMergeRequest must then read null
+gh pr list --limit 500 --json number,isDraft,autoMergeRequest --jq '.[] | select(.autoMergeRequest != null and .isDraft == false) | .number'
+```
+
+A held list says what enforces each line: "draft", "disarmed, agent stopped 14:02, read again 14:11", or "announced only: anything may merge this". Do not hold by deleting the branch: that closes the pull request. A clean-up that deletes branches must first see that the pull request merged, or it closes your held drafts.
+
+<a id="lesson-76"></a>
+
+### 76. Main moved after a pass: probe the merge before you queue another run
+
+**Rule.** Where a recorded pass (a receipt) can stand in for a run, a merge of main that git made by itself usually keeps the pass, and a merge with any conflict ends it, even when a tool resolved the conflict correctly. Probe first and queue a new run only on a conflict, once, after main has stopped moving for this batch. When several batches wait, land the one with the longest test run first, keep shared tracker and generated files out of the later ones, and probe every waiting batch after each landing.
+
+**Why.** After one landing, two batches with passes were probed. One merged cleanly and spent nothing. The other conflicted in one tracker file and needed one new run. Without the probe, people pay for both. The check cannot see who resolved a conflict, only that git did not.
+
+**How to check.**
+
+```bash
+git fetch origin
+git merge-tree --write-tree --name-only origin/main <branch>; echo "exit=$?"    # 0 clean; 1 conflicts, files listed
+expected=$(git merge-tree --write-tree origin/main <branch> | head -1)
+git switch <branch> && git merge --no-edit origin/main
+[ "$(git rev-parse 'HEAD^{tree}')" = "$expected" ] && echo "git's own merge"
+```
+
+Do not edit, amend or squash that merge commit. Then read what your CI's own receipt check says: it decides, not this note. If a run is needed, write the conflicting file names in the pull request. Lessons 6 and 23 cover the stacked batch and the merge before queueing.

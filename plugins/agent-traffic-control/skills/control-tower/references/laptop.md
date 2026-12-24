@@ -8,7 +8,7 @@ Read this before you start, stop or watch anything on a shared laptop, and when 
 
 **Rule.** On a laptop shared with another agent family, keep hold files that say who has the slot now. Keep a written, ordered list of who goes next. When a session finishes, send a "SLOT OPEN" message to the next one on the list. Before starting anything heavy, check free memory and load, both of them. Never kill another session's run to make room.
 
-**Why.** Load can look fine while memory runs out, and a run killed for memory often leaves no error at all (`parallel-gate-legs-killed-for-memory-count-cannot-see-ram`). Without a written order, two sessions both believe it is their turn.
+**Why.** Load can look fine while memory runs out, and a run killed for memory often leaves no error at all (lesson 74). Without a written order, two sessions both believe it is their turn.
 
 **How to check.**
 
@@ -84,7 +84,7 @@ ls -lt <log directory> | head -3   # the newest file should be the one the watch
 head -c 1024 <page.html> | grep -i 'charset="\?utf-8'
 ```
 
-A `file://` link can also show another worktree's copy rather than main's: see `multi-worktree-file-url-stale-content`.
+A `file://` link can also show another worktree's copy rather than main's: see [old content from another checkout](../../deploy-from-stale-worktree-silent-rollback/references/old-content-from-another-checkout.md).
 
 <a id="lesson-27"></a>
 
@@ -164,3 +164,25 @@ df -h <data volume>; tmutil listlocalsnapshots /; pgrep -lf softwareupdate
 **Why.** A watcher per channel covers only the channel it was built for. In one month a finished result sat unnoticed for hours four times, and each fix covered only the one channel that had just been missed. A watcher that has died also looks just like a quiet channel (lesson 20).
 
 **How to check.** Run the digest and read its header: it names every channel it read and the time of the last wake. A channel it could not read shows as unknown, never as "nothing finished". Plant one finished job on one channel and see it in the next digest. See lessons 20, 27 and 39.
+
+<a id="lesson-74"></a>
+
+### 74. A test run that was killed is not red, and a process count cannot see memory
+
+**Rule.** A run that simply stops (no traceback, no summary, no exit code, perhaps the notice "stopped because the system is running low on memory") reached no verdict. Do not report it red. See what else is running, rerun it when the machine is free, and quote the recorded exit status. "At most two heavy runs" is a rule about processor time. It reads fine while memory runs out. Test for zero runs, not "under N", and read free memory, inside the same command that starts the run.
+
+**Why.** On a 24 GB laptop one session's run was killed twice while a peer ran its own full set, and the count read 1 throughout. The same tests passed one at a time. The count itself is unreliable: one letter of the pattern's case gave 5, 2 or 7 for the same moment, and a test that starts its own runner counts twice. The percentage misleads too: 43% "free" with about 60 MB really free and swap 89% full. A kill is not always memory either: a run ended with `exit=-15` while four sessions shared the processor. The signal number does not settle it (a time limit can send `-9`), only readings taken at the time do.
+
+**How to check.**
+
+```bash
+ps -axo pid,ppid,etime,command | grep -iE '[p]ython[0-9.]* -m pytest'    # read the lines: same parent or same test file = one run
+vm_stat | awk -v p="$(pagesize)" '/Pages (free|inactive)/{gsub(/\./,"",$3); print $1,$2,int($3*p/1048576),"MB"}'; sysctl -n vm.swapusage   # macOS; take several samples
+# guard and start in one command
+legs=$(ps -axo command | grep -icE '[p]ython[0-9.]* -m pytest'); free=$(vm_stat | awk -v p="$(pagesize)" '/Pages free/{gsub(/\./,"",$3); print int($3*p/1048576)}')
+[ "$legs" -eq 0 ] && [ "$free" -ge 200 ] && { <the test command> >>leg.log 2>&1; echo "exit=$?" >>leg.log; }
+```
+
+Change the pattern and the 200 MB floor to fit your runner and machine. When swap is nearly full, inactive memory is not free memory. In the log, no `exit=` line means killed or still running, `0` green, `1` failures, and `2` from pytest usually means it could not even collect the tests: a real failure. Do not use a search for "N passed" as the test for a kill: it also misses `1 error in 0.08s` and Node's `pass 1`. If you must read a log: `grep -cE "([0-9]+ (passed|failed|error|errors|skipped)|no tests ran|(pass|fail) [0-9]+)" leg.log`. If your tooling writes a receipt, read its refusal first. Run short tests in the foreground.
+
+Do not make room with `pkill -f pytest` (lesson 16) or by deleting a peer's test files or simulator. The rule was written down and four sessions still ran one suite at once five days later, so it is also a hook: [`leg-guard`](../../../hooks/leg-guard/README.md) refuses to start a second heavy run. `DR_LEG_FORCE=1` in the command overrides it. It does not judge memory.

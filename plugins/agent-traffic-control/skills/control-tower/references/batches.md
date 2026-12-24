@@ -16,7 +16,7 @@ echo "exit=$?"   # 0 = merges cleanly; 1 = conflicts, and the file names are lis
 
 **Why.** A probe of members against each other cannot see something that landed on main a minute ago. One member-against-member probe missed five pull requests that each conflicted with work that had just landed.
 
-**How to check.** Every member has a clean probe against the main commit you are about to build on. Write that commit's sha next to the result: the result goes stale when main moves. A conflicted pull request starts no test run at all (`conflicted-pr-starts-no-ci-run-push-resolution-first`).
+**How to check.** Every member has a clean probe against the main commit you are about to build on. Write that commit's sha next to the result: the result goes stale when main moves. A conflicted pull request starts no test run at all ([lesson 70](ci.md#lesson-70)).
 
 <a id="lesson-5"></a>
 
@@ -33,7 +33,7 @@ merged=$(git merge-tree --write-tree origin/main <head> | head -1)
 [ "$merged" = "$(git rev-parse 'origin/main^{tree}')" ] && echo "adds nothing: already landed"
 ```
 
-If merging the pull request into main gives main's own tree, it adds nothing. A batch commit's subject naming a member is not evidence that the member landed (`batch-merge-subject-is-not-evidence-a-member-landed`).
+If merging the pull request into main gives main's own tree, it adds nothing. A batch commit's subject naming a member is not evidence that the member landed: see the file-by-file check in [lesson 34](landing.md#lesson-34).
 
 <a id="lesson-6"></a>
 
@@ -118,3 +118,63 @@ grep -rln "<registry name or folder name>" --include="*test*" .
 **Why.** In one session the coordinator pushed three successive heads to one member (new code, then the owner's wording change, then a fact-check record) while the builder was merging it, sending three separate "merge this head" messages. Each could have restarted the builder's merges or its remote tests on a stale head.
 
 **How to check.** Before messaging the builder: `git ls-remote origin <member branch>` matches the head you name, and nothing else is queued for that member.
+
+<a id="lesson-67"></a>
+
+### 67. Check that nothing the batch cites lives only outside the batch
+
+**Rule.** Overlap asks whether two members edit the same file. Ask a second question: does a line a member adds name a path that only a pull request outside the batch adds? Compilers, tests and most link checkers never read a path in a comment, a docstring or a data file, so the batch lands green and main points at a file it does not have. For each one: pull the other pull request in, or reword the citation so it stands alone, or keep it with a dated task that has an owner and lists every place. Sweep for the claim, not the phrase, because the wordings differ.
+
+The mirror: a rule, ruling or tally that everyone must follow is in force only when the default reader can reach it. On an unlanded branch it is not. Say so inside the file ("until this lands, tell the coordinator"), and treat the pull request that carries it as urgent even though it changes no code. Before building something the owner may already have ruled on, read the rulings on main and on unlanded branches.
+
+**Why.** One batch landed with six comments naming an audit that sat in a fourth, unlanded pull request. Two more mentions in a tracker used other wording and a phrase search missed them. In one day three rules sat where nobody working from main could see them. A session built what an hour-old ruling had declined, and the owner answered one question twice.
+
+**How to check.**
+
+```bash
+# bash or zsh; member heads as positional parameters, because zsh does not split $VAR
+set -- <member head 1> <member head 2>
+BASE=origin/main; W=$(mktemp -d)
+{ git ls-tree -r --name-only $BASE; for m in "$@"; do git diff --name-only --diff-filter=AMR "$BASE...$m"; done; } | sort -u > $W/will_exist
+for m in "$@"; do git diff "$BASE...$m" | grep '^+' | grep -v '^+++' \
+  | grep -oE '[A-Za-z0-9_./-]+/[A-Za-z0-9_.-]+\.(md|py|json|html|js|mjs|cjs|ya?ml|txt|csv|jsonl)'; done | sort -u > $W/cited
+echo "docs/this/does/not/exist.md" >> $W/cited; sort -u -o $W/cited $W/cited     # a planted miss: it must be printed
+wc -l $W/will_exist $W/cited; comm -23 $W/cited $W/will_exist
+```
+
+Three dots, not two, or main's newer files look like the member's. Sort both lists the same way, or `comm` is wrong with exit 0. If the planted line is missing or `will_exist` has 0 lines, the check did not run. Read what is left; most of it is harmless: relative paths, examples, files made at run time, other repositories, a `\n` stuck to a name inside JSON. Measured once: 39 cited, 13 left, 1 real. So it is a check to read, not a gate. After landing, test each path with `git cat-file -e origin/main:<path>`. The same check is worth a minute on any single pull request whose text cites files it does not add.
+
+For a rule: `git cat-file -e origin/main:<path>` says whether the default reader has it. If not, find the commit with `git log --all --diff-filter=A --format=%H -1 -- <path>`, then run `git branch -a --contains <that sha>` as a second command. Write down the sha you looked at, because a branch moves.
+
+<a id="lesson-68"></a>
+
+### 68. A batch that went stale is rebuilt from its members
+
+**Rule.** When a big landing makes `git merge origin/main` conflict in dozens of files on a batch branch, do not resolve that merge: each conflict mixes the members, the old resolutions and new main. Rebuild.
+
+1. List the members and drop the closed ones. If member B contains member A (`git merge-base --is-ancestor <A> <B>`), merge only B.
+2. Branch from current main and merge the members in the old order, with `--no-ff`.
+3. Replay the old batch's resolutions file by file, each file only at the merge of the last member that touches it. The old copy carries every member's lines, so earlier it would drag them into the wrong merge: until then, take that member's own side.
+4. Set every counted figure to `PENDING-RECOUNT` and measure it on the finished tree. Never take a side and never add the two increases.
+5. Compare what git merged by itself with the old batch. A file main never touched must be byte-identical.
+6. Open the rebuilt branch as a new pull request that lists its members, and close the old one: `gh pr close <old> --comment "Superseded by #<new>: rebuilt from members on current main."`
+
+**Why.** One stale batch conflicted with main in 46 files, and its members alone in 6 to 45 each. Nearly all were counts pinned in tests, which both sides had changed. A rebase asks about the same count once per commit; merging members asks once per member. The rebuilt batch is a new tree, so no earlier pass carries over.
+
+**How to check.**
+
+```bash
+gh pr view <n> --json number,state,headRefOid,title      # per member
+git fetch origin && git switch -c <new branch> origin/main && git merge --no-ff <member head>
+# step 3, for one conflicted file
+f=<file>; W=$(mktemp -d)
+git show <old main>:"$f" > $W/base; git show HEAD:"$f" > $W/current; git show <old batch head>:"$f" > $W/old
+git merge-file -p $W/current $W/base $W/old > "$f"; echo "conflicts left=$?"
+# step 5: anything printed needs reading
+git diff --name-only origin/main HEAD | while IFS= read -r f; do
+  git diff --quiet <old main> origin/main -- "$f" && { git diff --quiet <old batch head> HEAD -- "$f" || echo "DIFFERS, main never touched it: $f"; }
+done
+grep -rn "PENDING-RECOUNT" .       # must print nothing
+```
+
+For files main did touch, read `git diff <old batch head> HEAD -- <file>`: every hunk must be main's change. Every open member's head is an ancestor of the new head, and no closed member's is.

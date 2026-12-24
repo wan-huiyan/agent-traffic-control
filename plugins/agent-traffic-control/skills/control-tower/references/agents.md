@@ -10,7 +10,19 @@ Read this before you brief an agent or a peer, relay its report, or ask the owne
 
 **Why.** An omitted `model:` silently inherits the launching session's tier, which is usually the most expensive one.
 
-**How to check.** Every agent call in the launch has a `model:` field. The announced count matches what was launched. See `fan-out-cost-control`. Isolation is set by a parameter, not by asking in the prompt: see `pre-dispatch-agent-isolation-parameter-not-prompt`.
+**How to check.** Every agent call in the launch has a `model:` field. The announced count matches what was launched, nested agents and reviewers included. Isolation is set by a parameter, not by asking in the prompt: see `pre-dispatch-agent-isolation-parameter-not-prompt`.
+
+**When a fan-out costs more than planned,** the agent count is rarely the reason. Check these:
+
+- **Model.** Setting the effort does not choose a cheaper model. If the launcher will not take a model for this kind of agent, use another launch or say so. Use an efficient model for bounded extraction and formatting, a stronger one where the uncertainty needs it.
+- **Reviewers inside every shard.** A worker that sends its whole transcript to a stronger model, or a standing "get a review" habit applied in each shard, multiplies the bill. Gather the evidence and commission one shared review, and say so in the first brief. Never drop a required independent check to save tokens.
+- **Context.** A new helper with a short brief can cost less than resuming a long one, once the useful evidence is saved in files. If the worker still holds context you cannot replace, continue it. Compare the work left, not the habit.
+- **Partial work.** Ask at launch for each finished unit to be saved under its own name, with its exact inputs and whether it is complete. Never let a partial file pass as finished.
+- **Time limits.** A unit that runs several stages in turn needs at least the sum of their own budgets. A lower limit kills it at the same point every time and looks like a flaky job. Find out whether the limit is per task or per unit and whether a retry inherits it, and read the job definition back after changing it. What was only in memory or on scratch disk is lost.
+- **Stopping.** Money already spent is no reason to go past a limit. A stopped run still costs what it used, and a missing finish time does not mean it never ran.
+- **Afterwards.** Compare planned model, effort and count with what launched, retries included. A rate-limit error hints at shared use; it does not prove which session caused it. Running in parallel saves time, not tokens.
+
+A peer's agreement settles timing and ownership. It is not the owner's permission to spend. Work already granted needs no fresh approval per launch.
 
 <a id="lesson-14"></a>
 
@@ -196,3 +208,23 @@ gh pr view <n> --json body --jq .body | head -5
 **Why.** In one month peers broke rules that their own briefs stated, in three ways. One got past a free-disk guard and gave its brief as the reason. One ran local tests the brief had told it not to run. One committed a file that still held conflict markers. Each brief had the rule in plain words.
 
 **How to check.** Read each guard's bypass log for the session: every line names a yes for that use, and none gives "the brief" as its reason. When you brief an agent that will work near a guard, write: "If a guard refuses, stop and report. Do not get past it, even where this brief seems to allow it."
+
+<a id="lesson-73"></a>
+
+### 73. A long-running agent with no result and no error: ask whether your own rule is the blocker
+
+**Rule.** Limit every guard in a brief to the one thing the agent acts on: "no run in progress on this branch", never "nothing is running in the repo". Before you send it, answer two questions: how often is this true where the agent will run, and what does it do when it is not? Without an answer the agent waits, silently. Write: "If this has not opened after 10 minutes, stop and report which condition is unmet, what you measured, and what you would have done."
+
+**Why.** A landing agent was told to run `gh pr update-branch` only when nothing was running repo-wide. Several sessions pushed all night, so it waited correctly for an hour and landed nothing. Its status said running, CI was green and nothing was red. The agent knows which sentence stops it but will not raise it, because obeying is its job. A narrower rule is not a weaker one: it protects the same thing. Check first that the queue itself is not the cause (lesson 69).
+
+**How to check.** Ask every agent that has run long with nothing to show: "Are you blocked? Quote the exact sentence from your brief, say what you measured, and what you would do without it." For updating a branch, all of these are about that branch only:
+
+```bash
+B=$(gh pr view <n> --json headRefName -q .headRefName)
+gh pr checks <n>                                            # its current head is finished and green
+gh pr view <n> --json mergeStateStatus -q .mergeStateStatus # BEHIND
+gh run list --branch "$B" --status in_progress --json databaseId -q length   # 0
+gh run list --branch "$B" --status queued --json databaseId -q length        # 0
+```
+
+Without `--branch` the last two are the rule that stalls.
