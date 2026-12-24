@@ -31,8 +31,7 @@ Read this when a check found a problem, when the bad merge has already landed, o
   unchanged, assert the file is byte-identical).
 - Re-run Steps 1 and 2. The deletion list must be empty and the audit clean; a clean audit is
   valid only for the commit it ran against, so expect a second hit if anything lands meanwhile.
-- If a merge you run does conflict, you are in conflict territory: `pr-conflict-from-mid-flight-merges`,
-  `merge-conflict-generated-files`.
+- If a merge you run does conflict, you are in conflict territory: `pr-conflict-from-mid-flight-merges`.
 
 **On the old advice "always `git merge origin/main` before every PR":** worth doing (conflicts
 surface on your own time; tests run on the tree that will land), but it does not prevent a revert.
@@ -196,8 +195,8 @@ current** (status flipped, PR chip filled, text not the pre-session wording).
 - The tell for a real undo is deletions or reverted content under a **three-dot** diff against
   fetched `origin/main`, or a ledger audit hit, never a conflict marker.
 - A PR body saying "X preserved" is true against its base, not necessarily against current main.
-- This is the per-branch, at-merge check; `large-redesign-parallel-branch-collision-audit` is the
-  pre-plan audit across many branches.
+- This is the per-branch, at-merge check; the audit across many branches, before a plan is fixed, is in
+  [big-redesign-beside-other-branches.md](big-redesign-beside-other-branches.md).
 - `gh pr merge --delete-branch` from a worktree may fail with "main is already used by worktree
   at ..."; the merge has usually succeeded. Confirm that
   `gh api repos/<owner>/<repo>/pulls/<n> --jq .merged` prints `true` before you delete the remote
@@ -207,11 +206,10 @@ current** (status flipped, PR chip filled, text not the pre-session wording).
 
 ## See also
 
-- `git-diff-2dot-vs-3dot-merge-safety`: the operator rule. Fetch, then name `origin/main`, three dots.
-- `pr-conflict-from-mid-flight-merges` and `merge-conflict-generated-files`: when git does conflict.
-- `parallel-pr-template-fork-duplicates-moved-section`: duplication rather than reversion.
+- [checks.md](checks.md): two dots against three. Fetch, then name `origin/main`, three dots.
+- `pr-conflict-from-mid-flight-merges`: when git does conflict.
+- [big-redesign-beside-other-branches.md](big-redesign-beside-other-branches.md): duplication rather than reversion, and structuring parallel work on one hot file.
 - `synthetic-id-collision-rebase`: two entries claiming one id during a rebase.
-- `shared-file-redesign-parallel-author-serial-integrate`: structuring parallel work on one hot file.
 - `shared-mutable-index-rmw-race-use-marker-blob-per-item`: the runtime version of per-entry files.
 - `worktree-outer-ls-mistaken-for-main-state`: stale local state read through `ls`.
 - `gh-pr-merge-worktree-checkout-trap`: why checkout of `main` and `--delete-branch` fail from a worktree.

@@ -9,7 +9,7 @@ Read this before you trust a diff, a ledger or a shared file: the commands, the 
 ```sh
 git fetch origin main -q
 git diff --stat origin/main...HEAD                         # only files you meant to touch
-git diff --diff-filter=D --name-only origin/main...HEAD    # only files you meant to delete
+git diff --no-renames --diff-filter=D --name-only origin/main...HEAD   # only files you meant to delete or rename
 ```
 
 Falsify a big number before acting on it:
@@ -105,10 +105,35 @@ for base in <parent> <a few older main shas>; do
 done
 ```
 
+## Two dots, three dots
+
+`git diff origin/main..branch` compares the two tips, so everything main gained after you branched looks like your deletion. `origin/main...branch` starts at the merge base and shows what the branch itself changed, which is what a merge applies. Use two dots only when you want every difference between two trees right now.
+
+- Three dots against an old ref is still wrong. Fetch, and name `origin/main`, not `main`: one commit that touched 6 files showed as 92 files that way.
+- A renamed file counts as a rename, not a deletion, so `--diff-filter=D` alone misses it. `--no-renames` lists the old path.
+- `mergeable: MERGEABLE` with `mergeStateStatus: CLEAN` means there is no conflict. It does not mean nothing is lost.
+
+## Is this local commit already on main?
+
+`git status` says "Your branch and 'origin/main' have diverged", or a commit sits in `git log origin/main..<branch>` that you expected on main. A squash merge or rebase gives the same content a new sha, so ask about content before any `git reset --hard`:
+
+```sh
+git switch -c probe/empty-pick origin/main
+git cherry-pick <sha>
+```
+
+| After it | Meaning |
+|---|---|
+| a new commit with the expected diff | missing from main: open a pull request for it |
+| `nothing to commit, working tree clean`, with "all conflicts fixed: run "git cherry-pick --continue"" | an empty pick: the content is already on main. `git cherry-pick --abort`, then the local commit can go |
+| a real conflict | partly there: read it and settle it by hand |
+
+Confirm on the files themselves (`git show <sha> --stat`, then search main for a distinctive line). Remove the probe with `git switch - && git branch -D probe/empty-pick`. If the leftover is your local `main`, `git branch -f main origin/main` puts it right, but only when no worktree has `main` checked out (`git worktree list | grep '\[main\]'`).
+
 ## Verification
 
 - For a stacked or sibling pull request, compare where B was cut with where A landed: `gh pr view <B> --json baseRefOid` against `gh pr view <A> --json mergeCommit`. If B's base is older than A's merge, B was cut before A landed and must be checked.
-- `git diff --diff-filter=D --name-only origin/main...HEAD` is empty or lists only intended
+- `git diff --no-renames --diff-filter=D --name-only origin/main...HEAD` is empty or lists only intended
   deletions; `git diff --stat origin/main...HEAD` lists only intended files; GitHub's "files changed"
   matches (it is computed the same way).
 - The ledger audit exits 0 against current `origin/main`. **Watch it fail once**: take an older
