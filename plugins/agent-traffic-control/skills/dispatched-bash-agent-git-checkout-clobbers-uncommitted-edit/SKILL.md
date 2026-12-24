@@ -4,8 +4,8 @@ listing_tier: short
 description: |
   A review or audit agent with shell access says your edit is missing, or before sending one into a worktree with uncommitted work: its git checkout, restore or stash can revert your file.
 author: Claude Code
-version: 1.1.0
-date: 2026-06-08
+version: 1.2.0
+date: 2026-12-24
 symptom_area: sub
 symptom: "A review agent reports your edit as \"missing\" or \"not persisted\" although you just wrote it."
 first_step: "Run `git status --short`; an agent's `git checkout` or `git restore` may have reverted it. Re-apply it and commit."
@@ -35,10 +35,11 @@ same now-reverted file repeat the phantom — so a majority can "fail" on someth
 that was actually correct and committed-in-spirit.
 
 This is distinct from its siblings:
-- `concurrent-session-checkout-clobbers-shared-worktree` — an *unknown* session
+- Another session on the same folder (see [Also covers](#also-covers)) — an *unknown* session
   flips the *branch* (`git checkout <branch>` / `git switch`). Here the clobberer
   is *an agent you dispatched* running a *file-level* checkout/restore/stash.
-- `subagent-read-stale-worktree-needs-head-pin` — read agents return stale data
+- An agent that reads the wrong checkout
+  ([`pre-dispatch-agent-isolation-parameter-not-prompt`](../pre-dispatch-agent-isolation-parameter-not-prompt/SKILL.md)) — read agents return stale data
   from the *wrong worktree* (no mutation). Here a single shared worktree is
   *mutated* underneath you.
 
@@ -138,14 +139,52 @@ findings (which ran real Python) were genuine.
 ## Notes
 
 - The mechanism is `git checkout <path>` reverting a *single file*, not a branch
-  switch — so `git reflog` (the concurrent-session skill's tell) shows nothing
+  switch — so `git reflog` (the tell when another session switched the branch) shows nothing
   unusual. Diagnose via current file content vs. your passing tests instead.
 - Background `run_in_background` agents can't write, but Bash-capable *foreground*
   review agents (incl. Workflow `agent()` calls) can run git mutations.
-- Generalizes the prevention half of
-  `concurrent-session-checkout-clobbers-shared-worktree`: when YOU are the one
-  spawning the clobberer, you control the fix — commit first.
+- When YOU are the one spawning the clobberer, you control the fix — commit first.
 
 ## References / See also
-- `concurrent-session-checkout-clobbers-shared-worktree` — branch-switch variant by an unknown session.
-- `subagent-read-stale-worktree-needs-head-pin` — read-only stale-worktree variant (no mutation).
+- [references/another-session-switched-the-branch.md](references/another-session-switched-the-branch.md) — branch-switch variant by an unknown session.
+- [`pre-dispatch-agent-isolation-parameter-not-prompt`](../pre-dispatch-agent-isolation-parameter-not-prompt/SKILL.md) — read-only stale-worktree variant (no mutation), and how to give each agent its own checkout.
+
+## Also covers
+
+Also covers: concurrent-session-checkout-clobbers-shared-worktree, git-stash-pop-pulls-unrelated-stash, isolate-subagent-verification-from-live-worktree.
+
+### Another session switched the branch under you
+
+A file you just edited reverted, or `git branch --show-current` names a branch you never switched to.
+Run `git reflog -5`. A line `checkout: moving from <yours> to <other>` that you did not run means a
+second session shares this folder. Do not switch back: move your work to its own worktree. Steps, and
+the leftover `index.lock` that stops both sessions:
+[references/another-session-switched-the-branch.md](references/another-session-switched-the-branch.md).
+
+### `git stash pop` brought in files you do not recognise
+
+`git stash` on a clean tree prints `No local changes to save`, exits 0 and saves nothing. The
+`git stash pop` that follows then takes whatever was on top. The stash is one list, shared by all
+branches and worktrees, so that can be another session's work. Read `git stash list` before any pop.
+**Do not run `git stash drop` or `git checkout -- .` to tidy up**: a pop without conflicts has already
+removed the entry, so your folder may hold the only easy copy. How to put it back:
+[references/stash-pop-took-the-wrong-entry.md](references/stash-pop-took-the-wrong-entry.md).
+
+### A verifying agent's total does not match
+
+A verification agent's test total does not match the same command run before or after, with no merge
+in between. If you pointed it at the worktree you were editing, it measured the branch plus your
+uncommitted edits. Nothing fails and the numbers are real, but nobody will ever merge that tree. Give
+it its own checkout of one commit, in its prompt:
+
+```bash
+git worktree add --detach <a new folder outside the repo> <sha>
+cd <that folder> && git rev-parse HEAD && git status --short     # must be <sha>, then nothing
+# ...run the tests here, then: git worktree remove <that folder>
+```
+
+A count without the commit and an empty `git status --short` beside it says nothing about a branch.
+Or commit and push first, and dispatch afterwards. If you suspect an earlier number, measure again in
+such a checkout and say which number it replaces. A shared Python environment can still import your
+main checkout from there: see
+[`worktree-does-not-isolate-shared-installed-artefacts`](../worktree-does-not-isolate-shared-installed-artefacts/SKILL.md).
