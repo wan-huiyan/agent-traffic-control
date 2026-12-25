@@ -198,3 +198,27 @@ else echo "not started: $legs runs, $free MB free"; fi
 Change the pattern and the 200 MB floor to fit your runner and machine. When swap is nearly full, inactive memory is not free memory. In the log, no `exit=` line means killed or still running, `0` green, `1` failures, and `2` from pytest usually means it could not even collect the tests: a real failure. Do not use a search for "N passed" as the test for a kill: it also misses `1 error in 0.08s` and Node's `pass 1`. If you must read a log: `grep -cE "([0-9]+ (passed|failed|error|errors|skipped)|no tests ran|(pass|fail) [0-9]+)" <log>`. If your tooling writes a receipt, read its refusal first. Run short tests in the foreground.
 
 Do not make room with `pkill -f pytest` (lesson 16) or by deleting a peer's test files or simulator. The rule was written down and four sessions still ran one suite at once five days later, so it is also a hook: [`leg-guard`](../../../hooks/leg-guard/README.md) refuses to start a second heavy run. `DR_LEG_FORCE=1` in the command overrides it. It does not judge memory.
+
+<a id="lesson-77"></a>
+
+### 77. Ask what the bottleneck is, from numbers over a few hours, and act on the answer
+
+**Rule.** Every few hours, look at each place where work can wait, over a window and not at one moment:
+
+- each machine's queue: how many jobs wait, how long the middle one has waited, how long the oldest;
+- how full each machine was on average, and why its free places were free;
+- landing tests that wait behind trial runs, and the time since the last landing;
+- open pull requests, questions waiting for the owner, and test hours lost to red runs.
+
+Give each a target. Name the one furthest above its target, with its cause, and do one thing about it. Write down what you did, not that you saw it. When the same name has come up three times, stop mending it by hand: make it a hook, a change in the queue tool or a lesson, and keep the reminder on until you can point at it.
+
+**Why.** An owner asked whether the machines were fully used. They were not. 64 jobs waited in the laptop's queue, half of them for more than 11 hours, while the test machine used 8 of its 12 places. A warning ("7 of 12 slots busy") had fired an hour earlier and nobody acted on it, because it showed one moment and named no cause. The cause took minutes to find once somebody looked: every small job reserved 8 GB, the middle one used 0.6 GB, and the machine refused to start more.
+
+**How to check.** A script prints one bottleneck and appends it to a log, and the coordinator's timer runs it. Four things it must get right:
+
+- **Free places have a cause.** Nothing queued, memory reserved, your own limits, or quiet on purpose: each needs a different fix. Compare what jobs reserve with the most they ever used before you call a machine full.
+- **A source it could not read is printed as UNKNOWN,** never left out and never as fine.
+- **The log holds an action newer than the measurement.** If not, the check nags.
+- **Count before you name a cause.** The same evening a list of failing test names looked like the main reason for lost test time. Counted as whole runs, it was 5 of 41 red ones.
+
+Lesson 27 fills a slot that is idle now. This one asks why the same slot keeps coming up idle.

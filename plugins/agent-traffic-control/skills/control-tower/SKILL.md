@@ -3,8 +3,8 @@ name: control-tower
 listing_tier: short
 description: Use when a session is told it is the coordinator of a pull request queue, a shared test machine, a shared laptop and peer agent sessions. Covers batching, duplicate test jobs, the census when a batch is built, turn-taking.
 author: Claude Code
-version: 1.14.0
-date: 2026-12-24
+version: 1.15.0
+date: 2026-12-25
 ---
 # Control tower: running the queue as the coordinator
 
@@ -33,7 +33,7 @@ Related skills:
 
 ## The recurring failures: check these every wake-up
 
-There are 76 lessons, too many to reread each time you wake. These are the ones that came back most often in one month of an owner's real corrections to a coordinator (how many times, in brackets). Go through them every time you wake, before anything else. Each names the lesson with the detail.
+There are 77 lessons, too many to reread each time you wake. These are the ones that came back most often in one month of an owner's real corrections to a coordinator (how many times, in brackets). Go through them every time you wake, before anything else. Each names the lesson with the detail.
 
 0. **Is the copy of this skill you loaded the latest?** Once per machine, and after any long gap: the installed version equals the repo's version ([lesson 62](references/installed-copy.md#lesson-62)).
 1. **The open pull request queue drains only when the owner nudges (8).** Count open pull requests now (`gh pr list --state open --limit 500 --json number --jq length`). If the count is high, the answer is a batch built now, not one step on one pull request. Compare pull requests closed per day with pull requests opened per day; if fewer close, say both numbers ([lesson 1](references/test-machine.md#lesson-1), [lesson 7](references/landing.md#lesson-7) and [lesson 34](references/landing.md#lesson-34)).
@@ -46,7 +46,7 @@ There are 76 lessons, too many to reread each time you wake. These are the ones 
 8. **A brief that carries the coordinator's own wrong claim (3).** Did you re-measure the brief's central claim yourself before sending it ([lesson 15](references/agents.md#lesson-15))?
 9. **A peer gets past a rule its brief stated (three ways).** Read each guard's bypass log: every bypass names a yes for that one use, and none cites the brief ([lesson 66](references/agents.md#lesson-66)).
 
-Also on every wake, fill any idle slot ([lesson 27](references/laptop.md#lesson-27)).
+Also on every wake, fill any idle slot ([lesson 27](references/laptop.md#lesson-27)). Every few hours, name the bottleneck from numbers and act on it ([lesson 77](references/laptop.md#lesson-77)).
 
 ## The lessons
 
@@ -120,6 +120,7 @@ One entry per lesson: the rule and its check. Numbers never change, so "`control
 - **[Lesson 47](references/laptop.md#lesson-47).** Read free disk before every heavy step; an OS update can take tens of gigabytes. Free only rebuildable caches proven idle, and ask the owner before anything else. Check: `df -h`, local snapshots and pending OS updates.
 - **[Lesson 63](references/laptop.md#lesson-63).** At every wake, one digest of every job finished on every machine and channel, red first. A channel it cannot read shows as unknown, never as "nothing finished". Check: the digest names every channel read and the last wake time.
 - **[Lesson 74](references/laptop.md#lesson-74).** A run that was killed is not red, and a process count cannot see memory. Check: a recorded exit status.
+- **[Lesson 77](references/laptop.md#lesson-77).** Every few hours, name one bottleneck from a window of numbers, with its cause, and act on it. The third time the same one comes up, make it a hook, a queue-tool change or a lesson. Check: the log holds an action newer than the last measurement.
 
 ### The owner's goals
 
