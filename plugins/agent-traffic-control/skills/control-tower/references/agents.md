@@ -135,7 +135,7 @@ gh pr view <n> --json body --jq .body | head -5
 
 ### 50. Start diagnosing a long run's failures while it is still running
 
-**Rule.** When a full test run takes hours and failures appear partway, hand them to a fix session at once. It reads the text logs as they grow, sorts each failure (a new break, already red on main, or a timing flake; see 22), and has fixes committed by the time the run ends. It waits for a free slot before running anything, and only reads the full result bundles once the run has finished.
+**Rule.** When a full test run takes hours and failures appear partway, hand them to a fix session at once. It reads the text logs as they grow, sorts each failure (a new break, already red where the branch started, or a timing flake; see 22), and has fixes committed by the time the run ends. It waits for a free slot before running anything, and only reads the full result bundles once the run has finished.
 
 **Why.** In one session a store build's full run finished half its test groups with nine failures and about three hours still to go. The plan was to rerun each failure alone after the run ended, then fix. The owner asked whether starting now would save time. It did: the diagnosis needs only logs, so the fixes were ready when the run ended instead of starting then.
 
@@ -157,7 +157,7 @@ gh pr view <n> --json body --jq .body | head -5
 
 **Rule.** If a file you need was deleted (for example a peer removed a private copy after use, as it should), search where the owner keeps such files before asking for it again. Briefs that tell a peer to delete private inputs should also say "never touch the original".
 
-**Why.** In one session a film session deleted the owner's run file after use, for privacy. The coordinator asked the owner to send it again. A look in her downloads folder found her own export of the same run from another app, with per-point times the first file lacked. The new film was better for it, and she didn't have to resend anything.
+**Why.** In one session a film session deleted the owner's run file after use, for privacy. The coordinator asked the owner to send it again. A look in the owner's downloads folder found their own export of the same run from another app, with per-point times the first file lacked. The new film was better for it, and the owner didn't have to resend anything.
 
 **How to check.** Before any "please send X again", run one search of the usual folders for X by name and date, and say what you found.
 
@@ -175,19 +175,19 @@ gh pr view <n> --json body --jq .body | head -5
 
 ### 54. The question's wording is not the owner's words
 
-**Rule.** When you record or relay an owner's answer, quote only what she typed or tapped. A question's wording and an option's label were written by whoever built the question. Say so: "her answer 'Yes, build it', to the question 'Build A and hand it to whoever publishes?'". Never fold the question's words into her quote.
+**Rule.** When you record or relay an owner's answer, quote only what they typed or tapped. A question's wording and an option's label were written by whoever built the question. Say so: "the owner's answer 'Yes, build it', to the question 'Build A and hand it to whoever publishes?'". Never fold the question's words into the owner's quote.
 
-**Why.** In one session a coordinator cited "hand it to whoever publishes the Shelf" as the owner's words when they were the asking session's. The asking session corrected it. A later reader would have taken a step she never stated as her instruction.
+**Why.** In one session a coordinator cited "hand it to whoever publishes" as the owner's words when they were the asking session's. The asking session corrected it. A later reader would have taken a step the owner never stated as their instruction.
 
-**How to check.** Every quote of the owner in a ruling or a message can be found in her own typed text or tapped answer.
+**How to check.** Every quote of the owner in a ruling or a message can be found in their own typed text or tapped answer.
 
 <a id="lesson-55"></a>
 
 ### 55. An approved change to a built artefact goes into the build's sources, never into the artefact
 
-**Rule.** When the owner approves a corrected item in a store the build rebuilds every day (a route shelf, an index, a generated page), do not hand-edit the stored item. Add the approved change as a source the build reads, so the next build makes the new item with everything recomputed. Hold the old item in the same build. If the store's ids are hashes of the content, an in-place edit leaves an id that does not match its own content.
+**Rule.** When the owner approves a corrected item in a store the build rebuilds every day (a catalogue, an index, a generated page), do not hand-edit the stored item. Add the approved change as a source the build reads, so the next build makes the new item with everything recomputed. Hold the old item in the same build. If the store's ids are hashes of the content, an in-place edit leaves an id that does not match its own content.
 
-**Why.** In one session the owner approved a repaired route line. The coordinator asked for it to replace the served route "in place", the way an earlier restore had been described. The publishing session refused, rightly. The shelf id is a hash of the line, every stored warning and score belonged to the old line, and the next morning's build would have put the old line back. The earlier restore had in fact written nothing. A small "owner-approved edits" source in the build was the lasting fix.
+**Why.** In one session the owner approved a repaired item. The coordinator asked for it to replace the served one "in place", the way an earlier restore had been described. The publishing session refused, rightly. The item's id is a hash of its content, every stored warning and score belonged to the old content, and the next morning's build would have put the old item back. The earlier restore had in fact written nothing. A small "owner-approved edits" source in the build was the lasting fix.
 
 **How to check.** After the change, rebuild from sources with no hand edits (a dry run). The new item is present, the old one is held, and nothing else changed.
 
@@ -195,9 +195,9 @@ gh pr view <n> --json body --jq .body | head -5
 
 ### 56. Questions to the owner go on a card or a page, never only in chat
 
-**Rule.** Every question that needs the owner's answer goes on a question card (short, a picture if it is visual, your pick first) or on her answers page. Pass this rule to every peer, because a peer's chat is a place she rarely reads. Before writing any time in a message, read the clock. Every page that asks her something also gives her a way to copy her answers out (a copy button, with an editable box as the fallback). Add it once, as a shared snippet the publishing step puts into every page, not page by page. Before asking anything, search the record of her answers for the same question; where questions go out through a tool, make that search a guard in the tool, so a repeat is refused rather than left to memory. Asking is one step, not three: one command makes the question, puts it on the owner's list and on the device they are using now, and reads all three back. A request to test something has four lines: which version, where to tap, what they should see (with a picture), and the two answers you need. When an answer arrives, one command files it in its one true place (lesson 81), and the page or list shows "received at" with the time. A question that offers to hide or drop something also offers to mend it.
+**Rule.** Every question that needs the owner's answer goes on a question card (short, a picture if it is visual, your pick first) or on their answers page. Pass this rule to every peer, because a peer's chat is a place the owner rarely reads. Before writing any time in a message, read the clock. Every page that asks the owner something also gives them a way to copy the answers out (a copy button, with an editable box as the fallback). Add it once, as a shared snippet the publishing step puts into every page, not page by page. Before asking anything, search the record of their answers for the same question; where questions go out through a tool, make that search a guard in the tool, so a repeat is refused rather than left to memory. Asking is one step, not three: one command makes the question, puts it on the owner's list and on the device they are using now, and reads all three back. A request to test something has four lines: which version, where to tap, what they should see (with a picture), and the two answers you need. When an answer arrives, one command files it in its one true place (lesson 81), and the page or list shows "received at" with the time. A question that offers to hide or drop something also offers to mend it.
 
-**Why.** In one session a peer asked the owner which of three repaired lines to publish in its own chat text. She missed it for over an hour and said: "next time prompt me a card or record your question in a page. i would easily miss your question". The same session also wrote invented times into the owner's record of answers several times, which had to be corrected for her and three peers. In the same month three pages went out with no way to copy the answer out, each fixed on its own page only, and three questions asked her something she had already answered. In three later days about one in six of the owner's messages was about a question that was unclear, in the wrong place or not to be found. Twice they sent the same answers again, because nothing told them the first had arrived.
+**Why.** In one session a peer asked the owner which of three repaired items to publish in its own chat text. The owner missed it for over an hour and said: "next time prompt me a card or record your question in a page. i would easily miss your question". The same session also wrote invented times into the owner's record of answers several times, which had to be corrected for the owner and three peers. In the same month three pages went out with no way to copy the answer out, each fixed on its own page only, and three questions asked something the owner had already answered. In three later days about one in six of the owner's messages was about a question that was unclear, in the wrong place or not to be found. Twice they sent the same answers again, because nothing told them the first had arrived.
 
 **How to check.** Search your last few messages for question marks addressed to the owner that are not on a card or page. Each time you write in a record was read from the clock in the same step. Open each page you published and press its copy control. Search the answer record for each new question before it goes out.
 

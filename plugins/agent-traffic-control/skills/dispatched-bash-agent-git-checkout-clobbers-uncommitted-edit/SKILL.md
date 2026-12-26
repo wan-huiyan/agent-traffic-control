@@ -4,8 +4,8 @@ listing_tier: short
 description: |
   A review or audit agent with shell access says your edit is missing, or before sending one into a worktree with uncommitted work: its git checkout, restore or stash can revert your file.
 author: Claude Code
-version: 1.2.0
-date: 2026-12-24
+version: 1.2.1
+date: 2026-12-26
 symptom_area: sub
 symptom: "A review agent reports your edit as \"missing\" or \"not persisted\" although you just wrote it."
 first_step: "Run `git status --short`; an agent's `git checkout` or `git restore` may have reverted it. Re-apply it and commit."
@@ -75,9 +75,10 @@ This is distinct from its siblings:
 - **Commit BEFORE dispatching any Bash-capable review/verification agents onto a
   shared worktree.** Committed work cannot be clobbered by a file-level checkout.
   Do not stash instead: that takes your edits out of the files they should review.
-- Or **isolate**: give the agents a separate worktree/copy (`Agent`/`Workflow`
-  `isolation: "worktree"`), or restrict them to read-only tools (no Bash) so they
-  cannot run git mutations.
+- Or **isolate**, after that commit: give the agents a separate worktree (`Agent`/`Workflow`
+  `isolation: "worktree"`) and the commit to check out. A new worktree holds only committed
+  work, so without the commit they review code that lacks your edits. Or restrict them to
+  read-only tools (no Bash) so they cannot run git mutations.
 - If you must review uncommitted work in place, explicitly instruct the agents:
   "do NOT run `git checkout`/`git restore`/`git stash`/`git reset` — read the
   working-tree files as-is."

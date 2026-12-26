@@ -2,13 +2,13 @@
 name: verify-a-squash-merge-by-content-not-lineage
 listing_tier: name-led
 description: |
-  After a squash merge git says your work is missing, refuses `branch -d`, or reports untracked files, although the change may well have landed.
-version: 1.1.0
-date: 2026-12-24
+  After a squash merge git says your work is missing, may refuse `branch -d`, or reports untracked files, although the change may well have landed.
+version: 1.1.1
+date: 2026-12-26
 author: wan-huiyan
 symptom_area: git
-symptom: "After a squash merge: `git branch -d` refuses the branch, `git merge-base --is-ancestor` says it is missing, or `untracked working tree files would be overwritten`."
-first_step: "Read the squash commit's files; history checks cannot see squashed work."
+symptom: "After a squash merge: `git branch -d` refuses the branch once its remote copy is gone, `git merge-base --is-ancestor` says it is missing, or `untracked working tree files would be overwritten`."
+first_step: "Read the squash commit's files; history checks cannot see squashed work, and `git branch -d` succeeding proves nothing."
 ---
 # Verify a Squash Merge by Content, Not Lineage
 
@@ -91,8 +91,10 @@ Blind `rm`, `git clean -fd` or `reset --hard` destroys that silently.
 
 ### Variant 4 — smaller lineage surprises
 
-- `git branch -d <merged-branch>` refuses because the branch's commits are not ancestors of main;
-  `-D` is needed once you have confirmed the content landed.
+- `git branch -d <merged-branch>` refuses once the remote copy is gone, because the branch's commits
+  are not ancestors of main; `-D` is needed once you have confirmed the content landed. While the
+  remote branch it tracks still holds the commits, `-d` deletes it with only a warning, even if it was
+  never merged. So neither answer tells you whether the work landed.
 - `git diff origin/main --stat` from the old branch shows changes after the squash. It also
   shows everything main gained since; diff only your own paths: `git diff origin/main -- <your files>`.
 

@@ -3,7 +3,7 @@ name: control-tower
 listing_tier: short
 description: Use when a session is told it is the coordinator of a pull request queue, a shared test machine, a shared laptop and peer agent sessions. Covers batching, duplicate test jobs, the census when a batch is built, turn-taking.
 author: Claude Code
-version: 1.17.0
+version: 1.17.1
 date: 2026-12-26
 ---
 # Control tower: running the queue as the coordinator

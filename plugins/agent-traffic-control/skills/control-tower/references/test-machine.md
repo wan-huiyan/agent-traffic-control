@@ -10,15 +10,16 @@ Read this before you queue, drop or explain a job on the shared or rented test m
 
 **Why.** Every other step waits on the test result, so the queue drains no faster than the machine does. An alarm on the count alone is not enough either. In one month the queue went down only when the owner asked, eight times; each time the coordinator had seen the count and an alarm that said "move one step", took that one step, and the queue stayed near 100.
 
-**How to check.** Count what is queued and multiply by the median job time. Then compare how many pull requests are opened per day with how many merge per day:
+**How to check.** Count what is queued and multiply by the median job time. Then compare how many pull requests are opened per day with how many are closed per day, merged or not:
 
 ```bash
 since=$(date -u -v-7d +%F 2>/dev/null || date -u -d '7 days ago' +%F)
 gh pr list --state all    --search "created:>=$since" --limit 500 --json number --jq length
-gh pr list --state merged --search "merged:>=$since"  --limit 500 --json number --jq length
+# closed includes merged
+gh pr list --state closed --search "closed:>=$since"  --limit 500 --json number --jq length
 ```
 
-If more open than merge, the queue grows no matter how hard anyone works. Say so to the owner with both numbers. Then count how many of the queued big jobs are for a single pull request: those are the ones batching removes (lesson 3).
+If more open than close, the queue grows no matter how hard anyone works. Say so to the owner with both numbers. Then count how many of the queued big jobs are for a single pull request: those are the ones batching removes (lesson 3).
 
 <a id="lesson-2"></a>
 

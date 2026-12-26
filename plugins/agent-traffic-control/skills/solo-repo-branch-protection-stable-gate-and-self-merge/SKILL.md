@@ -6,12 +6,12 @@ description: |
   reviewer needed. Use when something broken reached main by direct push (CI runs too late to
   block it), or status checks are required and pushes still land. Traps: a matrix names check
   runs `test (20)`/`test (22)`, not the workflow name, so require a stable aggregation gate
-  that fails, not skips; `required_status_checks` gates merges, not pushes; and
+  that fails, not skips; admins push past `required_status_checks` by default; and
   `required_approving_review_count: 0` is what lets you self-merge — `enforce_admins` does the
   OPPOSITE, it removes your bypass. Not for an undeployed merge.
 author: wan-huiyan
-version: 1.1.0
-date: 2026-12-24
+version: 1.1.1
+date: 2026-12-26
 symptom_area: pr
 symptom: "Broken code reached `main` by a direct push, or a required check never turns green."
 first_step: "Require one stable aggregation check by its exact run name."
@@ -29,7 +29,7 @@ approach wrong.
 
 - A broken/malformed commit reached `main` because it was pushed directly (CI runs
   *after* the push lands, so a post-push workflow can't block it).
-- You set "require status checks to pass" but direct pushes still go through.
+- You set "require status checks to pass" but your own direct pushes still go through.
 - You're a solo owner and worry branch protection means you can never merge your own PRs.
 
 ## Solution
@@ -63,10 +63,16 @@ other case: its check stays Pending and blocks the merge, so do not filter this 
 Push this and let it run once, then confirm the check-run name exists:
 `gh api repos/<owner>/<repo>/commits/main/check-runs --jq '.check_runs[].name'`.
 
-### Trap 2 — required_status_checks alone does NOT block direct pushes
+<a id="trap-2--required_status_checks-alone-does-not-block-direct-pushes"></a>
 
-Required status checks only gate PR *merges*. To block direct pushes to main you must
-also require a pull request (`required_pull_request_reviews` must be present/non-null).
+### Trap 2 — required_status_checks alone does not stop an administrator's direct push
+
+Required status checks do stop a direct push of a commit that has not passed them (GH006). But by
+default no protection rule applies to administrators, and on a solo repo that is you: set
+`enforce_admins: true`. A commit that already passed on another branch can still be pushed directly.
+To block that too, also require a pull request (`required_pull_request_reviews` must be
+present/non-null). Source: GitHub's
+[About protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches).
 
 ### Trap 3 — Solo self-merge
 

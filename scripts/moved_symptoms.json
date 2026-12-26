@@ -290,8 +290,8 @@
   "old": "shell-pinned-to-deleted-worktree-cwd-blocks-git",
   "link": "safe-bulk-worktree-branch-cleanup/SKILL.md",
   "area": "wt",
-  "symptom": "Every command fails with `fatal: Unable to read current working directory: Operation not permitted`.",
-  "first_step": "The shell's worktree was removed; start a new shell. Changing directory does not fix it."
+  "symptom": "Every command fails with `fatal: Unable to read current working directory`.",
+  "first_step": "The shell's folder was removed. If the message ends in `No such file or directory`, `cd` to a folder that exists. If it ends in `Operation not permitted`, `cd` does not help: start a new shell."
  },
  {
   "old": "stacked-pr-review-per-base-diff-and-attach",
@@ -333,7 +333,7 @@
   "link": "prove-test-failures-pre-existing-via-clean-worktree/SKILL.md",
   "area": "sub",
   "symptom": "Agents keep reporting the same number of \"pre-existing\" test failures, task after task.",
-  "first_step": "Make them compare with a named commit on `origin/main`, not their own tree."
+  "first_step": "Make them compare with the commit the branch started from, by its id, not with their own tree."
  },
  {
   "old": "verify-pytest-imports-worktree-not-primary-checkout",

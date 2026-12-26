@@ -10,8 +10,8 @@ description: |
   tip with the commit its pull request merged instead. Saves uncommitted work, makes backup refs.
   Not for one branch that will not merge.
 author: Claude Code
-version: 1.2.0
-date: 2026-12-24
+version: 1.2.1
+date: 2026-12-26
 symptom_area: wt
 symptom: "Dozens of old worktrees and branches, and `git branch --merged` calls squash-merged ones unmerged."
 first_step: "Compare each branch tip with the commit its pull request merged, and commit what is unsaved before removing a worktree."
@@ -139,13 +139,17 @@ every folder listed is really gone; for a moved one, run `git worktree repair "<
 
 ```bash
 # then branches
-# -D, not -d: -d refuses squash-merged branches
+# -D, not -d: the checks in step 2 decide, not git
 git branch -D <branch> ...
 # remote branches: refused if somebody pushed after you checked
 git push --force-with-lease=<b1>:<sha> origin --delete <b1>
 # safe now: step 5 kept every tip
 git fetch --all --prune
 ```
+
+`git branch -d` is no safety net. While the remote branch it tracks still holds the commits, it deletes
+even a never-merged branch, with only a warning. Once that remote copy is gone, it refuses
+squash-merged branches.
 
 You cannot remove the worktree you are currently inside — hand the user that
 one command. Removing it anyway breaks your shell: see [Also covers](#also-covers).

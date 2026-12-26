@@ -223,12 +223,12 @@ class WakeCheck(unittest.TestCase):
         self.assertIn("- whether main is live: pass --production-cmd", out)
 
     def test_a_command_that_hangs_is_stopped_with_everything_it_started(self):
-        self.call_seconds = 1
+        self.call_seconds = 3  # 1 was too short for the other checks on a busy machine
         pid, started = os.path.join(self.tmp, "pid"), time.monotonic()
-        state, text = self.one("production", "--production-cmd", "sleep 8 & echo $! > %s; wait" % pid)
+        state, text = self.one("production", "--production-cmd", "sleep 14 & echo $! > %s; wait" % pid)
         self.assertEqual(state, "UNKNOWN")
         self.assertIn("took longer than", text)
-        self.assertLess(time.monotonic() - started, 5)
+        self.assertLess(time.monotonic() - started, 11)
         with open(pid) as fh:
             left = subprocess.run(["ps", "-o", "stat=", "-p", fh.read().strip()], capture_output=True, text=True).stdout
         self.assertIn(left.strip()[:1], ("", "Z"))

@@ -154,9 +154,11 @@ never showed. The coordinator called the runner silent and asked the owner where
 tests. Checking for idle capacity on every wake, and re-reading what was promised before blaming a
 peer, catches both.
 
-## The nine loops that waited on themselves (lesson 28)
+<a id="the-nine-loops-that-waited-on-themselves-lesson-28"></a>
 
-A subagent building a batch started several background loops, each meant to wait until one test script had finished. Each loop searched for the script by name, and the name was part of every loop's own command line, so each loop kept finding itself and the others. The real test had ended long before. The loops ran for about 20 hours and showed as "running" until the owner asked whether the task was stuck. In another session a loop waited for an exit line in one log file, but the run had been split into four parts, each writing its own log, so that line never came.
+## The nine loops that waited on each other (lesson 28)
+
+A subagent building a batch started several background loops, each meant to wait until one test script had finished. Each loop searched for the script by name, and the name was part of every loop's own command line, so the loops kept finding each other. (On macOS `pgrep` does not show a loop its own shell; on Linux it most likely does.) The real test had ended long before. The loops ran for about 20 hours and showed as "running" until the owner asked whether the task was stuck. In another session a loop waited for an exit line in one log file, but the run had been split into four parts, each writing its own log, so that line never came.
 
 ## Mains power, waived (lesson 29)
 

@@ -3,21 +3,22 @@ name: prove-test-failures-pre-existing-via-clean-worktree
 description: |
   After making a change you run the test suite and it shows failures — especially in files/areas
   your diff never touched, or a count that "feels unrelated." Before you either panic-debug them OR
-  wave them off as "probably pre-existing," PROVE it: run the exact failing tests against a clean
-  checkout of origin/main (a throwaway `git worktree`). Identical failures = pre-existing (ship + note
-  them); different = your change caused it. Use when: (1) a broad/full test run after your edit reports
-  failures and you must decide "mine or pre-existing?"; (2) you're tempted to attribute failures to your
+  wave them off as "probably pre-existing," PROVE it: run the exact failing tests against clean
+  checkouts (throwaway `git worktree`s) of the commit your branch started from and of origin/main.
+  Failing at the start = pre-existing (ship + note them); passing there = your branch caused it.
+  Use when: (1) a broad/full test run after your edit reports failures and you must decide
+  "mine or pre-existing?"; (2) you're tempted to attribute failures to your
   change without evidence, or to dismiss them without evidence; (3) you can't `git checkout main`
   because you're in a worktree where main is checked out elsewhere, or you have uncommitted work;
   (4) an agent reports "N pre-existing failures" task after task, or calls a failure "introduced by
-  this PR", without naming the main commit it compared with.
+  this PR", without naming the commit it compared with.
 author: Claude Code
-version: 1.1.0
-date: 2026-12-24
+version: 1.1.1
+date: 2026-12-26
 disable-model-invocation: true
 symptom_area: other
 symptom: "Tests fail in files your change never touched."
-first_step: "Run the same tests in a clean worktree of `origin/main` before calling them old failures."
+first_step: "Run the same tests in a clean worktree of the commit your branch started from, and of `origin/main`, before calling them old failures."
 ---
 
 # Prove test failures are pre-existing against a clean main worktree — don't guess "mine or theirs"
@@ -41,38 +42,44 @@ The honest move is neither — it's a 30-second proof.
   so the usual "switch to main and run" is awkward.
 
 ## Solution
-1. **Spin a throwaway clean checkout of the baseline** (merge base / `origin/main`):
+1. **Spin two throwaway clean checkouts**: the commit your branch started from, which decides whether
+   the failure is yours, and today's `origin/main`, which says whether it is still there:
    ```sh
    # a new folder: another session may be using a fixed name
-   base="$(mktemp -d)/clean"; echo "$base"
+   base="$(mktemp -d)"; echo "$base"
    # leaves your tree alone
-   git fetch origin --quiet && git worktree add --detach "$base" origin/main
+   git fetch origin --quiet && start=$(git merge-base origin/main HEAD) &&
+     git worktree add --detach "$base/start" "$start" && git worktree add --detach "$base/main" origin/main
    ```
    If this fails, stop: there is no baseline yet. A worktree beats `git stash`: your edits and
    untracked files stay put, and it works from a worktree that can't switch to main.
-2. **Run the EXACT failing tests there** (the specific node ids, not the whole suite):
+2. **Run the EXACT failing tests in both** (the specific node ids, not the whole suite):
    ```sh
-   ( cd "<printed folder>/<test-root>" && <runner> <exact::failing::test::ids> )
+   ( cd "<printed folder>/start/<test-root>" && <runner> <exact::failing::test::ids> )
+   ( cd "<printed folder>/main/<test-root>" && <runner> <exact::failing::test::ids> )
    ```
    Also run one test that passes on your branch. If it fails there, the baseline is broken (a missing
    dependency, say) and identical failures prove nothing.
 3. **Compare:**
-   - **Identical failures** → pre-existing. Ship your change; note "N failures pre-existing on
-     origin/main, not introduced here" in the PR/handoff (with the proof).
-   - **Different / fewer failures** → your change caused the delta. Now debug — you know exactly which.
-4. **Clean up:** `git worktree remove "<printed folder>"`. If it refuses because the tests left files
-   behind, add `--force`, for this folder only.
+   - **Fails at the start too, in the same way** → pre-existing. Ship your change; note "N failures
+     pre-existing at <start commit>, not introduced here" in the PR/handoff (with the proof). If it
+     passes on `origin/main`, main has mended it since: merge main in and it should go. A comparison
+     with main alone would have blamed your change.
+   - **Passes at the start** → your branch caused it. Now debug — you know exactly which. If it fails on
+     `origin/main` as well, main broke it separately; that does not clear your branch.
+4. **Clean up:** `git worktree remove "<printed folder>/start"`, then the same for `main`. If it refuses
+   because the tests left files behind, add `--force`, for these two folders only.
 
 ## Verification
-- The failing test ids (and the pass/fail tally) on clean `origin/main` match your post-change run for
-  the flagged set, AND the tests covering the area you actually changed pass.
+- The failing test ids (and the pass/fail tally) at the commit your branch started from match your
+  post-change run for the flagged set, AND the tests covering the area you actually changed pass.
 - Your PR/handoff states the pre-existing failures explicitly so a reviewer doesn't re-flag them.
 
 ## Example (origin, S244, 2026-06-06)
 A small client-facing UI change (added a nav pill to 3 templates + a CSS class) was followed by a broad
 suite run showing **16 failed, 367 passed** — all 16 in `test_phase5_sidebar.py` (sidebar IA tooltips)
 + `test_actions_phase3.py::test_methodology_card_removed`, none of which the diff touched. Those exact
-files in a clean worktree of `origin/main` gave **identical 16 failed, 30 passed**: proven pre-existing.
+files in a clean worktree of `origin/main` gave **identical 16 failed, 30 passed**, and they were called pre-existing. That run compared with main only. Today, run them at the commit the branch started from as well: that run is the proof.
 Shipped with a note; the PR's reviewer confirmed the failing files were byte-identical on main.
 
 ## Notes
@@ -109,11 +116,13 @@ Shipped with a note; the PR's reviewer confirmed the failing files were byte-ide
 
 Also covers: subagent-pre-existing-misattribution.
 
-### An agent says which failures are old, without comparing with `main`
+<a id="an-agent-says-which-failures-are-old-without-comparing-with-main"></a>
+
+### An agent says which failures are old, without comparing with the starting commit
 
 Agents keep reporting the same number of "pre-existing" test failures, task after task. Or one reviewer
 calls a failure "critical, introduced by this PR". Both can be wrong for the same reason: nobody compared
-with `main`.
+with the commit the branch started from.
 
 - **"Verified on a clean tree with `git stash`" proves nothing.** The stash holds only uncommitted edits: with your work committed, `git stash` says `No local changes to save` and the same failures are still there.
   If the change that broke the test is already committed on the branch, the "clean" tree still has it.
@@ -128,11 +137,12 @@ git diff origin/main...HEAD -- <the test file> <the file it tests>
 git diff HEAD -- <the test file> <the file it tests>
 ```
 
-Two empty diffs clear those two files, not the branch. The proof is the run in a clean worktree above.
+Two empty diffs clear those two files, not the branch. The proof is the run in the clean worktrees above.
 
 **When you send agents:**
 
-1. Before the first task, save the **names** of the failing tests on `origin/main`, with its commit id. A
+1. Before the first task, save the **names** of the failing tests at the commit the branch starts from,
+   with its id. After you merge main in, save them again at the main commit you merged. A
    count hides one failure that replaced another.
 2. Do not accept "pre-existing" without that commit id. A name that is not on the list is new.
 3. Compare names again before the pull request, not only in the last review.

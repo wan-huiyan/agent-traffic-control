@@ -4,8 +4,8 @@ listing_tier: name-led
 description: |
   An agent says completed and its job was to open or merge a pull request: check the PR before marking anything done.
 author: Claude Code
-version: 1.0.0
-date: 2026-05-08
+version: 1.0.1
+date: 2026-12-26
 symptom_area: sub
 symptom: "An agent says completed, but its pull request is still open."
 first_step: "Run `gh pr view <num> --json state,mergedAt` before marking anything done."
@@ -67,7 +67,11 @@ Read it before updating any task or summarizing to the user.
 
 ### Step 3 — finish the missing step in the parent
 
-Don't dispatch yet another sub-agent for the trivial finalization. The parent has full GH CLI access; finishing one PR is a few commands. Check first that no review finding is still open. The `&&`
+Don't dispatch yet another sub-agent for the trivial finalization. The parent has full GH CLI access; finishing one PR is a few commands.
+
+**Check first that the sub-agent has stopped.** "Completed" can end its turn while a background loop it started still waits to push or merge. Look at your list of running agents and background tasks: nothing of that agent's may still be running. If something is, wait for it or stop it. If you cannot tell, ask the agent. Two sessions finishing one PR push over each other.
+
+Check also that no review finding is still open. The `&&`
 matters: with a red check, or none at all, nothing is merged. `<sha>` is the full id of the commit
 you reviewed, so a later push by the agent stops the merge too.
 
