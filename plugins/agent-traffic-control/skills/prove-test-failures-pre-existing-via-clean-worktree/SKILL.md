@@ -6,7 +6,8 @@ description: |
   wave them off as "probably pre-existing," PROVE it: run the exact failing tests against clean
   checkouts (throwaway `git worktree`s) of the commit your branch started from and of origin/main.
   Failing at the start = pre-existing (ship + note them); passing there = your branch caused it.
-  Use when: (1) a broad/full test run after your edit reports failures and you must decide "mine or pre-existing?"; (2) you're tempted to attribute failures to your
+  Use when: (1) a broad/full test run after your edit reports failures and you must decide
+  "mine or pre-existing?"; (2) you're tempted to attribute failures to your
   change without evidence, or to dismiss them without evidence; (3) you can't `git checkout main`
   because you're in a worktree where main is checked out elsewhere, or you have uncommitted work;
   (4) an agent reports "N pre-existing failures" task after task, or calls a failure "introduced by
@@ -78,7 +79,7 @@ The honest move is neither — it's a 30-second proof.
 A small client-facing UI change (added a nav pill to 3 templates + a CSS class) was followed by a broad
 suite run showing **16 failed, 367 passed** — all 16 in `test_phase5_sidebar.py` (sidebar IA tooltips)
 + `test_actions_phase3.py::test_methodology_card_removed`, none of which the diff touched. Those exact
-files in a clean worktree of `origin/main` gave **identical 16 failed, 30 passed**: proven pre-existing.
+files in a clean worktree of `origin/main` gave **identical 16 failed, 30 passed**, and they were called pre-existing. That run compared with main only. Today, run them at the commit the branch started from as well: that run is the proof.
 Shipped with a note; the PR's reviewer confirmed the failing files were byte-identical on main.
 
 ## Notes

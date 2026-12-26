@@ -135,7 +135,7 @@ gh pr view <n> --json body --jq .body | head -5
 
 ### 50. Start diagnosing a long run's failures while it is still running
 
-**Rule.** When a full test run takes hours and failures appear partway, hand them to a fix session at once. It reads the text logs as they grow, sorts each failure (a new break, already red on main, or a timing flake; see 22), and has fixes committed by the time the run ends. It waits for a free slot before running anything, and only reads the full result bundles once the run has finished.
+**Rule.** When a full test run takes hours and failures appear partway, hand them to a fix session at once. It reads the text logs as they grow, sorts each failure (a new break, already red where the branch started, or a timing flake; see 22), and has fixes committed by the time the run ends. It waits for a free slot before running anything, and only reads the full result bundles once the run has finished.
 
 **Why.** In one session a store build's full run finished half its test groups with nine failures and about three hours still to go. The plan was to rerun each failure alone after the run ended, then fix. The owner asked whether starting now would save time. It did: the diagnosis needs only logs, so the fixes were ready when the run ended instead of starting then.
 
