@@ -56,6 +56,7 @@ inside folders that git ignores or does not track: only the folder is named
 commits that only a reflog remembers (amended, reset, or made on a detached HEAD and left)
 stashes: they belong to the whole clone and stay when a worktree or branch goes
 other clones and other computers
+whether a branch is still in use, for instance a develop or release branch with nothing new on it: --keep it
 a merge that was undone on the trunk later: its commits are in the history, the change is not"""
 
 
@@ -63,8 +64,8 @@ class Unread(Exception):
     pass
 
 
-def call(cmd, seconds, ok=(0,)):
-    """(exit status, what it printed). A call that fails or takes too long raises Unread."""
+def call(cmd, seconds, ok=(0,), warnings=True):
+    """(exit status, what it printed). A call that fails, warns or takes too long raises Unread."""
     env = {k: v for k, v in os.environ.items() if k not in DROP}
     env.update(ADD)
     name = cmd[0] if cmd[0] != "git" else "git " + next(
@@ -87,9 +88,12 @@ def call(cmd, seconds, ok=(0,)):
         except subprocess.TimeoutExpired:
             pass  # stuck inside the system, as on a cloud drive: leave it
         raise Unread("%s took longer than %d s" % (name, seconds))
+    said = os.fsdecode(err).strip().splitlines()
     if p.returncode not in ok:
-        said = os.fsdecode(err).strip().splitlines() or ["exit %d" % p.returncode]
-        raise Unread("%s failed: %s" % (name, shown(said[0][:160])))
+        raise Unread("%s failed: %s" % (name, shown((said or ["exit %d" % p.returncode])[0][:160])))
+    if said and p.returncode == 0 and not warnings:
+        # `git status` only warns about a folder that it may not open, and then calls the worktree clean
+        raise Unread("%s warned: %s" % (name, shown(said[0][:160])))
     return p.returncode, os.fsdecode(out)
 
 
@@ -132,7 +136,7 @@ class Plan:
         self.common = self.git("rev-parse", "--path-format=absolute", "--git-common-dir")[1][:-1]
 
     def git(self, *args, **kw):
-        return call(GIT + list(args), self.a.seconds, **kw)
+        return call(GIT + list(args), self.a.seconds, warnings="ls-remote" in args, **kw)
 
     def trying(self, what, read, instead=None):
         """Read one thing. If that fails, say so once and carry on with None."""
@@ -270,7 +274,7 @@ class Plan:
             elif not self.holds(p["oid"], sha):
                 later.append(p)
             elif p["merge"] and self.has(p["merge"]) and self.holds(self.trunk_sha, p["merge"]):
-                return SAFE, "%s merged exactly these commits into %s (merge commit %s)" % (
+                return SAFE, "%s merged all its commits into %s (merge commit %s)" % (
                     p["n"], shown(p["base"]), p["merge"][:12])
             else:
                 elsewhere.append(p)

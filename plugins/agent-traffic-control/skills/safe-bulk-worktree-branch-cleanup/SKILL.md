@@ -30,7 +30,8 @@ Deleting many worktrees and branches goes wrong in two ways:
 ## 1. Run the program
 
 It answers one question for every worktree and branch: can this go without losing anything? It deletes and
-changes nothing. Name what the user wants to keep.
+changes nothing. With `--keep`, name what the user wants to keep, and long-lived branches such as `develop`:
+one with nothing new on it is SAFE, because SAFE is about lost work, not about use.
 
 ```bash
 git fetch --all --no-prune

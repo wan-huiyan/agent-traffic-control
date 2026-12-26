@@ -206,6 +206,7 @@ def build_trees(base):
     redirected = branch("redirected")
     write(git(branch("corrupt"), "rev-parse", "--absolute-git-dir"), "index", "not an index")
     git(branch("own-refs"), "update-ref", "refs/worktree/mine", s.second)
+    branch("closed-folder")
     path = branch("submodule")
     git(path, "update-index", "--add", "--cacheinfo", "160000,%s,sub" % first)
     git(path, "commit", "-qm", "sub")
@@ -218,6 +219,9 @@ def build_trees(base):
     s.age(os.path.join(nested, "out/inner"))
     s.age(branch("recent"), days=0.5)
     shutil.rmtree(missing)
+    os.makedirs(os.path.join(base, "trees/closed-folder/shut"))
+    os.chmod(os.path.join(base, "trees/closed-folder/shut"), 0)
+    os.utime(os.path.join(base, "trees/closed-folder"), (1, 1))
     write(redirected, ".git", "gitdir: %s/.git\n" % s.repo)
     os.utime(redirected, (1, 1))
 
@@ -247,6 +251,7 @@ def setUpModule():
         BASE = os.path.realpath(tempfile.mkdtemp())
         unittest.addModuleCleanup(shutil.rmtree, BASE)
         build(BASE)
+        unittest.addModuleCleanup(os.chmod, BASE + "/octo/trees/closed-folder/shut", 0o700)
 
 
 def load(path):
@@ -312,8 +317,8 @@ class CleanupPlan(unittest.TestCase):
 
     def test_merged_by_ancestry_or_by_squash(self):
         self.expect(self.branches(), local__in_trunk=("SAFE", "in origin/main"), remote__in_trunk=("SAFE", "in origin/main"),
-                    local__squashed=("SAFE", "#1 merged exactly"), remote__squashed=("SAFE", "#1 merged exactly"),
-                    local__behind=("SAFE", "#2 merged exactly"))
+                    local__squashed=("SAFE", "#1 merged all its commits"), remote__squashed=("SAFE", "#1 merged all its commits"),
+                    local__behind=("SAFE", "#2 merged all its commits"))
 
     def test_the_trunk_and_a_branch_in_use(self):
         self.expect(self.branches(), local__main=("KEEP", "the trunk"), remote__main=("KEEP", "the trunk"))
@@ -402,10 +407,10 @@ class CleanupPlan(unittest.TestCase):
         self.assertEqual(code, 4)
         self.assertIn("not one of GitHub's", out)
         address = load(SCRIPT).address
-        for url, want in (("git@github.com:o/n.git", "github.com/o/n"), ("https://user:key@github.com/o/n", "github.com/o/n"),
-                          ("ssh://git@ssh.github.com:443/o/n.git", "github.com/o/n"), ("work:o/n.git", "o/n"),
-                          ("git@git.example.com:o/n.x.git", "git.example.com/o/n.x")):
-            self.assertEqual(address(url), want)
+        for url, want in (("git at github.com:o/n.git", "github.com/o/n"), ("https://user:key at github.com/o/n", "github.com/o/n"),
+                          ("ssh://git at ssh.github.com:443/o/n.git", "github.com/o/n"), ("work:o/n.git", "o/n"),
+                          ("git at git.example.com:o/n.x.git", "git.example.com/o/n.x")):
+            self.assertEqual(address(url.replace(" at ", "@")), want)
 
     def test_from_a_fork_the_original_repository_can_be_named(self):
         # there, our own branches come "from a fork"
@@ -539,6 +544,8 @@ class CleanupPlan(unittest.TestCase):
         self.assertEqual(code, 4)
         self.expect(rows, worktree__corrupt=("CANNOT READ", "git status failed"),
                     worktree__redirected=("CANNOT READ", "answers for another repository"))
+        if os.geteuid():  # root may open every folder
+            self.expect(rows, worktree__closed_folder=("CANNOT READ", "git status warned: warning: could not open"))
         self.assertIn("- the worktree %s/octo/trees/corrupt: git status failed" % BASE, out)
 
     def test_refs_of_its_own(self):
@@ -640,6 +647,7 @@ MUTATIONS = [
     ("if hours < self.a.recent_hours:", "if False:", "changed_in"),
     ("        if os.path.realpath(points) !=", "        if False and os.path.realpath(points) !=", "a_worktree_that_cannot"),
     ("found.append((CANNOT, str(e)))", "pass", "a_worktree_that_cannot"),
+    ("if said and p.returncode == 0 and not warnings:", "if False:", "a_worktree_that_cannot"),
     ('"refs/worktree", ', "", "refs_of_its_own"),
     ("return text if text.isprintable() and text == text.strip() else ascii(text)", "return text", "a_name_with"),
     # the call
