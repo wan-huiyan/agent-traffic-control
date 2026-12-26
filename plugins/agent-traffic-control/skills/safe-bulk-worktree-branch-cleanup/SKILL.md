@@ -120,7 +120,7 @@ git fetch --prune origin
 - The push is refused if somebody pushed after you looked. Leave that branch. Keep `refs/heads/`: a short name can
   delete a tag. A line with "already gone from the remote" needs no push, only the fetch.
 - `--prune` drops what this clone remembers of deleted remote branches. That can be the last
-  copy: it comes last, after a `git branch <name> <sha>` for each line that says `git fetch --prune` would drop it.
+  copy: it comes last, after a `git branch <name> <sha>` for each line that says `git fetch --prune` would or may drop it.
 - In zsh, `for b in $LIST` runs once over the whole string. Use `bash -c '...'` or `${=LIST}`.
 
 Check at the end: `git worktree list` and `git branch -a` show everything that had to stay, and

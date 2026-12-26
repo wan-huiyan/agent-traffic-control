@@ -47,7 +47,7 @@ ADD = {"GIT_NO_LAZY_FETCH": "1", "GIT_NO_REPLACE_OBJECTS": "1", "GIT_TERMINAL_PR
 
 GOING_ON = {"MERGE_HEAD": "a merge", "rebase-merge": "a rebase", "rebase-apply": "a rebase", "BISECT_LOG": "a bisect",
             "CHERRY_PICK_HEAD": "a cherry-pick", "REVERT_HEAD": "a revert", "sequencer": "a cherry-pick or revert",
-            "NOTES_MERGE_WORKTREE": "a merge of notes", "index.lock": "a git command (index.lock)"}
+            "NOTES_MERGE_PARTIAL": "a merge of notes", "index.lock": "a git command (index.lock)"}
 SECRET = re.compile(r"(^|/)\.env|\.(pem|key|p12|tfvars)$|secret|credential", re.I)
 REBUILT = re.compile(r"(^|/)(node_modules|__pycache__|\.DS_Store|\.pytest_cache|\.venv|venv)(/|$)|\.pyc$")
 
@@ -170,8 +170,11 @@ class Plan:
                 ("all pull requests", self.read_prs))]
             remote, refs, self.worktrees, self.open, prs = [j.result() for j in jobs]
         self.live, self.default, self.trunk, self.trunk_sha = remote or (None, None, self.a.trunk, None)
-        self.heads, self.tracking, self.others, self.not_branches = refs or ({}, {}, [], set())
+        self.heads, self.tracking, self.others, self.doubtful = refs or ({}, {}, [], set())
         self.prs, self.prs_complete = prs or ([], False)
+        # only what is the head of a pull request is one: a branch can have such a name too, and get lost
+        oids = {p["oid"] for p in self.prs}
+        self.fetched_prs = {n for n in self.doubtful - set(self.live or {}) if self.tracking[n] in oids}
         self.in_trunk_refs = None
         if self.trunk_sha:
             self.in_trunk_refs = self.trying("the trunk", self.read_trunk)
@@ -199,7 +202,7 @@ class Plan:
                             "refs/heads", "refs/remotes")[1].split())
 
     def read_refs(self):
-        heads, tracking, others, not_branches, places = {}, {}, [], set(), []
+        heads, tracking, others, doubtful, places = {}, {}, [], set(), []
         for spec in lines(self.git("config", "--get-all", "remote.%s.fetch" % self.a.remote, ok=(0, 1))[1]):
             source, _, target = spec.lstrip("+").partition(":")
             if source.startswith("refs/") and not source.startswith("refs/heads/") and target:
@@ -217,10 +220,10 @@ class Plan:
             elif ref.startswith(self.mine):
                 tracking[ref[len(self.mine):]] = sha
                 if any(ref.startswith(start) and ref.endswith(end) for start, _, end in places):
-                    not_branches.add(ref[len(self.mine):])
+                    doubtful.add(ref[len(self.mine):])
             else:
                 others.append(ref)
-        return heads, tracking, others, not_branches
+        return heads, tracking, others, doubtful
 
     def read_worktrees(self):
         rows = []
@@ -355,8 +358,10 @@ class Plan:
             return guard
         if not sha:
             verdict, why = self.judge(here, {name}, True)
-            return verdict, "already gone from the remote, only this clone still has it%s; %s" % (
-                "" if verdict == SAFE else ", and `git fetch --prune` would drop it", why)
+            gone, would = "already gone from the remote, only this clone still has it", "would"
+            if name in self.doubtful:
+                gone, would = "no branch on the remote has this name", "may"
+            return verdict, "%s%s; %s" % (gone, "" if verdict == SAFE else ", and `git fetch --prune` %s drop it" % would, why)
         if sha != here:
             return CANNOT, "the remote has %s, this clone has %s: %s" % (sha[:12], (here or "nothing")[:12], FETCH)
         return self.judge(sha, {name}, False)
@@ -552,7 +557,7 @@ class Plan:
             self.names[kind].setdefault(fold(name), set()).add(name)
         live = sorted(self.live if self.live is not None else self.tracking)
         self.each("remote", live, self.remote_branch, remote_title)
-        gone = sorted(set(self.tracking) - set(live) - self.not_branches)
+        gone = sorted(set(self.tracking) - set(live) - self.fetched_prs)
         self.each("remote", gone, self.remote_branch, remote_title)
         self.each("local", sorted(self.heads), self.local_branch,
                   lambda name: "%s [%s]" % (shown(name), self.heads[name][0][:12]))
@@ -612,9 +617,8 @@ class Plan:
             print("- " + line)
         if self.others:
             print("- %d branch(es) of other remotes: run this again with --remote <name>" % len(self.others))
-        others = len(self.not_branches - set(self.live or {}))
-        if others:
-            print("- %d ref(s) under %s/ that are not its branches, such as fetched pull requests" % (others, self.a.remote))
+        if self.live is not None and self.fetched_prs:
+            print("- %d pull request(s) that this clone fetches among the branches of %s" % (len(self.fetched_prs), self.a.remote))
         print("\nBefore you delete anything, make backup refs. Read the list that the last command prints:\n")
         repo = "git -C " + shlex.quote(self.common)
         print("keep=refs/cleanup-backup/%s" % time.strftime("%Y-%m-%d-%H%M%S"))

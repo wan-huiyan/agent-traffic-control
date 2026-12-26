@@ -160,7 +160,8 @@ def build_branches(base):
     git(s.repo, "update-ref", "refs/remotes/old/in-trunk", s.first)
     # this clone also fetches pull requests, into a folder among the remote's branches
     git(s.repo, "config", "--add", "remote.origin.fetch", "+refs/pull/*/head:refs/remotes/origin/pr/*")
-    git(s.repo, "update-ref", "refs/remotes/origin/pr/9", tip["gone-lost"])
+    git(s.repo, "update-ref", "refs/remotes/origin/pr/7", tip["closed"])
+    git(s.repo, "update-ref", "refs/remotes/origin/pr/mine", s.commit(s.first))  # a real branch, gone from the remote
     # a replacement makes nopr look merged; it stays in this clone, so it proves nothing
     git(s.repo, "replace", "--graft", main, main + "^", tip["nopr"])
     return [pr(1, "MERGED", "squashed", tip["squashed"], squash["squashed"]),
@@ -241,7 +242,13 @@ def build_trees(base):
     shutil.copytree(path, os.path.join(base, "copy"), ignore=shutil.ignore_patterns(".git"))
     git(path, "config", "--worktree", "core.worktree", os.path.join(base, "copy"))
     write(path, "kept.txt", "changed\n")
-    os.makedirs(os.path.join(git(branch("notes"), "rev-parse", "--absolute-git-dir"), "NOTES_MERGE_WORKTREE"))
+    git(s.repo, "notes", "add", "-m", "ours", first)
+    git(s.repo, "notes", "--ref=theirs", "add", "-m", "theirs", first)
+    for name in ("notes-done", "notes"):  # git leaves a folder behind when such a merge is over
+        path = branch(name)
+        subprocess.run(["git", "-C", path, "notes", "merge", "theirs"], capture_output=True)
+        if name == "notes-done":
+            git(path, "notes", "merge", "--abort")
     path = branch("unborn")
     git(path, "checkout", "-q", "--orphan", "no-commit-yet")
     git(path, "rm", "-rfq", ".")
@@ -462,8 +469,9 @@ class CleanupPlan(unittest.TestCase):
 
     def test_fetched_pull_requests_are_not_branches(self):
         _, rows, out = self.shared("app")
-        self.assertNotIn("remote pr/9", rows)
-        self.assertIn("- 1 ref(s) under origin/ that are not its branches", out)
+        self.assertNotIn("remote pr/7", rows)
+        self.assertIn("- 1 pull request(s) that this clone fetches among the branches of origin", out)
+        self.expect(rows, **{"remote pr/mine": ("KEEP", "no branch on the remote has this name, and `git fetch --prune` may drop it")})
 
     # --- reading -------------------------------------------------------------------------------
 
@@ -640,7 +648,8 @@ class CleanupPlan(unittest.TestCase):
     def test_something_in_progress(self):
         self.expect(self.trees(), worktree__merging=("KEEP", "a merge is in progress"), worktree__busy=("KEEP", "index.lock"),
                     worktree__rebasing=("KEEP", "a rebase is in progress"), worktree__bisecting=("KEEP", "a bisect is in"),
-                    worktree__notes=("KEEP", "a merge of notes is in progress"))
+                    worktree__notes=("KEEP", "a merge of notes is in progress"),
+                    worktree__notes_done=("SAFE", ""))
 
     def test_changed_in_the_last_hours(self):
         self.expect(self.trees(), worktree__recent=("KEEP", "changed 12.0 hours ago"))
@@ -710,7 +719,7 @@ MUTATIONS = [
     ('self.verdicts.get(("remote", n)) == KEEP and self.live.get(n)', "self.live.get(n)", "closed_without"),
     ("== KEEP and self.live.get(n) == self.tracking.get(n)]", "== KEEP]", "a_local_branch_and"),
     ("        if sha != here:\n", "        if False:\n", "a_local_branch_and"),
-    ("gone = sorted(set(self.tracking) - set(live) - self.not_branches)", "gone = []", "gone_from_the_remote"),
+    ("gone = sorted(set(self.tracking) - set(live) - self.fetched_prs)", "gone = []", "gone_from_the_remote"),
     ('if p["oid"] != sha and not self.has(p["oid"]):', "if False:", "a_merged_commit"),
     ("return any(n in self.a.keep for n in names)", "return False", "names_to_keep"),
     ('return [line for line in out.split("\\n") if line]', "return out.splitlines()", "odd_branch_names"),
@@ -719,7 +728,8 @@ MUTATIONS = [
     ('update-ref \\"$keep/commits/$sha\\" \\"$sha\\"\\n"', 'rev-parse -q HEAD >/dev/null\\n"', "names_that_differ"),
     ('            return KEEP, "the trunk"\n        if name == self.default:\n            return KEEP, "the remote\'s default branch"\n'
      "        if self.live is None:", '            return KEEP, "the trunk"\n        if self.live is None:', "the_remotes_default"),
-    (" - self.not_branches)", ")", "fetched_pull"),
+    (" - self.fetched_prs)", ")", "fetched_pull"),
+    ('if self.tracking[n] in oids}', "}", "fetched_pull"),
     ('"GIT_NO_REPLACE_OBJECTS": "1", ', "", "no_pull_request_ever"),
     # reading
     ('"GIT_DIR GIT_WORK_TREE', '"GIT_WORK_TREE', "another_repository_in_the"),
