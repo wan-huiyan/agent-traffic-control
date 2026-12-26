@@ -126,7 +126,8 @@ the hidden ones and to single parts of the longer ones:
 Claude reaches it through the `find-by-symptom` skill.
 
 **Version 2.0.0 removed and renamed skills.** Many short notes are now part of a longer skill, some
-moved to [`archive/`](archive/) (readable, not installed), and two moved to a second plugin.
+moved to [`archive/`](archive/) (readable, not installed), and two moved to a second plugin that has since
+been retired to `archive/` as well.
 [docs/MOVED.md](docs/MOVED.md) says where every old name is, and the
 [changelog](docs/CHANGELOG.md) says how to get the old set back.
 
@@ -153,16 +154,6 @@ moved to [`archive/`](archive/) (readable, not installed), and two moved to a se
 | `poll-loop-treats-an-unreadable-status-as-finished` | a watch loop says a job is done |
 | `recover-killed-session-from-transcript-and-worktree` | a session crashed partway |
 | `usage-limit-handoff-one-page-with-paste-in-starters` | your usage limit is near and work is live |
-
-### A second, optional plugin: `research-lanes`
-
-For work that runs as several lines of investigation: `research-lane-coordinator` keeps one record of
-evidence and handoffs across them, and `learning-loop` turns a failure or correction into one tested
-change. It is installed separately and nothing above needs it:
-
-```bash
-/plugin install research-lanes@wan-huiyan-agent-traffic-control
-```
 
 ### Does it help?
 

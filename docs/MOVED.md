@@ -1,8 +1,8 @@
 # Old names: where each one is now
 
 Version 2.0.0 (2026-12-24) went from 124 skills to 27 in this plugin. Nothing was deleted: notes were
-merged into a longer skill, retired to [`archive/`](../archive/), or moved to a second plugin. If
-somebody's note cites one of the names below, this table says where to look.
+merged into a longer skill, retired to [`archive/`](../archive/), or moved to a second plugin that is now
+retired too. If somebody's note cites one of the names below, this table says where to look.
 
 To get an old skill back as it was, see [the changelog entry for 2.0.0](CHANGELOG.md).
 
@@ -91,7 +91,7 @@ Not installed by the plugin. Each page starts with one line saying why it was re
 | `handoff-prompt-stale-user-hint-newer-state` | [archive/handoff-prompt-stale-user-hint-newer-state](../archive/handoff-prompt-stale-user-hint-newer-state/SKILL.md) | [`recover-killed-session-from-transcript-and-worktree`](../plugins/agent-traffic-control/skills/recover-killed-session-from-transcript-and-worktree/SKILL.md) |
 | `inherited-scope-doc-names-may-not-exist` | [archive/inherited-scope-doc-names-may-not-exist](../archive/inherited-scope-doc-names-may-not-exist/SKILL.md) | [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md) |
 | `job-reports-success-while-its-worker-was-oom-killed` | [archive/job-reports-success-while-its-worker-was-oom-killed](../archive/job-reports-success-while-its-worker-was-oom-killed/SKILL.md) | [`poll-loop-treats-an-unreadable-status-as-finished`](../plugins/agent-traffic-control/skills/poll-loop-treats-an-unreadable-status-as-finished/SKILL.md) |
-| `lesson-that-recurs-after-being-written-becomes-a-check` | [archive/lesson-that-recurs-after-being-written-becomes-a-check](../archive/lesson-that-recurs-after-being-written-becomes-a-check/SKILL.md) | [`learning-loop`](../plugins/research-lanes/skills/learning-loop/SKILL.md#when-the-same-mistake-comes-back), in the second plugin |
+| `lesson-that-recurs-after-being-written-becomes-a-check` | [archive/lesson-that-recurs-after-being-written-becomes-a-check](../archive/lesson-that-recurs-after-being-written-becomes-a-check/SKILL.md) | [`learning-loop`](../archive/research-lanes/skills/learning-loop/SKILL.md#when-the-same-mistake-comes-back), itself retired since |
 | `main-bash-cwd-persists-nested-worktree` | [archive/main-bash-cwd-persists-nested-worktree](../archive/main-bash-cwd-persists-nested-worktree/SKILL.md) | [`pre-dispatch-agent-isolation-parameter-not-prompt`](../plugins/agent-traffic-control/skills/pre-dispatch-agent-isolation-parameter-not-prompt/SKILL.md) |
 | `multi-agent-skill-silent-phase-compression` | [archive/multi-agent-skill-silent-phase-compression](../archive/multi-agent-skill-silent-phase-compression/SKILL.md) | [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md) |
 | `multi-phase-skill-disk-reading-strategy` | [archive/multi-phase-skill-disk-reading-strategy](../archive/multi-phase-skill-disk-reading-strategy/SKILL.md) | [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md) |
@@ -116,12 +116,22 @@ Not installed by the plugin. Each page starts with one line saying why it was re
 | `workflow-parallel-fanout-omits-sequential-phases` | [archive/workflow-parallel-fanout-omits-sequential-phases](../archive/workflow-parallel-fanout-omits-sequential-phases/SKILL.md) | [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md) |
 | `worktree-historical-test-replay-missing-dirs` | [archive/worktree-historical-test-replay-missing-dirs](../archive/worktree-historical-test-replay-missing-dirs/SKILL.md) | [`prove-test-failures-pre-existing-via-clean-worktree`](../plugins/agent-traffic-control/skills/prove-test-failures-pre-existing-via-clean-worktree/SKILL.md) |
 
-## Moved to the `research-lanes` plugin (2)
+## Retired on 2026-12-26: the `research-lanes` plugin and its two skills
 
-Same marketplace, installed separately:
-`/plugin install research-lanes@wan-huiyan-agent-traffic-control`.
+Version 2.0.0 had moved these two skills to a second plugin. The marketplace no longer offers it. If you
+installed it, your copy keeps working and gets no more updates. To remove it:
+`/plugin uninstall research-lanes@wan-huiyan-agent-traffic-control`.
 
-| Old name | Now at |
-|---|---|
-| `learning-loop` | [plugins/research-lanes](../plugins/research-lanes/skills/learning-loop/SKILL.md) |
-| `research-lane-coordinator` | [plugins/research-lanes](../plugins/research-lanes/skills/research-lane-coordinator/SKILL.md) |
+| Old name | Read it at | One check kept in |
+|---|---|---|
+| `research-lanes` | [archive/research-lanes](../archive/research-lanes/), the whole plugin | see its two skills below |
+| `learning-loop` | [archive/research-lanes](../archive/research-lanes/skills/learning-loop/SKILL.md) | nowhere |
+| `research-lane-coordinator` | [archive/research-lanes](../archive/research-lanes/skills/research-lane-coordinator/SKILL.md) | [`worktree-does-not-isolate-shared-installed-artefacts`](../plugins/agent-traffic-control/skills/worktree-does-not-isolate-shared-installed-artefacts/SKILL.md#tests-that-rewrite-real-project-files) |
+
+## Retired on 2026-12-26: the context-routing experiment
+
+It was never a skill, and nothing switched it on. It sat in the plugin's `context-routing/` folder.
+
+| Old name | Read it at | One check kept in |
+|---|---|---|
+| `context-routing` | [archive/context-routing](../archive/context-routing/README.md), with its tests and its GitHub workflow file | nowhere |

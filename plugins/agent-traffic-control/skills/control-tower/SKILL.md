@@ -78,4 +78,3 @@ After Claude Code compacts a conversation it keeps only the first 5,000 tokens o
 - `poll-loop-treats-an-unreadable-status-as-finished`: a peer or runner that has gone quiet, and waits that mislead.
 - `usage-limit-handoff-one-page-with-paste-in-starters`: hand the whole desk to another account or agent family.
 - `parallel-impl-agent-dies-mid-stream-verify-working-tree`: check an agent's edit to a large shared file.
-- `research-lanes:research-lane-coordinator` (a separate, optional plugin): split research from the queue.

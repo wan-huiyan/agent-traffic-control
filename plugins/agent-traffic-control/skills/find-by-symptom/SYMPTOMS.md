@@ -68,6 +68,7 @@ it: some of these skills are hidden from Claude's skill list, and some rows lead
 | You are about to delete a duplicate clone or worktree. | Check ignored files too, such as `.env`: `git worktree remove` deletes them without asking. | [safe-bulk-worktree-branch-cleanup](../safe-bulk-worktree-branch-cleanup/SKILL.md) |
 | A test result contradicts one you trust, or shows values from a build you reverted. | Compare file contents; caches, simulators and venvs are shared by all worktrees. | [worktree-does-not-isolate-shared-installed-artefacts](../worktree-does-not-isolate-shared-installed-artefacts/SKILL.md) |
 | Tests in a worktree pass or fail as if your edits were not there. | Print where the package is imported from; an editable install may point at the main checkout. | [worktree-does-not-isolate-shared-installed-artefacts](../worktree-does-not-isolate-shared-installed-artefacts/SKILL.md) |
+| A project file changed that nobody edited, and a test suite had just run or was stopped partway. | Compare the file with what it was before the run and report the difference; run such tests one at a time. | [worktree-does-not-isolate-shared-installed-artefacts](../worktree-does-not-isolate-shared-installed-artefacts/SKILL.md#tests-that-rewrite-real-project-files) |
 
 ## Subagents and other agents
 

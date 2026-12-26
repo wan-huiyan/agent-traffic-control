@@ -70,16 +70,6 @@ Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old o
 | [**parallel-subagent-fanout-rate-limit-recover-from-disk**](../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/) | Large parallel subagent fan-outs hit a server-side rate limit AND the return status lies about what got written — recover the produced files from disk. |
 | [**poll-loop-treats-an-unreadable-status-as-finished**](../plugins/agent-traffic-control/skills/poll-loop-treats-an-unreadable-status-as-finished/) | A watch loop on a long-running remote job decides "finished" by taking one field out of the status reply and testing that it is not empty — so an error line, a truncated reply, or the first reading after the machine slept passes the test and a still-running job is reported terminal. Parse a completion fact from a closed set, keep UNKNOWN as its own state, and re-read the job itself before acting on the verdict. |
 
-## The second plugin: `research-lanes`
-
-Optional, installed on its own. `research-lane-coordinator` (Research Garden) keeps one record of
-evidence and handoffs across several lines of investigation. `learning-loop` turns an evidenced
-failure or correction into one tested change. Neither grants new permissions.
-
-For a direct Codex installation, copy both folders from
-[`plugins/research-lanes/skills/`](../plugins/research-lanes/skills/) side by side into the host's
-skills directory, so their relative links resolve.
-
 ## When NOT to reach for this toolkit
 
 - **Routine single-session work** with no coordination need. The protocols are overhead with no benefit.
