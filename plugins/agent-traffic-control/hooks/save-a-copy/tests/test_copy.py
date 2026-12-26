@@ -431,9 +431,13 @@ def test_a_git_that_hangs_is_stopped(repo, monkeypatch):
     monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: started.append(real(*a, **k)) or started[-1])
     os.mkfifo(str(repo.path / "pipe"))                  # nobody writes to it, so git waits for ever
     r = sac.Repo(str(repo.path), until=time.monotonic() + 0.3)
-    with pytest.raises(sac.OutOfTime):
-        r.git("hash-object", "pipe")
-    assert started[0].poll() is not None
+    try:
+        with pytest.raises(sac.OutOfTime):
+            r.git("hash-object", "pipe")
+        assert started[0].poll() is not None
+    finally:                                            # a broken hook must not leave it running
+        started[0].kill()
+        started[0].wait()
 
 
 def test_listing_new_files_took_too_long(repo, monkeypatch):
