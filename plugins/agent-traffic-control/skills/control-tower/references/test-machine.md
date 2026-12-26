@@ -1,6 +1,6 @@
 # The shared test machine
 
-Read this before you queue, drop or explain a job on the shared or rented test machine. The one-line rules are in [../SKILL.md](../SKILL.md); this file has each rule in full, why it exists and how to check it. War stories are in [pitfalls.md](pitfalls.md).
+Read this before you queue, drop or explain a job on the shared or rented test machine. The one-line rules are in [lessons.md](lessons.md); this file has each rule in full, why it exists and how to check it. War stories are in [pitfalls.md](pitfalls.md).
 
 <a id="lesson-1"></a>
 

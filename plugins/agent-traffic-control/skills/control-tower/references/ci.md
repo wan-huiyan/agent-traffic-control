@@ -1,6 +1,6 @@
 # CI runs and checks
 
-Read this when nothing in the queue lands, when a pull request's checks do not add up, or when somebody quotes a CI saving. The one-line rules are in [../SKILL.md](../SKILL.md); this file has each rule in full, why it exists and how to check it.
+Read this when nothing in the queue lands, when a pull request's checks do not add up, or when somebody quotes a CI saving. The one-line rules are in [lessons.md](lessons.md); this file has each rule in full, why it exists and how to check it.
 
 <a id="lesson-69"></a>
 

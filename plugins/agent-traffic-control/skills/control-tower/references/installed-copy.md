@@ -1,6 +1,6 @@
 # Check that the installed copy is the latest
 
-Read this before you rely on this skill on a machine, or after a long gap. The one-line rules are in [../SKILL.md](../SKILL.md); this file has each rule in full, why it exists and how to check it. War stories are in [pitfalls.md](pitfalls.md).
+Read this before you rely on this skill on a machine, or after a long gap. The one-line rules are in [lessons.md](lessons.md); this file has each rule in full, why it exists and how to check it. War stories are in [pitfalls.md](pitfalls.md).
 
 <a id="lesson-62"></a>
 
