@@ -4,8 +4,8 @@ listing_tier: name-led
 description: |
   A test or build result in a worktree contradicts one you trust, or shows code you reverted.
 author: Claude Code
-version: 1.1.0
-date: 2026-12-24
+version: 1.2.0
+date: 2026-12-26
 symptom_area: wt
 symptom: "A test result contradicts one you trust, or shows values from a build you reverted."
 first_step: "Compare file contents; caches, simulators and venvs are shared by all worktrees."

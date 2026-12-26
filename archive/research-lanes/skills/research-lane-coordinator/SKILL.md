@@ -2,7 +2,7 @@
 name: research-lane-coordinator
 description: Coordinate research lanes, evidence and PR handoffs. Use for multi-session research; skip routine edits.
 ---
-> **Retired on 2026-12-26:** it is mostly general advice. The part worth keeping, about tests that rewrite real project files, is in [`worktree-does-not-isolate-shared-installed-artefacts`](../../../../plugins/agent-traffic-control/skills/worktree-does-not-isolate-shared-installed-artefacts/SKILL.md#tests-that-rewrite-real-project-files). The `research-lanes` plugin it belonged to is no longer offered, and this page gets no more updates.
+> **Retired on 2026-12-26 (version 2.5.0):** it is mostly general advice. The part worth keeping, about tests that rewrite real project files, is in [`worktree-does-not-isolate-shared-installed-artefacts`](../../../../plugins/agent-traffic-control/skills/worktree-does-not-isolate-shared-installed-artefacts/SKILL.md#tests-that-rewrite-real-project-files). The `research-lanes` plugin it belonged to is no longer offered, and this page gets no more updates.
 
 # Research Garden
 

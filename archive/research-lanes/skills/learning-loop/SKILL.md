@@ -2,7 +2,7 @@
 name: learning-loop
 description: Turn failures and user corrections into tested workflow improvements. Use for lessons and retrospectives.
 ---
-> **Retired on 2026-12-26:** it is mostly general advice. The `research-lanes` plugin it belonged to is no longer offered, and this page gets no more updates.
+> **Retired on 2026-12-26 (version 2.5.0):** it is mostly general advice. The `research-lanes` plugin it belonged to is no longer offered, and this page gets no more updates.
 
 # Learning Loop
 

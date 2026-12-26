@@ -116,11 +116,11 @@ Not installed by the plugin. Each page starts with one line saying why it was re
 | `workflow-parallel-fanout-omits-sequential-phases` | [archive/workflow-parallel-fanout-omits-sequential-phases](../archive/workflow-parallel-fanout-omits-sequential-phases/SKILL.md) | [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md) |
 | `worktree-historical-test-replay-missing-dirs` | [archive/worktree-historical-test-replay-missing-dirs](../archive/worktree-historical-test-replay-missing-dirs/SKILL.md) | [`prove-test-failures-pre-existing-via-clean-worktree`](../plugins/agent-traffic-control/skills/prove-test-failures-pre-existing-via-clean-worktree/SKILL.md) |
 
-## Retired on 2026-12-26: the `research-lanes` plugin and its two skills
+## Retired on 2026-12-26 (version 2.5.0): the `research-lanes` plugin and its two skills
 
 Version 2.0.0 had moved these two skills to a second plugin. The marketplace no longer offers it. If you
-installed it, it gets no more updates, and it stops loading once Claude Code refreshes this marketplace:
-`/plugin` then says that `research-lanes` was not found. To remove it and the message:
+installed it, it gets no more updates, and it stops loading once Claude Code refreshes this marketplace.
+`/plugin` then says that it was removed from the marketplace. To take your copy away:
 `/plugin uninstall research-lanes@wan-huiyan-agent-traffic-control`. To go on using the two skills, copy both
 folders from [archive/research-lanes/skills](../archive/research-lanes/skills/), side by side, into your own
 skills folder (`~/.claude/skills/`).
@@ -131,7 +131,7 @@ skills folder (`~/.claude/skills/`).
 | `learning-loop` | [archive/research-lanes](../archive/research-lanes/skills/learning-loop/SKILL.md) | nowhere |
 | `research-lane-coordinator` | [archive/research-lanes](../archive/research-lanes/skills/research-lane-coordinator/SKILL.md) | [`worktree-does-not-isolate-shared-installed-artefacts`](../plugins/agent-traffic-control/skills/worktree-does-not-isolate-shared-installed-artefacts/SKILL.md#tests-that-rewrite-real-project-files) |
 
-## Retired on 2026-12-26: the context-routing experiment
+## Retired on 2026-12-26 (version 2.5.0): the context-routing experiment
 
 It was never a skill, and nothing switched it on. It sat in the plugin's `context-routing/` folder.
 

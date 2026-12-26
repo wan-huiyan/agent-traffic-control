@@ -1,4 +1,4 @@
-> **Retired on 2026-12-26:** this is an unfinished experiment. It asks a routing engine, and optionally an
+> **Retired on 2026-12-26 (version 2.5.0):** this is an unfinished experiment. It asks a routing engine, and optionally an
 > outside model called Jev, which skills fit the moment. Nothing ever switched it on. It is not
 > maintained and the plugin no longer installs it. Below and in the other files everything is as it was.
 >
