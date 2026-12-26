@@ -51,10 +51,10 @@ class Docs(unittest.TestCase):
     def test_readme_transcripts_come_from_the_recorded_run(self):
         recordings = [" ".join(read(rel).split()) for rel in
                       ("docs/demo/claim-output.txt", "docs/demo/hook-output.txt")]
-        # fences with no language tag are the three terminal transcripts
+        # fences with no language tag are the four terminal transcripts
         blocks = [body for lang, body in re.findall(
             r"^```(\w*)\n(.*?)^```$", read("README.md"), re.M | re.S) if not lang]
-        self.assertEqual(len(blocks), 3)
+        self.assertEqual(len(blocks), 4)
         for block in blocks:
             said = [" ".join(line.split("[...]")[0].split("  # ")[0].split())
                     for line in block.splitlines()]

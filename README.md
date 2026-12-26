@@ -2,7 +2,7 @@
 
 For people who run several [Claude Code](https://claude.com/claude-code) sessions or agents on one
 repository. It helps stop them colliding: two test runs at once, a push on work nobody reviewed, two
-sessions taking one issue, work lost in a squash merge. It is two hooks you can install and 25 skills
+sessions taking one issue, work lost in a squash merge. It is three hooks you can install and 25 skills
 written from failures met while doing this.
 
 [![license](https://img.shields.io/github/license/wan-huiyan/agent-traffic-control)](LICENSE)
@@ -32,7 +32,7 @@ against GitHub itself. `python3 docs/demo/run_claim_race.py` reruns it, and
 winner and one stop in 20 of 20 races. Which session wins is down to timing.
 [The tests](tests/claim/test_claim.py) check the same thing on every change.
 
-Both hooks are shown stopping something further down. `python3 docs/demo/run_hooks.py` reruns that
+The hooks are shown at work further down. `python3 docs/demo/run_hooks.py` reruns that
 (needs pytest, installs nothing), and [hook-output.txt](docs/demo/hook-output.txt) is the full output
 of one run. The other session and the interrupted session in it are toys made for the demo.
 
@@ -105,6 +105,33 @@ python3 ~/.claude/tools/resume-gate/install.py
 Commits are not gated. The condition for `git -C <path> push` has not been confirmed to fire.
 More, including how to uninstall: [resume-gate](plugins/agent-traffic-control/hooks/resume-gate/README.md).
 
+## Hook 3: `save-a-copy`, unsaved edits survive a stray `git checkout`
+
+**Saves:** edits nobody has committed, just before a git command that would wipe them: `checkout` or
+`restore` of files, `reset --hard`, `stash`, `clean -f`, `worktree remove --force` and others. It refuses
+nothing. It asks for your approval only when something would be wiped that it could not copy.
+
+```
+$ git checkout -- .          # by a helper that wants to compare with the last commit
+save-a-copy: Before `git checkout`, the unsaved edits in /work/shop were copied (2 changed files): refs/[...]
+This brings them back, all or only the files named after it, and never overwrites newer edits: [...]
+
+$ /usr/bin/python3 /work/tools/save_a_copy.py restore /work/shop refs/save-a-copy/[...]
+save-a-copy: put back 2 files: price.py, stock.py
+```
+
+**Install.** Off by default, like the other two:
+
+```bash
+git clone --depth 1 https://github.com/wan-huiyan/agent-traffic-control.git /tmp/agent-traffic-control
+python3 /tmp/agent-traffic-control/plugins/agent-traffic-control/hooks/save-a-copy/install.py
+```
+
+The copies stay in your repository for 14 days, outside your branches. A normal push does not send them,
+but `git push --mirror` would. It does not see `rm`, scripts that call git inside, or edits made earlier
+in the same command. It has not been tried in a live Claude Code session yet. Remove it with
+`install.py --uninstall`. More: [save-a-copy](plugins/agent-traffic-control/hooks/save-a-copy/README.md).
+
 ## The skills
 
 ```bash
@@ -172,6 +199,7 @@ python3 -m unittest discover -s tests/repo
 python3 scripts/check_skill_routes.py .
 python3 -m pytest plugins/agent-traffic-control/hooks/leg-guard/tests -q
 python3 -m pytest plugins/agent-traffic-control/hooks/resume-gate/tests -q
+python3 -m pytest plugins/agent-traffic-control/hooks/save-a-copy/tests -q
 ```
 
 ## More
