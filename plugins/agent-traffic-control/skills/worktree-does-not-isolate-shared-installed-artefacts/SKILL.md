@@ -101,6 +101,14 @@ This deletes the app and its data, so use a simulator that only your session use
 the built artefact somewhere fresh and observe it directly. This is minutes and
 it terminates the argument.
 
+## Tests that rewrite real project files
+
+Some tests temporarily rewrite a real file of the project and put it back at the end. Run those one at a
+time, with nothing else reading or writing the same files: in one checkout, another test or session can
+read the half-changed file or save its own copy over it, and a test that is stopped partway never puts it
+back. Afterwards compare the file, byte for byte, with what it was before. If it differs, report that and
+do not quietly restore it, because the difference may be somebody's work or the sign of a broken test.
+
 ## Verification
 
 - The provenance check prints a path, and it is **only this worktree**.
