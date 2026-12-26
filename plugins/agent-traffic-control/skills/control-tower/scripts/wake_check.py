@@ -240,7 +240,7 @@ def check_runs(read, a, counts, prs):
     designed = [r for r in done if r["conclusion"] in RED and r["workflowName"] in a.by_design]
     cancelled = [r for r in done if r["conclusion"] == "cancelled"]
     text = ["%d red%s" % (len(red), ": " + names(
-        ("%s on %s (run %d)" % (r["workflowName"], r["headBranch"], r["databaseId"]) for r in red), 4) if red else "")]
+        ("%s on %s (run %d)" % (r["workflowName"], r["headBranch"], r["databaseId"]) for r in red), 20) if red else "")]
     if designed:
         text.append("%d red by design" % len(designed))
     text += ["%d cancelled, which is no verdict" % len(cancelled),
@@ -252,7 +252,10 @@ def check_runs(read, a, counts, prs):
     a.runs_read = not short
     if short:
         text.append("the %d runs read go back only to %s: read the rest with `gh run list --repo %s --limit 1000 "
-                    "--created %s..%s`, then pass --since %s" % (len(runs), oldest, a.repo, reach, oldest, stamp(a.now)))
+                    "--created %s..%s` (GitHub gives at most 1000: if 1000 come back, repeat with the end set to the "
+                    "oldest row's createdAt, until fewer do), then pass --since %s" % (len(runs), oldest, a.repo, reach, oldest, stamp(a.now)))
+    if len(runs) >= PAGE:
+        text.append("a run that took over %d hours, or an old one started again, can be missing" % RUN_HOURS)
     return ("ACT" if red else "UNKNOWN" if short else "OK"), "; ".join(text)
 
 
@@ -345,6 +348,8 @@ def arguments(argv):
     a.assumed = a.since is None
     a.runs_read = False
     a.since = a.since or a.now - dt.timedelta(hours=2)
+    if a.since > a.now:
+        p.error("--since is in the future")
     return a
 
 

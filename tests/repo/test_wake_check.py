@@ -186,6 +186,8 @@ class WakeCheck(unittest.TestCase):
         months = {"createdAt": "2025-09-20T07:00:00Z", "startedAt": "2025-09-20T07:00:00Z"}
         state, text = self.one("GitHub Actions runs", runs=[run(9), run(8, "failure", **months)])
         self.assertEqual((state, "; 1 finished since" in text), ("OK", True), text)
+        long = {"createdAt": "2025-11-28T09:00:00Z", "startedAt": "2025-11-28T09:00:00Z"}  # it ran for 34 days
+        self.assertEqual(self.one("GitHub Actions runs", runs=[run(9), run(8, "failure", **long)])[0], "ACT")
         again = dict(months, startedAt="2026-01-01T09:30:00Z")  # the same old run, started again
         self.assertEqual(self.one("GitHub Actions runs", runs=[run(9), run(8, "failure", **again)])[0], "ACT")
 
@@ -193,11 +195,13 @@ class WakeCheck(unittest.TestCase):
         late = [run(i, createdAt="2026-01-01T09:30:00Z") for i in range(500)]
         state, text = self.one("GitHub Actions runs", runs=late)
         self.assertEqual(state, "UNKNOWN")
-        self.assertIn("--created 2026-01-01T03:00:00Z..2026-01-01T09:30:00Z`, then pass --since 20", text)
+        self.assertIn("--created 2026-01-01T03:00:00Z..2026-01-01T09:30:00Z` (GitHub gives at most 1000: if 1000 come back, "
+                      "repeat with the end set to the oldest row's createdAt, until fewer do), then pass --since 20", text)
         # a run that began before the last wake may have finished after it, so just reaching it is not enough
         self.assertEqual(self.one("GitHub Actions runs", runs=late[1:] + [run(0)])[0], "UNKNOWN")
         early = run(0, createdAt="2026-01-01T03:00:00Z", updatedAt="2026-01-01T03:10:00Z")
-        self.assertEqual(self.one("GitHub Actions runs", runs=late[1:] + [early])[0], "OK")
+        state, text = self.one("GitHub Actions runs", runs=late[1:] + [early])
+        self.assertEqual((state, "or an old one started again, can be missing" in text), ("OK", True), text)
 
     def test_a_repository_with_no_run_at_all_is_unknown(self):
         self.assertEqual(self.one("GitHub Actions runs", runs=[])[0], "UNKNOWN")
@@ -267,7 +271,8 @@ class WakeCheck(unittest.TestCase):
         self.assertRegex(out, r"\d OK, 1 ACT, 2 UNKNOWN")
 
     def test_a_wrong_call_does_not_look_like_an_answer(self):
-        for args in (["--since", "yesterday"], ["--since", "2026-01-01T09:00:00"], ["--repo", "octo"]):
+        for args in (["--since", "yesterday"], ["--since", "2026-01-01T09:00:00"],
+                     ["--since", "2099-01-01T09:00:00Z", "--repo", "octo/app"], ["--repo", "octo"]):
             r = subprocess.run([sys.executable, self.script] + args, capture_output=True, text=True, timeout=60)
             self.assertEqual((r.returncode, r.stdout), (2, ""), r.stderr)
 
@@ -285,8 +290,11 @@ MUTATIONS = [
     ('r["updatedAt"] >= since', 'r["createdAt"] >= since', "red_runs_since"),
     (' and r["startedAt"] >= longest', "", "an_old_run_that_github"),
     ('r["startedAt"] >= longest', 'r["createdAt"] >= longest', "an_old_run_that_github"),
+    ("RUN_DAYS = 35 ", "RUN_DAYS = 1 ", "an_old_run_that_github"),
     ("len(runs) >= PAGE and oldest > reach", "False", "a_run_list_that_does_not_reach"),
     ("len(runs) >= PAGE and oldest > reach", "len(runs) >= PAGE and oldest > since", "a_run_list_that_does_not_reach"),
+    ("    if len(runs) >= PAGE:\n", "    if False:\n", "a_run_list_that_does_not_reach"),
+    (" (GitHub gives at most 1000: ", " (", "a_run_list_that_does_not_reach"),
     ("    a.runs_read = not short\n", "    a.runs_read = True\n", "runs_that_could_not"),
     ("    if not runs:\n", "    a.runs_read = True\n    if not runs:\n", "runs_that_could_not"),
     ("    if not runs:\n", "    if runs is None:\n", "a_repository_with_no_run"),
@@ -302,6 +310,7 @@ MUTATIONS = [
     ('            return "UNKNOWN", "the check itself failed', '            return "OK", "the check itself failed', "a_failed_or_silent_gh"),
     ("EXIT_OK, EXIT_ACT, EXIT_UNKNOWN = 0, 3, 4", "EXIT_OK, EXIT_ACT, EXIT_UNKNOWN = 0, 4, 3", "act_wins_over_unknown"),
     ("if t.tzinfo is None:", "if False:", "a_wrong_call"),
+    ("    if a.since > a.now:\n", "    if False:\n", "a_wrong_call"),
 ]
 
 
