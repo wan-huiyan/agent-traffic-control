@@ -139,6 +139,7 @@ git show origin/main:<shared list file> | grep -c '<the member's own row id>'
 
 No lines at all means the check did not run. One difference is expected: the file every member appends to (tracker, changelog, index). Look for the member's own rows there instead. Work out which file that is from this batch, not from memory. Any other `DIFFERENT` file: read its diff before you close anything, because later work on main can also explain it. If work is stranded, rebase the member on main and land it alone. Run the check once on a member you know landed, so you have seen it say yes. To prevent it, freeze members before the batch is built, or write each member's head sha in the batch's description.
 
+<a id="38-land-nothing-while-another-batchs-test-run-is-in-flight"></a>
 <a id="lesson-38"></a>
 
 ### 38. Land nothing that conflicts with a batch whose test run is in flight

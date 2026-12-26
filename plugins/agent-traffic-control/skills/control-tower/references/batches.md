@@ -115,6 +115,7 @@ git diff -U0 origin/main... -- '*.py' | sed -nE 's/^(@@.*@@|[-+]).*def ([A-Za-z_
 grep -rln "<registry name or folder name>" --include="*test*" .
 ```
 
+<a id="45-fold-a-pull-request-whose-pass-a-merge-would-end-into-a-batch-already-being-tested"></a>
 <a id="lesson-45"></a>
 
 ### 45. Fold a pull request whose pass a merge would end into a batch about to be tested
