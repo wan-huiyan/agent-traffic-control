@@ -1,6 +1,6 @@
 # The shared laptop
 
-Read this before you start, stop or watch anything on a shared laptop, and when you wake. The one-line rules are in [../SKILL.md](../SKILL.md); this file has each rule in full, why it exists and how to check it. War stories are in [pitfalls.md](pitfalls.md).
+Read this before you start, stop or watch anything on a shared laptop, and when you wake. The one-line rules are in [lessons.md](lessons.md); this file has each rule in full, why it exists and how to check it. War stories are in [pitfalls.md](pitfalls.md).
 
 <a id="lesson-9"></a>
 
@@ -168,7 +168,7 @@ df -h <data volume>; tmutil listlocalsnapshots /; pgrep -lf softwareupdate
 
 **Rule.** Each time you wake, list every job that finished since your last wake, red or green, on every machine and channel you use: the shared test machine, a cloud runner, CI, another family's machine, the laptop's own runs and agents' hand-backs. Act on each one, red first, and write down the time you looked, so the next wake starts from there. Build this as one digest script that reads every channel, not as one watcher per channel.
 
-**Why.** A watcher per channel covers only the channel it was built for. In one month a finished result sat unnoticed for hours four times, and each fix covered only the one channel that had just been missed. A watcher that has died also looks just like a quiet channel (lesson 20).
+**Why.** A watcher per channel covers only the channel it was built for. In one month a finished result sat unnoticed for hours four times, and each fix covered only the one channel that had just been missed. A watcher that has died also looks just like a quiet channel (lesson 20). [`wake_check.py`](../scripts/wake_check.py) reads GitHub Actions only; the other channels are yours to add.
 
 **How to check.** Run the digest and read its header: it names every channel it read and the time of the last wake. A channel it could not read shows as unknown, never as "nothing finished". Plant one finished job on one channel and see it in the next digest. See lessons 20, 27 and 39.
 

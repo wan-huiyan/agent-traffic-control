@@ -1,6 +1,6 @@
 # Landing
 
-Read this before you merge anything, and straight after each landing. The one-line rules are in [../SKILL.md](../SKILL.md); this file has each rule in full, why it exists and how to check it. War stories are in [pitfalls.md](pitfalls.md).
+Read this before you merge anything, and straight after each landing. The one-line rules are in [lessons.md](lessons.md); this file has each rule in full, why it exists and how to check it. War stories are in [pitfalls.md](pitfalls.md).
 
 <a id="lesson-7"></a>
 

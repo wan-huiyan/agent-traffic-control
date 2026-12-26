@@ -1,6 +1,6 @@
 # Control tower: what went wrong, and what the lesson came from
 
-These are the real failures behind the lessons in [../SKILL.md](../SKILL.md), with project
+These are the real failures behind the lessons in [lessons.md](lessons.md), with project
 details removed. Each one says what happened, why it was easy to miss, and what now catches it.
 
 ## The queue that was mostly duplicates (lesson 3)

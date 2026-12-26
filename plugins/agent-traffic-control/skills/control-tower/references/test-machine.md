@@ -1,6 +1,6 @@
 # The shared test machine
 
-Read this before you queue, drop or explain a job on the shared or rented test machine. The one-line rules are in [../SKILL.md](../SKILL.md); this file has each rule in full, why it exists and how to check it. War stories are in [pitfalls.md](pitfalls.md).
+Read this before you queue, drop or explain a job on the shared or rented test machine. The one-line rules are in [lessons.md](lessons.md); this file has each rule in full, why it exists and how to check it. War stories are in [pitfalls.md](pitfalls.md).
 
 <a id="lesson-1"></a>
 
@@ -150,6 +150,8 @@ Before the time limit, the number of local copies equals the number of units the
 ### 43. Know who operates the shared machine before you post a request for it
 
 **Rule.** Before asking for a change to a shared machine's setup (more parallel slots, a lower memory floor, a timeout fix), find out who actually acts on such requests. A results log or status thread is not a request channel unless someone reads it for requests. If nobody else operates the machine, you are the operator: make the change yourself, through its install and qualification steps, and record it.
+
+The same goes for anything that all sessions on a machine share: settings, installed tools, global instructions. Such a change gets one line in the shared diary, with the time and the exact way back. Without it, a session that behaves differently an hour later looks for the cause in its own work, and nobody can undo the change safely.
 
 **Why.** In one session the coordinator posted change requests for the shared test machine on its results thread, addressed to "the machine's own session". The owner pointed out that no one else drove that machine: the coordinator was its only operator. The requests sat unread while the machine kept timing out.
 

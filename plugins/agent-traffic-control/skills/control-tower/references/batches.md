@@ -1,6 +1,6 @@
 # Building a batch
 
-Read this when you choose a batch's members or build and test a batch. The one-line rules are in [../SKILL.md](../SKILL.md); this file has each rule in full, why it exists and how to check it. War stories are in [pitfalls.md](pitfalls.md).
+Read this when you choose a batch's members or build and test a batch. The one-line rules are in [lessons.md](lessons.md); this file has each rule in full, why it exists and how to check it. War stories are in [pitfalls.md](pitfalls.md).
 
 <a id="lesson-4"></a>
 
