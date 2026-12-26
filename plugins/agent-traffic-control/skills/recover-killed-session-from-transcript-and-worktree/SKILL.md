@@ -5,8 +5,8 @@ description: |
   Recover a prior Claude Code session that crashed or was killed mid task — its plan, its work and
   what killed it — from its transcript and its leftover worktree.
 author: Claude Code
-version: 1.2.0
-date: 2026-12-24
+version: 1.2.1
+date: 2026-12-26
 symptom_area: claim
 symptom: "A session crashed or was killed partway, leaving a worktree and no summary."
 first_step: "Read its worktree and transcript for the plan and cause, and check every \"done\" claim again."
@@ -27,12 +27,14 @@ scope: a subagent killed mid-run leaves its partial output sitting in the parent
 a later session resuming that branch reads it as a finished result. Nothing prompts anyone to
 reach for this skill at all.
 
-The [`resume-gate`](../../hooks/resume-gate/) hook in this same plugin is the automatic trigger.
+The [`resume-gate`](../../hooks/resume-gate/) hook in this same plugin is an automatic trigger
+for one case: the interrupted session itself is resumed.
 It runs on `SessionStart:resume`, detects the two ways a subagent dies (the harness's own
 partial-output notice for a synchronous one; a non-`completed` task-notification status for an
 async one), names each affected subagent, and puts an `ask` prompt in front of push / merge /
-deploy until they have been re-verified. Its warning points back here. **Install it once and step
-4 below stops depending on you remembering to do it.**
+deploy until they have been re-verified. Its warning points back here. **A new session that picks
+up a dead one's work gets no warning and no `ask`**: the start-up part does not run there, and the
+hook reads only the current session's transcript. In that case step 4 below depends on you.
 
 - User: "the session yesterday on worktree X got killed, the transcript might help" / "resume it".
 - A `resume-gate` warning on session start naming a subagent whose work was never assessed.
@@ -113,7 +115,8 @@ before you act.
 
 ## Notes
 - **Recovery is the second-best outcome; being told is the first**, so install the
-  [`resume-gate`](../../hooks/resume-gate/) hook described above.
+  [`resume-gate`](../../hooks/resume-gate/) hook described above. It tells you only when the
+  interrupted session itself is resumed.
 - To move the dead session's work onto current main, commit it first, in its worktree and after
   reading `git status --short`: `git switch -c wip/<name> && git add -A && git commit -m "WIP"`. Then
   `git fetch origin && git switch --no-track -c <new-name> origin/main` and cherry-pick its commits.
