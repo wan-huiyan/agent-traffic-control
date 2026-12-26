@@ -43,3 +43,8 @@
 # against the right commit and DELETE this line — do not leave it suppressed:
 #     gh release create v1.13.0 --target 43f4d62 --title v1.13.0 --generate-notes
 1.13.0  # VERSION never held it (path-filter miss); unfillable by automation, see above
+
+# --- a number that was only ever on a branch ---
+# #100 was written as 2.1.1. 2.2.0 landed first, so the change went out as 2.2.1. The
+# gate reads VERSION from the branch's own history, where one commit still says 2.1.1.
+2.1.1  # never on main and never shipped; the change is 2.2.1

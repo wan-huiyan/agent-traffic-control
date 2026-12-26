@@ -1,7 +1,7 @@
 {
   "name": "research-lanes",
   "description": "Optional companion to agent-traffic-control: coordinate several research lanes with one record of evidence and handoffs, and turn failures and user corrections into tested workflow changes.",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "author": {
     "name": "wan-huiyan"
   },

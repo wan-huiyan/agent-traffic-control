@@ -27,18 +27,106 @@ STATUS_RE = re.compile(r"<status>([^<]+)</status>")
 COMPLETED = "completed"
 
 
+# What load() returns for a line the detector has no use for: one shared object,
+# so such a line costs one list slot and nothing else.
+_NOTHING = ("", None)
+
+
 def load(path):
-    """Return [(raw_line, parsed_or_None)]. Never raises on bad input."""
+    """Return one (raw, row) pair per non-blank line, holding only what is read below.
+
+    Never raises on bad input. One line is in memory at a time. What stays of it:
+
+      raw   the segment marks in it, "" for nearly every line
+      row   the Agent/Task calls, killed-agent results and task-notifications in
+            it, with their long texts shortened; None for everything else
+
+    Before 2.2.1 this kept every line whole, as text and unpacked. That was over
+    1 GB for a transcript of a few hundred MB, and a session can start dozens of
+    these hooks at the same moment.
+
+    THIS FUNCTION DECIDES NOTHING. Every rule is still applied once, below, to
+    what is returned here. It may drop a thing only if no rule could ever use it,
+    and it may not fail where the rules would not have: in PreToolUse a failure is
+    exit 2, and exit 2 blocks the call. tests/test_reading.py compares it with the
+    reader that kept everything.
+    """
     entries = []
     with open(path, "r", encoding="utf-8", errors="replace") as fh:
         for line in fh:
             if not line.strip():
                 continue
             try:
-                entries.append((line, json.loads(line)))
+                row = json.loads(line)
             except ValueError:
-                entries.append((line, None))
+                row = None
+            entries.append(_keep(line, row))
+            del line, row  # or a huge line would still be here while the next is read
     return entries
+
+
+def _keep(raw, row):
+    # The marks come from the text, not from the row: a line that is broken, or
+    # only half written yet, can carry one. A newline cannot be part of a mark.
+    marks = "\n".join(match.group(0) for match in _MARK_RE.finditer(raw))
+    kept = {}
+    if isinstance(row, dict):
+        blocks = [short for short in map(_keep_block, _blocks(row)) if short]
+        if blocks:
+            kept["message"] = {"content": blocks}
+        content = row.get("content")
+        if row.get("type") == "queue-operation" and isinstance(content, str):
+            tool_use_id = TOOL_USE_ID_RE.search(content)
+            status = STATUS_RE.search(content)
+            if tool_use_id:
+                kept["type"] = "queue-operation"
+                kept["operation"] = row.get("operation")
+                kept["content"] = "\n".join([
+                    _opening(content, TASK_NOTIFICATION),
+                    tool_use_id.group(0),
+                    status.group(0) if status else "",
+                ])
+    return (marks, kept or None) if marks or kept else _NOTHING
+
+
+def _keep_block(block):
+    """The block with only the fields that are read, or None if none are."""
+    if not isinstance(block, dict):
+        return None
+    if block.get("type") == "tool_use" and block.get("name") in AGENT_TOOLS:
+        tool_input = block.get("input")
+        if isinstance(tool_input, dict):  # the prompt in it can be very long
+            tool_input = {"description": tool_input.get("description")}
+        return {"type": "tool_use", "name": block["name"], "id": block.get("id"),
+                "input": tool_input}
+    if block.get("type") == "tool_result":
+        tool_use_id = block.get("tool_use_id")
+        try:
+            text = _result_text(block)
+        except TypeError:
+            # A part whose "text" is not text. That is an error only if the
+            # result turns out to be an agent's, so leave a part that fails the
+            # same way for signature_a to find.
+            content = [{"text": None}]
+        else:
+            if NEEDLE in text:
+                content = _opening(text, PREFIX) + "\n" + NEEDLE
+            elif isinstance(tool_use_id, (list, dict)):
+                content = ""  # an id that cannot be looked up is an error there too
+            else:
+                return None
+        short = {"type": "tool_result", "content": content}
+        if "tool_use_id" in block:  # signature_a fails on a missing one; so must this
+            short["tool_use_id"] = tool_use_id
+        return short
+    return None
+
+
+def _opening(text, expected):
+    """Just enough of `text` to see whether it starts with `expected`, and whether
+    white space comes first."""
+    start = text.lstrip()
+    return ("" if len(start) == len(text) else " ") + start[:len(expected)]
 
 
 def _blocks(row):
