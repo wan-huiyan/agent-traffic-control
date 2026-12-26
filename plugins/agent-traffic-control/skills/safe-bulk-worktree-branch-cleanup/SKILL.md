@@ -134,7 +134,7 @@ request, 5 a closed one and 7 none.
 
 ## Related skills in this toolkit
 
-- [`verify-a-squash-merge-by-content-not-lineage`](../verify-a-squash-merge-by-content-not-lineage/SKILL.md) — for a KEEP or ASK whose content may have landed another way
+- [`check-a-stale-branch-is-not-undoing-newer-main-work`](../check-a-stale-branch-is-not-undoing-newer-main-work/references/after-a-squash-merge.md) — for a KEEP or ASK whose content may have landed another way, and for files that block a pull after a squash merge
 - [`deploy-from-stale-worktree-silent-rollback`](../deploy-from-stale-worktree-silent-rollback/SKILL.md) — a deploy built from a stale worktree silently rolled back recently merged fixes in production
 - [`check-a-stale-branch-is-not-undoing-newer-main-work`](../check-a-stale-branch-is-not-undoing-newer-main-work/SKILL.md) — a docs-only follow-up PR ships the parent feature's code because the branch was cut from the wrong place
 - [`poll-loop-treats-an-unreadable-status-as-finished`](../poll-loop-treats-an-unreadable-status-as-finished/SKILL.md) — before removing a worktree you check whether its owning session is still alive, and a process search can match a shell that only mentions the words

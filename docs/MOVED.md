@@ -45,7 +45,7 @@ What each note taught is in the skill named on the right, rewritten shorter, in 
 | `parallel-pr-scope-overlap-tiebreaker-delta-check` | [`verify-live-prod-before-shipping-superseded-fix`](../plugins/agent-traffic-control/skills/verify-live-prod-before-shipping-superseded-fix/SKILL.md) |
 | `parallel-pr-template-fork-duplicates-moved-section` | [`check-a-stale-branch-is-not-undoing-newer-main-work`](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/SKILL.md) |
 | `parallel-session-coedit-via-source-mtime-and-idempotent-rebuild` | [`pr-conflict-from-mid-flight-merges`](../plugins/agent-traffic-control/skills/pr-conflict-from-mid-flight-merges/SKILL.md) |
-| `reland-work-that-missed-a-squash-merge` | [`verify-a-squash-merge-by-content-not-lineage`](../plugins/agent-traffic-control/skills/verify-a-squash-merge-by-content-not-lineage/SKILL.md) |
+| `reland-work-that-missed-a-squash-merge` | [`check-a-stale-branch-is-not-undoing-newer-main-work`](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/references/after-a-squash-merge.md#the-work-really-is-missing-from-main) |
 | `scheduled-fallback-check-cites-stale-task-id` | [`poll-loop-treats-an-unreadable-status-as-finished`](../plugins/agent-traffic-control/skills/poll-loop-treats-an-unreadable-status-as-finished/SKILL.md) |
 | `session-context-runs-out-mid-brief-measure-first-hand-back-early` | [`usage-limit-handoff-one-page-with-paste-in-starters`](../plugins/agent-traffic-control/skills/usage-limit-handoff-one-page-with-paste-in-starters/SKILL.md) |
 | `session-handoff-number-collision-with-unmerged-sibling` | [`synthetic-id-collision-rebase`](../plugins/agent-traffic-control/skills/synthetic-id-collision-rebase/SKILL.md) |
@@ -54,7 +54,7 @@ What each note taught is in the skill named on the right, rewritten shorter, in 
 | `stacked-pr-review-per-base-diff-and-attach` | [`stacked-pr-base-branch-deletion-auto-closes-dependent`](../plugins/agent-traffic-control/skills/stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md) |
 | `stale-batch-rebuild-from-members-not-merge-main` | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/SKILL.md) |
 | `subagent-bash-cd-wrong-worktree` | [`pre-dispatch-agent-isolation-parameter-not-prompt`](../plugins/agent-traffic-control/skills/pre-dispatch-agent-isolation-parameter-not-prompt/SKILL.md) |
-| `subagent-driven-branch-ref-froze-stranded-commits` | [`verify-a-squash-merge-by-content-not-lineage`](../plugins/agent-traffic-control/skills/verify-a-squash-merge-by-content-not-lineage/SKILL.md) |
+| `subagent-driven-branch-ref-froze-stranded-commits` | [`check-a-stale-branch-is-not-undoing-newer-main-work`](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/references/after-a-squash-merge.md#the-work-really-is-missing-from-main) |
 | `subagent-pre-existing-misattribution` | [`prove-test-failures-pre-existing-via-clean-worktree`](../plugins/agent-traffic-control/skills/prove-test-failures-pre-existing-via-clean-worktree/SKILL.md) |
 | `subagent-read-stale-worktree-needs-head-pin` | [`pre-dispatch-agent-isolation-parameter-not-prompt`](../plugins/agent-traffic-control/skills/pre-dispatch-agent-isolation-parameter-not-prompt/SKILL.md) |
 | `test-pass-tied-to-a-tree-survives-a-clean-main-merge` | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/SKILL.md) |
@@ -149,3 +149,12 @@ it now. The full old wording is at tag v2.3.1, in `plugins/agent-traffic-control
 | `parallel-subagent-fanout-rate-limit-recover-from-disk` | [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/SKILL.md#files-decide-reruns-from-the-disk), and its `references/workflow-failures.md` |
 | `subagent-reports-complete-but-pr-unmerged` | [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/SKILL.md#finish-its-pull-request) |
 | `code-review-subagent-fabricates-specifics-to-inflate-severity` | [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/SKILL.md#is-what-a-checker-says-true) |
+
+## Merged on 2026-12-26 (version 2.7.0): four pages about git and pull requests
+
+Each was about the same moment as the page it is now part of. The full old wording is at tag v2.6.0, in
+`plugins/agent-traffic-control/skills/`.
+
+| Old name | Now part of |
+|---|---|
+| `verify-a-squash-merge-by-content-not-lineage` | [`check-a-stale-branch-is-not-undoing-newer-main-work`](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/references/after-a-squash-merge.md) |

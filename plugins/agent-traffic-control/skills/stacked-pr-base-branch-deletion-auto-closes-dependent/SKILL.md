@@ -292,7 +292,7 @@ gh pr diff <NEW_PR> | head -50
   state=MERGED and move on" — this skill extends that advice with: if you
   also need to clean up the branch AND a stacked PR depends on it, follow
   Pattern A or B above and its check instead of using the API delete directly.
-- **Sister skill — different problem:** `verify-a-squash-merge-by-content-not-lineage`
+- **Sister skill — different problem:** `check-a-stale-branch-is-not-undoing-newer-main-work`
   also covers commits pushed after PR squash-merge — different failure mode
   (stranded commits vs auto-closed PR).
 

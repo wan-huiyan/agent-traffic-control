@@ -1,80 +1,63 @@
-# Planning a big redesign beside other branches
-
-Read this before a redesign, restructure or migration replaces shared templates, layouts or views; when several planned pieces of work all edit one file; or when a section shows up on two pages after two clean merges. The short version is in [../SKILL.md](../SKILL.md).
+# A big redesign beside other open branches
 
 ## Before the plan: which open branches touch these files?
 
-Auditing main is not enough. A long-running branch (a client variant, a release, staging) may hold fixes to a file you are about to rewrite. Every one of your pull requests will merge cleanly, and afterwards those fixes, often accessibility and safety ones, cannot be cherry-picked: they conflict head-on with the new markup. In one redesign, ten commits on a release branch were missed and four of them touched files the redesign replaced.
+Checking `main` is not enough. A long-running branch (a client version, a release, staging) can hold fixes to a
+file that you are about to replace. Your pull requests will merge cleanly, and afterwards those fixes, often for
+accessibility or safety, cannot be brought over: they conflict with every line of the new file. In one redesign
+ten commits on a release branch were missed, and four of them touched replaced files.
 
 ```bash
 git fetch origin
 set -- <planned file 1> <planned file 2>
-# run this from the repo root. A mistyped path would count as 0
+# run this from the top folder. A mistyped path would count as 0
 for p in "$@"; do git cat-file -e "origin/main:$p" 2>/dev/null || echo "NOT ON MAIN: $p"; done
 git branch -r --no-merged origin/main --format='%(refname:short)' | while read -r b; do
   n=$(git rev-list --count "origin/main..$b" -- "$@") || { echo "COULD NOT READ $b"; continue; }
   [ "$n" -gt 0 ] && echo "$n commits touch planned files: $b (last: $(git log -1 --format=%ar "$b"))"
 done
-# what they are
-git log --oneline origin/main..<branch> -- <planned files>
 ```
 
-Branches with commits in the last 30 days or an open pull request count. A branch whose content was squash-merged still shows up: read it before you worry. In a repo with several apps, run it once per app.
+A squash-merged branch still shows up, so read it before you worry. For each branch that counts, ask the owner
+before the plan is fixed:
 
-For each branch it finds, ask the owner, before the plan is fixed:
-
-1. Land those commits on main first, so the redesign absorbs them?
+1. Land those commits on `main` first, so that the redesign takes them in?
 2. Leave those files out of the redesign for now?
-3. Accept a hand merge later, and write down how it will be done?
+3. Accept a merge by hand later, and write down how?
 
-Put the answer in the plan. If the owner says "just go", write the skipped audit in the plan's risks. After the redesign lands, run the last command again: anything it lists is the hand merge you planned for. Less needed when you only restyle and do not replace files.
+Write the answer in the plan. If the owner says "just go", write the skipped check in the plan as a risk.
 
 ## Several pieces of work, one shared file
 
-"Split only if the files do not overlap" would make all of this serial. Work on one file can be written in parallel and merged one at a time.
+They can be written side by side, and must be merged one at a time.
 
-1. **Riskiest first, alone.** If one piece changes stored data or the backend, must read old records, or depends on a probe that could fail, it goes first. Its result decides what a later panel can show. Land it, deploy it, and let one real run write the new data before the screen that needs it is built. Until then the screen says "not available"; never invent the data.
-2. **Write the rest in parallel,** each on its own branch from `origin/main`.
-3. **Merge by rising risk:** template only, then template with new routes, then whatever depends on the backend. Each later branch rebases after the one before it lands. If review and CI take longer than writing, write the next piece on the merged previous one instead: no rebase at all. Research for it can still overlap.
-4. **Name the two places that collide.** The shared style block: give each piece its own marker comment (`/* === Slice B === */`). The bottom of the page: decide whose section is last, who sits above it, and who replaces something. Each piece inserts only at its own place.
-5. **Or split the file first.** A small first pull request that moves the page into partials (`{% include %}`) gives each piece its own file, so they merge in any order. It costs one more pull request and review. Worth it when all the pieces land in this round, not for one or two. Let the owner choose.
-6. **Point prompts at text to search for, not line numbers.** They move with the first merge.
+1. **The riskiest first, alone:** whatever changes stored data or the backend. Land it, deploy it, and let one real
+   run write the new data before you build the screen that shows it. Until then the screen says "not available".
+   Never invent the data.
+2. **Write the others side by side,** each on its own branch from `origin/main`. Merge them from low risk to high,
+   and bring `main` into the next one after each landing.
+3. **Name the places that collide:** give each piece its own marker comment in the style block, and agree who is
+   last on the page. Each piece inserts only at its own place.
+4. **Or split the file first,** in a small pull request that gives each piece its own file. Then they merge in any
+   order.
+5. Prompts name text to search for, not line numbers. The first merge moves them.
 
-Each piece's prompt stands alone: its branch, its place on the page, and which merge it waits for.
-
-### All in one session, with many agents
-
-1. Build and commit the shared base first: design tokens, shared state with its tests, data helpers. Look at it in a browser with real data.
-2. Create one placeholder file per panel with its final name and inputs, wired into the page, so the whole app builds. Each agent then overwrites exactly one file.
-3. Give each agent both sources: the prototype for how it looks, the existing component for what it is bound to and its edge cases. A prototype often has made-up data and none of the guards.
-4. Send a small first wave. It finds gaps in the shared base before the larger wave relies on it.
-5. Each agent writes only its own file and prefixes its helpers. No git, no code generation, no dev server, no full build: the coordinator does those.
-6. Check with the type checker and a browser on a freshly started dev server, not the one that was hot-reloading during the edits.
-
-One run ported about a dozen components with 16 agents this way, with no two agents editing the same file.
+With many agents in one session: commit the shared base and one placeholder file for each panel first. Each agent
+then overwrites exactly one file and runs no git. Send a small first group, because it finds the gaps in the base.
+At the end check with a freshly started server, not the one that was reloading during the edits.
 
 ## Afterwards: the same section on two pages
 
-One pull request moved a section from page X to page Y. Another, written before that landed, copied the old X into a new page Z. They touch different files, so git sees nothing, each page's tests pass, and the section is now on both Y and Z. Neither reviewer saw both changes.
+One pull request moved a section from page X to page Y. Another one, written before that landed, copied the old X
+into a new page Z. The files differ, so git sees nothing, every test passes, and the section is on both pages.
 
 ```bash
 # more than one file: found it
 grep -rln '<the section id or heading>' <templates folder>
+# a move and a copy that landed close together
+gh pr list --state merged --limit 30 --json number,title,mergedAt
 ```
 
-```bash
-# a “move” and a “copy” or “promote” close together
-gh pr list --state merged --limit 30 --json number,title,mergedAt --jq '.[] | "\(.mergedAt)  #\(.number)  \(.title)"'
-```
-
-Then render each route and count the id: exactly one should show it. With Flask, for example, `app.test_client().get(route).data.decode().count("<id>")`. Delete the copy, usually in the newer page, with a comment that says where the section lives now. Update any test that asserted the copy, and check that scripts looking for the id still find it on the right page.
-
-To prevent it, rebase the copying branch before it merges and look for "moved X to Y" among recent merges. "Mergeable" is only a check of the text. For sections with one home, a test settles it whichever lands first:
-
-```python
-UNIQUE_SECTIONS = {"Feature Snapshot": "/library/explorer"}      # heading: the one route that shows it
-
-@pytest.mark.parametrize("title,home", UNIQUE_SECTIONS.items())
-def test_section_has_one_home(client, title, home):
-    assert [r for r in PRIMARY_ROUTES if title in client.get(r).data.decode()] == [home]
-```
+Delete the copy, usually in the newer page, and correct a test that expects it there. Scripts that look for the
+section must still find it on the right page. For a section with one home, a test that opens every page and expects
+it on exactly one settles this for good.

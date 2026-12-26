@@ -134,7 +134,7 @@ Step 7: `git push --force-with-lease` succeeded, `gh pr edit` refreshed the body
 - **If the rebase replays MANY more commits than you expect** (e.g., you committed 1 thing but rebase says "Rebasing 1/14"), you're probably on the wrong branch or your branch accumulated work from a sibling. Verify with `git status`, which names the branch being rebased, before continuing. Abort with `git rebase --abort` if the count is suspicious.
 - **The `warning: skipped previously applied commit` line is your friend** — it's git telling you the rebase identified a squash-merge equivalence via `git patch-id`. If you don't see this warning when you expected to (i.e., your branch was based on an unmerged branch that has now squash-merged), check whether that base branch's content is actually on main via `git log origin/main --grep` or `git diff <merge-base>..origin/main -- <file>`.
 - **Refreshing the PR description after rebase is non-optional.** The original body may contain claims that are no longer true (e.g., "builds on unmerged branch X"). Reviewers will be confused unless you strike through outdated notes and add a "rebased onto current main" line.
-- **Adjacent skill:** `verify-a-squash-merge-by-content-not-lineage` covers a related but different symptom ("untracked working tree files would be overwritten by merge"). Use that one when the conflict is about uncommitted local changes vs. an incoming merge, not about a feature branch needing rebase.
+- **Adjacent skill:** `check-a-stale-branch-is-not-undoing-newer-main-work` covers a related but different symptom ("untracked working tree files would be overwritten by merge"). Use that one when the conflict is about uncommitted local changes vs. an incoming merge, not about a feature branch needing rebase.
 
 ## References
 
@@ -150,7 +150,7 @@ Step 7: `git push --force-with-lease` succeeded, `gh pr edit` refreshed the body
 `gh-pr-merge-worktree-checkout-trap` is hidden from the skill list, so the Skill tool refuses it:
 open the file with Read.
 
-- [`verify-a-squash-merge-by-content-not-lineage`](../../verify-a-squash-merge-by-content-not-lineage/SKILL.md) — checking whether an upstream commit survived a propagation PR (ancestry says no, content says yes), or `gh pr merge --squash` printing far more files than your PR touched
+- [`check-a-stale-branch-is-not-undoing-newer-main-work`](../../check-a-stale-branch-is-not-undoing-newer-main-work/references/after-a-squash-merge.md) — checking whether an upstream commit survived a propagation PR (ancestry says no, content says yes), or `gh pr merge --squash` printing far more files than your PR touched
 - [`gh-pr-merge-worktree-checkout-trap`](../../gh-pr-merge-worktree-checkout-trap/SKILL.md) — `gh pr merge` fails in a way that looks like a conflict but is an UNSTABLE mergeStateStatus
 - [two dots against three](../../check-a-stale-branch-is-not-undoing-newer-main-work/references/checks.md#two-dots-three-dots) — a false "this PR deletes files on main" alarm from using two-dot instead of three-dot diff
 - [`check-a-stale-branch-is-not-undoing-newer-main-work`](../../check-a-stale-branch-is-not-undoing-newer-main-work/SKILL.md) — a PR from an old branch point silently reverts files that landed on main afterwards, or `git diff main...<branch>` reports dozens of upstream files because the local `main` ref is stale

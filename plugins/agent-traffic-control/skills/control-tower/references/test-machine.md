@@ -88,7 +88,7 @@ Give the tool a `lone` command that runs `lone()` over the live queue, and run i
 
 ### 19. Sent is not stored, and ended is not a result
 
-**Rule.** After a submit, read the machine's own status for that ID. Treat "the tool printed an ID" as unknown until the machine lists it. The same goes for everything you send: a comment, a setting, a merge. The tool that sends reads back and prints `asked N, stored N`. A job's state is one of these words: waiting, running, green, red, cancelled, killed (memory or time), never started, unreadable. Print "merged" only when the merge commit the forge names is in main; after a squash the branch's own commits never are (`verify-a-squash-merge-by-content-not-lineage`).
+**Rule.** After a submit, read the machine's own status for that ID. Treat "the tool printed an ID" as unknown until the machine lists it. The same goes for everything you send: a comment, a setting, a merge. The tool that sends reads back and prints `asked N, stored N`. A job's state is one of these words: waiting, running, green, red, cancelled, killed (memory or time), never started, unreadable. Print "merged" only when the merge commit the forge names is in main; after a squash the branch's own commits never are (`check-a-stale-branch-is-not-undoing-newer-main-work`).
 
 **Why.** One submit printed an ID that never appeared in the machine's job list, and everyone waited for a result that could never arrive. In three later days there were about 30 mix-ups of this kind. One job had been dead for 22 hours before anybody looked, and another had never been handed in. The folder of a cancelled run was taken for the finished result, and the owner was told so.
 

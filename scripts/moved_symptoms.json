@@ -253,14 +253,14 @@
  },
  {
   "old": "reland-work-that-missed-a-squash-merge",
-  "link": "verify-a-squash-merge-by-content-not-lineage/references/work-that-missed-the-squash.md",
+  "link": "check-a-stale-branch-is-not-undoing-newer-main-work/references/after-a-squash-merge.md#the-work-really-is-missing-from-main",
   "area": "git",
   "symptom": "A fixed bug is back after the merge, or the squash commit holds only your first commit.",
   "first_step": "Compare your branch with `main` by content and open a new pull request for what is missing."
  },
  {
   "old": "subagent-driven-branch-ref-froze-stranded-commits",
-  "link": "verify-a-squash-merge-by-content-not-lineage/references/work-that-missed-the-squash.md",
+  "link": "check-a-stale-branch-is-not-undoing-newer-main-work/references/after-a-squash-merge.md#the-work-really-is-missing-from-main",
   "area": "git",
   "symptom": "The pull request merged, but whole files or later commits are missing from `main`.",
   "first_step": "Before merging, check that `HEAD`, the branch and `origin/<branch>` are the same commit."
@@ -642,5 +642,12 @@
   "area": "sub",
   "symptom": "A review agent marks a finding blocking and cites exact line numbers or call counts you do not recognise.",
   "first_step": "Check each cited number and name in the reviewed commit before acting on the severity."
+ },
+ {
+  "old": "verify-a-squash-merge-by-content-not-lineage",
+  "link": "check-a-stale-branch-is-not-undoing-newer-main-work/references/after-a-squash-merge.md",
+  "area": "git",
+  "symptom": "After a squash merge: `git branch -d` refuses the branch once its remote copy is gone, `git merge-base --is-ancestor` says it is missing, or `untracked working tree files would be overwritten`.",
+  "first_step": "Read the squash commit's files; history checks cannot see squashed work, and `git branch -d` succeeding proves nothing."
  }
 ]

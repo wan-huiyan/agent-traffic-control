@@ -1,8 +1,8 @@
 # All skills
 
-All 25 skills in the `agent-traffic-control` plugin, grouped by the moment they belong to. To search by
+All 24 skills in the `agent-traffic-control` plugin, grouped by the moment they belong to. To search by
 error message or by what you see on screen, use
-[the symptom page](../plugins/agent-traffic-control/skills/find-by-symptom/SYMPTOMS.md) instead. 19 are listed for Claude and
+[the symptom page](../plugins/agent-traffic-control/skills/find-by-symptom/SYMPTOMS.md) instead. 18 are listed for Claude and
 6 are hidden; a hidden skill is reached by opening its file.
 
 Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old one went.
@@ -38,7 +38,7 @@ Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old o
 | Skill | Role |
 |---|---|
 | [**pr-conflict-from-mid-flight-merges**](../plugins/agent-traffic-control/skills/pr-conflict-from-mid-flight-merges/) | Mid-flight merges of unrelated PRs creating cascading conflicts on your branch — the rebase recipe, plus why a stated COUNT is the one reconciliation where taking either side of the conflict is wrong. |
-| [**check-a-stale-branch-is-not-undoing-newer-main-work**](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/) | A branch cut from an old main silently reverts files or ledger rows that landed afterwards, with no conflict; and the measuring half: a stale local `main` ref makes a correct three-dot diff report dozens of files you never touched. *Merged from four skills on 2026-11-22.* |
+| [**check-a-stale-branch-is-not-undoing-newer-main-work**](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/) | Will this branch undo newer work on `main`, and did my work survive? Old files under a new parent pass every "am I behind" check and merge cleanly: the check for that, and how to put lost lines back. Also what is really on `main` after a squash merge, when git calls landed work missing. |
 | [**synthetic-id-collision-rebase**](../plugins/agent-traffic-control/skills/synthetic-id-collision-rebase/) | Two sessions both claimed the same numeric ID (tracker entry, ADR number, fixture row) — rename + propagate during rebase. |
 
 ### D. What agents report
@@ -54,7 +54,6 @@ Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old o
 
 | Skill | Role |
 |---|---|
-| [**verify-a-squash-merge-by-content-not-lineage**](../plugins/agent-traffic-control/skills/verify-a-squash-merge-by-content-not-lineage/) | After a squash merge, `is-ancestor` says MISSING, the merge output lists files you never touched as created, or untracked leftovers block `git pull`. Check by content, not ancestry. *Merged from three skills on 2026-11-22.* |
 | [**gh-pr-merge-worktree-checkout-trap**](../plugins/agent-traffic-control/skills/gh-pr-merge-worktree-checkout-trap/) | `gh pr merge` prints an error because `main` is checked out in another worktree. The merge on GitHub has usually already happened, so check the pull request before running it again. |
 | [**stacked-pr-base-branch-deletion-auto-closes-dependent**](../plugins/agent-traffic-control/skills/stacked-pr-base-branch-deletion-auto-closes-dependent/) | When a stacked PR's base branch is deleted (or auto-deleted by GitHub on merge), the dependent PR auto-closes — even if it had unmerged code. Re-target before the base disappears. |
 | [**prep-pr-close-keyword-auto-closes-issue**](../plugins/agent-traffic-control/skills/prep-pr-close-keyword-auto-closes-issue/) | A prep/scaffolding PR with a `Closes #X` keyword auto-closes the issue on merge — even though the feature isn't done. Use `Refs #X` for prep PRs; reserve `Closes` for the PR that actually ships the feature. |
