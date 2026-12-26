@@ -2,6 +2,11 @@
 
 ## Version history
 
+- **v2.7.0** (2026-12-26) — **The overnight skill lives here now.** `overnight-multi-issue-implementation` takes a group of related issues to reviewed pull requests by morning. It was the last skill left in the overnight-workflows repository, on the same subject as this one, so that repository is archived. 25 skills become 26. No hook or program changed.
+
+  - *If you installed it from there:* install this plugin instead, then `/plugin uninstall overnight-multi-issue-implementation@wan-huiyan-overnight-workflows`.
+  - *Its text* is version 1.7.0 from there with a shorter description (1,307 characters became 564) and pointers to the pages of this plugin. What it does, and the rule that it merges only what you allowed, did not change.
+  - *Two lessons that had never been released* are now reference pages of it: make a check fail before you trust it, and two lanes that check each other, with the commit under review pinned.
 - **v2.6.0** (2026-12-26) — **One page now answers "the helper stopped, or says it is done: what is really there?"** Four pages answered it, each for one kind of result, and told the same stories. 28 skills become 25. No hook or program changed.
 
   - *Three names stop working when you type them:* `parallel-subagent-fanout-rate-limit-recover-from-disk`, `subagent-reports-complete-but-pr-unmerged` and `code-review-subagent-fabricates-specifics-to-inflate-severity`. All three are now part of `parallel-impl-agent-dies-mid-stream-verify-working-tree`. [MOVED.md](MOVED.md) and the symptom page lead to the right heading, also from the older names that pointed to them. The full old wording is at tag v2.3.1.
