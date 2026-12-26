@@ -29,9 +29,13 @@ case "$*" in *"--state open"*) k=open ;; *) k=all ;; esac
 cat "$GH_STATE/$k"
 if [ -f "$GH_STATE/$k.fails" ]; then cat "$GH_STATE/$k.fails" >&2; exit 1; fi
 """
-# Passes everything on, except `git status` in the folder $HANG: that starts a child and hangs.
+# Passes everything on, except `git status` in the folder $HANG: that starts a child and hangs. $WARN is
+# a warning that comes with the list of branches.
 FAKE_GIT = """#!/bin/sh
-case "$*" in *"$HANG status"*) sleep 25 & echo $! > "$GH_STATE/pid"; wait ;; esac
+case "$*" in
+  *for-each-ref*) [ -z "$WARN" ] || echo "$WARN" >&2 ;;
+  *"${HANG:-no folder} status"*) sleep 25 & echo $! > "$GH_STATE/pid"; wait ;;
+esac
 exec "%s" "$@"
 """ % shutil.which("git")
 
@@ -210,6 +214,12 @@ def build_trees(base):
     path = branch("submodule")
     git(path, "update-index", "--add", "--cacheinfo", "160000,%s,sub" % first)
     git(path, "commit", "-qm", "sub")
+    os.makedirs(os.path.join(path, "sub"), exist_ok=True)
+    path = branch("submodule-and-more", "submodule")
+    write(path, "zoo.txt")
+    git(path, "add", "zoo.txt")
+    git(path, "commit", "-qm", "zoo")
+    git(path, "update-index", "--skip-worktree", "zoo.txt")
     os.makedirs(os.path.join(path, "sub"), exist_ok=True)
     branch("standing")
     branch("hanging")
@@ -456,6 +466,13 @@ class CleanupPlan(unittest.TestCase):
             self.expect(rows, remote__nopr=("CANNOT READ", "not all read"), remote__in_trunk=("SAFE", "in origin/main"))
             self.assertNotIn("no pull request ever", out)
 
+    def test_a_warning_about_a_branch_is_not_an_answer(self):
+        path = os.path.join(BASE, "git-bin") + os.pathsep + os.environ["PATH"]
+        for ref, want in (("refs/remotes/origin/HEAD", "SAFE"), ("refs/remotes/origin/fix", "CANNOT READ")):
+            with mock.patch.dict(os.environ, PATH=path, WARN="warning: ignoring broken ref " + ref):
+                code, rows, _ = self.plan("app")
+            self.assertEqual((code, rows["remote -dash"][0]), (4, want), ref)
+
     def test_a_folder_that_hangs_is_given_up_with_everything_it_started(self):
         env = {"PATH": os.path.join(BASE, "git-bin") + os.pathsep + os.environ["PATH"], "HANG": BASE + "/octo/trees/hanging"}
         started = time.monotonic()
@@ -518,7 +535,8 @@ class CleanupPlan(unittest.TestCase):
 
     def test_files_that_git_was_told_not_to_watch(self):
         self.expect(self.trees(), worktree__unwatched=("KEEP", "skip-worktree or assume-unchanged), so changes do not show: "
-                                                       "1 (kept.txt)"))
+                                                       "1 (kept.txt)"),
+                    worktree__submodule_and_more=("KEEP", "1 (zoo.txt); it has submodules"))
 
     def test_a_detached_head(self):
         self.expect(self.trees(), worktree__lost=("KEEP", "no branch that stays holds its commit"),
@@ -626,6 +644,8 @@ MUTATIONS = [
      "no_gh_is_never"),
     ("return prs, False", "return prs, True", "a_full_page"),
     ("if p.returncode not in ok:", "if False:", "a_full_page"),
+    (" if not HARMLESS.match(line)]", "]", "a_warning_about"),
+    ("/HEAD$\")", "/\")", "a_warning_about"),
     ("os.killpg(p.pid, signal.SIGKILL)", "p.kill()", "a_folder_that_hangs"),
     ('"--no-optional-locks", ', "", "it_changes_nothing"),
     ("worktree list --porcelain |", "worktree list |", "the_backup_commands"),
@@ -639,13 +659,15 @@ MUTATIONS = [
     ('"--ignored=matching", ', "", "ignored_files"),
     ("not SECRET.search(n), ", "", "ignored_files"),
     ("bool(REBUILT.search(n)), ", "", "ignored_files"),
+    ('                found.append((ASK, "it has submodules"))\n',
+     '                found.append((ASK, "it has submodules"))\n                break\n', "files_that_git"),
     ("        if hidden:\n", "        if False:\n", "files_that_git"),
     ("found.append((KEEP, w[\"HEAD\"]))", "pass", "a_detached_head"),
     ("in (KEEP, SAFE) and current", "in () and current", "a_detached_head"),
     ("        if nested:\n", "        if False:\n", "another_worktree"),
     ('if "locked" in w:', "if False:", "locked_missing"),
     ('if "prunable" in w:', "if False:", "locked_missing"),
-    ('if row[2:8] == "160000":', "if False:", "locked_missing"),
+    ('if row[2:8] == "160000" and', "if False and", "locked_missing"),
     ("        if inside(self.here, real):\n", "        if False:\n", "the_main_worktree"),
     ('if w.get("main"):', "if False:", "the_main_worktree"),
     ("        if going:\n", "        if False:\n", "something_in"),

@@ -50,9 +50,13 @@ GOING_ON = {"MERGE_HEAD": "a merge", "rebase-merge": "a rebase", "rebase-apply":
 SECRET = re.compile(r"(^|/)\.env|\.(pem|key|p12|tfvars)$|secret|credential", re.I)
 REBUILT = re.compile(r"(^|/)(node_modules|__pycache__|\.DS_Store|\.pytest_cache|\.venv|venv)(/|$)|\.pyc$")
 
+# some versions of git say this after the remote's trunk was renamed; the pointer itself holds no work
+HARMLESS = re.compile(r"warning: ignoring (broken ref|dangling symref) refs/remotes/[^/]+/HEAD$")
+
 NOT_LOOKED_AT = """\
 a session or program that uses a worktree and has written nothing lately: ask before you remove one
 inside folders that git ignores or does not track: only the folder is named
+what a clean filter strips on commit, such as notebook outputs: git calls the file clean
 commits that only a reflog remembers (amended, reset, or made on a detached HEAD and left)
 stashes: they belong to the whole clone and stay when a worktree or branch goes
 other clones and other computers
@@ -88,7 +92,7 @@ def call(cmd, seconds, ok=(0,), warnings=True):
         except subprocess.TimeoutExpired:
             pass  # stuck inside the system, as on a cloud drive: leave it
         raise Unread("%s took longer than %d s" % (name, seconds))
-    said = os.fsdecode(err).strip().splitlines()
+    said = [line for line in os.fsdecode(err).strip().splitlines() if not HARMLESS.match(line)]
     if p.returncode not in ok:
         raise Unread("%s failed: %s" % (name, shown((said or ["exit %d" % p.returncode])[0][:160])))
     if said and p.returncode == 0 and not warnings:
@@ -430,9 +434,8 @@ class Plan:
                 found.append((verdict, "%s: %s" % (what, few(names))))
         hidden = []
         for row in self.git("-C", path, "ls-files", "-v", "-s", "-z")[1].split("\0"):
-            if row[2:8] == "160000":
+            if row[2:8] == "160000" and (ASK, "it has submodules") not in found:
                 found.append((ASK, "it has submodules"))
-                break
             # S and small letters: git was told not to look, so `status` hides a change
             if row and (row[0] == "S" or row[0].islower()):
                 name = row.split("\t", 1)[1]

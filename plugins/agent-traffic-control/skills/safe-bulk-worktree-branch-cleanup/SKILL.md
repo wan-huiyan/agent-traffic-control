@@ -53,6 +53,7 @@ A branch that is checked out is KEEP. So clean up twice: first the worktrees, th
 **What it can't see:**
 - a session that uses a worktree and has written nothing for 24 hours. Ask before you remove one
 - what is inside an ignored or untracked folder. It names only the folder
+- what a clean filter strips on commit, such as notebook outputs: git calls the file clean
 - commits that only a reflog remembers, for instance after `git reset`
 - a merge that was undone later: the commits count as merged
 - other clones, other computers, and branches of other remotes (`--remote <name>`)
@@ -73,6 +74,8 @@ git -C "<path>" switch -c "salvage/<worktree name, without spaces>" && git -C "<
 - `!!` marks an ignored file. `add -A` skips it, so add each one with `-f`, or copy a `.env` somewhere safe.
   Look inside `.claude/` too: it can hold settings or skills.
 - Do not push a salvage branch unread: it can hold secrets.
+- Now the program says `changed 0.1 hours ago`, because of you. If that is the only reason left, the worktree may go.
+  Don't lower `--recent-hours` for all of them: that number protects other people's worktrees.
 - If git warns `adding embedded git repository`, that folder was not saved. Move it out, then add and commit again.
 - Leave a worktree alone while a live session uses it, or while another worktree is inside it: both would go.
 
