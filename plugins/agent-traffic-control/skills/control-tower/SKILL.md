@@ -55,8 +55,8 @@ Read the file before that kind of work. [references/lessons.md](references/lesso
 
 | Before you | Lessons | File |
 |---|---|---|
-| rely on this skill on a new machine, or after a long gap | 62 | [installed-copy.md](references/installed-copy.md) |
-| queue, drop or explain a job on the shared test machine | 1, 2, 3, 19, 30, 32, 41, 43, 44 | [test-machine.md](references/test-machine.md) |
+| rely on this skill on a new machine or after a long gap, or on rule files in worktrees elsewhere | 62 | [installed-copy.md](references/installed-copy.md) |
+| queue, drop or explain a job on the shared test machine, or change anything all sessions on a machine share | 1, 2, 3, 19, 30, 32, 41, 43, 44 | [test-machine.md](references/test-machine.md) |
 | choose a batch's members, build it or test it | 4, 5, 6, 23, 25, 26, 45, 46, 67, 68 | [batches.md](references/batches.md) |
 | merge anything, and straight after each landing | 7, 8, 18, 21, 24, 34, 38, 39, 40, 42, 49, 65, 75, 76, 79 | [landing.md](references/landing.md) |
 | explain why nothing lands, or quote a CI saving | 69, 70, 71, 72 | [ci.md](references/ci.md) |

@@ -38,4 +38,6 @@ Then turn on auto-update: run `/plugin`, open the Marketplaces tab, select the m
 }
 ```
 
+**The same gap inside a repository.** Rules in a repository's `.claude/rules` folder did not load for files in a worktree that lay outside the folder the session had started in: seen on one machine, with nothing to say so. If your sessions start in one folder and work in worktrees somewhere else, give them those rules through a hook, or name the rule files in each brief. To check your setup, put a marker sentence in one rule file, work on a matching file in such a worktree, and ask the session to quote the marker.
+
 A refreshed plugin loads after `/reload-plugins` or in the next session. The same gap applies to any rule written down for an agent: one that is broken again after being written down belongs in a hook or a check, not in more words.
