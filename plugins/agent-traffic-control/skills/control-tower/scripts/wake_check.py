@@ -7,7 +7,7 @@ One line per check: OK, ACT or UNKNOWN, then what was read. What could not be re
 never OK, and an empty answer is not a zero. The last lines name what no program can answer, and
 the --since value for the next wake: this program stores nothing.
 
-Exit status: 0 every check OK, 3 at least one ACT, 4 no ACT but at least one UNKNOWN.
+Exit status: 0 every check it ran is OK, 3 at least one ACT, 4 no ACT but at least one UNKNOWN.
 1 and 2 mean that the program itself failed or was called wrongly: it checked nothing.
 """
 import argparse
@@ -27,6 +27,7 @@ WORKERS = 4          # calls at the same time: helpers use the shared machine's 
 CALL_SECONDS = 25    # the longest one call may take
 TOTAL_SECONDS = 50   # after this no new call starts, and a running one is stopped
 PAGE = 500           # most pull requests or runs read in one call; a full page is not a count
+RUN_HOURS = 6        # a run that began this long before the last wake may have finished after it
 RED = {"failure", "timed_out", "startup_failure", "action_required"}
 MEMINFO = "/proc/meminfo"
 SHA = re.compile(r"\b[0-9a-f]{7,40}\b")
@@ -223,10 +224,10 @@ def check_armed(read, a, counts, prs):
 
 
 def check_runs(read, a, counts, prs):
-    # No start-date filter: a run that began before the last wake may have finished after it.
+    # Newest first by the time each run was created, so a full page must reach back RUN_HOURS before
+    # the last wake. A run that took longer, or an old one started again, can still be missed.
     runs = read.json(["gh", "run", "list", "--repo", a.repo, "--limit", str(PAGE), "--json",
                       "databaseId,conclusion,createdAt,updatedAt,headBranch,status,workflowName"])
-    a.runs_read = True
     if not runs:
         return "UNKNOWN", "GitHub Actions lists no run at all, so nothing says that CI runs here"
     since = stamp(a.since)
@@ -243,9 +244,12 @@ def check_runs(read, a, counts, prs):
              "%d finished since %s%s" % (len(done), since, " (assumed: no --since)" if a.assumed else ""),
              "%d still going" % len(going)]
     oldest = min(r["createdAt"] for r in runs)
-    short = len(runs) >= PAGE and oldest > since
+    reach = stamp(a.since - dt.timedelta(hours=RUN_HOURS))
+    short = len(runs) >= PAGE and oldest > reach
+    a.runs_read = not short
     if short:
-        text.append("the %d runs read go back only to %s" % (len(runs), oldest))
+        text.append("the %d runs read go back only to %s: read the rest with `gh run list --repo %s --limit 1000 "
+                    "--created %s..%s`, then pass --since %s" % (len(runs), oldest, a.repo, reach, oldest, stamp(a.now)))
     return ("ACT" if red else "UNKNOWN" if short else "OK"), "; ".join(text)
 
 
@@ -382,7 +386,7 @@ def main(argv=None):
     states = [s for _, s, _ in results]
     print("\n%d OK, %d ACT, %d UNKNOWN. Next wake: --since %s" % (
         states.count("OK"), states.count("ACT"), states.count("UNKNOWN"),
-        # runs that could not be read this time must still be new the next time
+        # unless every run since the last wake was read, they must still be new the next time
         stamp(a.now if a.runs_read else a.since)))
     return EXIT_ACT if "ACT" in states else EXIT_UNKNOWN if "UNKNOWN" in states else EXIT_OK
 

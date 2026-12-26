@@ -184,8 +184,13 @@ class WakeCheck(unittest.TestCase):
 
     def test_a_run_list_that_does_not_reach_back_to_the_last_wake_is_unknown(self):
         late = [run(i, createdAt="2026-01-01T09:30:00Z") for i in range(500)]
-        self.assertEqual(self.one("GitHub Actions runs", runs=late)[0], "UNKNOWN")
-        self.assertEqual(self.one("GitHub Actions runs", runs=late[1:] + [run(0)])[0], "OK")
+        state, text = self.one("GitHub Actions runs", runs=late)
+        self.assertEqual(state, "UNKNOWN")
+        self.assertIn("--created 2026-01-01T03:00:00Z..2026-01-01T09:30:00Z`, then pass --since 20", text)
+        # a run that began before the last wake may have finished after it, so just reaching it is not enough
+        self.assertEqual(self.one("GitHub Actions runs", runs=late[1:] + [run(0)])[0], "UNKNOWN")
+        early = run(0, createdAt="2026-01-01T03:00:00Z", updatedAt="2026-01-01T03:10:00Z")
+        self.assertEqual(self.one("GitHub Actions runs", runs=late[1:] + [early])[0], "OK")
 
     def test_a_repository_with_no_run_at_all_is_unknown(self):
         self.assertEqual(self.one("GitHub Actions runs", runs=[])[0], "UNKNOWN")
@@ -232,8 +237,11 @@ class WakeCheck(unittest.TestCase):
         self.assertEqual(self.one("free memory"), ("ACT", "25% free (floor 30%), 3M swap used"))
 
     def test_runs_that_could_not_be_read_are_still_new_at_the_next_wake(self):
-        self.assertNotIn("Next wake: --since 2026-01-01T09:00:00Z", self.wake()[2])
-        self.assertIn("Next wake: --since 2026-01-01T09:00:00Z", self.wake(runs={"fail": "HTTP 502"})[2])
+        same = "Next wake: --since 2026-01-01T09:00:00Z"
+        self.assertNotIn(same, self.wake()[2])
+        late = [run(i, createdAt="2026-01-01T09:30:00Z") for i in range(500)]
+        for runs in ({"fail": "HTTP 502"}, None, [], late, [run(500, "failure")] + late[1:]):
+            self.assertIn(same, self.wake(runs=runs)[2])
 
     def test_a_failed_or_silent_gh_is_never_ok(self):
         for broken in ({"fail": "HTTP 502"}, {"raw": ""}, {"raw": "<html>"}, {"raw": "null"}):
@@ -268,7 +276,10 @@ MUTATIONS = [
     ('not prs and counts()["open"]', "False", "an_empty_list_that_github"),
     ('("fail", "cancel")', '("fail",)', "armed_auto_merge"),
     ('r["updatedAt"] >= since', 'r["createdAt"] >= since', "red_runs_since"),
-    ("len(runs) >= PAGE and oldest > since", "False", "a_run_list_that_does_not_reach"),
+    ("len(runs) >= PAGE and oldest > reach", "False", "a_run_list_that_does_not_reach"),
+    ("len(runs) >= PAGE and oldest > reach", "len(runs) >= PAGE and oldest > since", "a_run_list_that_does_not_reach"),
+    ("    a.runs_read = not short\n", "    a.runs_read = True\n", "runs_that_could_not"),
+    ("    if not runs:\n", "    a.runs_read = True\n    if not runs:\n", "runs_that_could_not"),
     ("    if not runs:\n", "    if runs is None:\n", "a_repository_with_no_run"),
     ("tuple(int(x) for x in text.split(\".\"))", "text", "the_version_is_compared"),
     ('("behind", "diverged")', '("behind",)', "production"),

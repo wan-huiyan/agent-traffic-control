@@ -8,24 +8,24 @@ date: 2026-12-26
 ---
 # Control tower: running the queue as the coordinator
 
-You own some or all of: the queue of open pull requests and the order they land in, a shared test machine, a laptop shared with other sessions, and the peer sessions that do the hands-on work and report to you. Keep it moving without wasting test time, landing anything unchecked, or leaving the owner guessing.
+You own some or all of: the queue of open pull requests and the order they land in, a shared test machine, a laptop shared with other sessions, and the peer sessions that report to you. Keep it moving without wasting test time, landing anything unchecked, or leaving the owner guessing. You dispatch the hands-on work; you spend your own effort on the queue.
 
 ## On every wake: run this first
 
 ```bash
-python3 "<this skill's folder>/scripts/wake_check.py" --since <the time its last run printed> --production-cmd '<a command that prints the live commit>'
+python3 "${CLAUDE_SKILL_DIR}/scripts/wake_check.py" --since <the time its last run printed> --production-cmd '<a command that prints the live commit>'
 ```
 
-It takes under a minute and only reads. Run it in the repository's folder, or add `--repo owner/name`. Each line says OK, ACT or UNKNOWN and what it read. Exit 3 means something to do, 4 means something unread, 0 means all OK. Write down the `--since` value it ends with: it stores nothing, and it repeats the old value when it could not read the runs. `--help` lists the limits you can change, and `--by-design NAME` for a check that is red on purpose.
+If the path above still shows a variable, put this file's folder there. The program takes under a minute and only reads. Run it in the repository's folder, or add `--repo owner/name`. Each line says OK, ACT or UNKNOWN and what it read. Exit 3 means something to do, 4 means something unread, 0 means that every check it ran is OK. Write down the `--since` value it ends with, because it stores nothing. It repeats the old value when it could not read every run since then; if the list was too short, the line names the command that reads the rest. `--help` lists the limits you can change, and `--by-design NAME` for a check that is red on purpose.
 
 A program goes first because more words did not help: over three days with about 25 sessions, 12 failures repeated, and for 11 of them a rule existed and had been loaded.
 
 | ACT on | Do this now |
 |---|---|
-| open pull requests | Build a batch now, not one step on one pull request ([lesson 1](references/test-machine.md#lesson-1), [7](references/landing.md#lesson-7)), and close the members of landed ones ([34](references/landing.md#lesson-34)). |
+| open pull requests | Build a batch now, not one step on one pull request ([lesson 1](references/test-machine.md#lesson-1), [7](references/landing.md#lesson-7)), and close each landed batch's members whose head is inside the batch ([34](references/landing.md#lesson-34)). |
 | opened against closed | The queue grows however hard you work: tell the owner both numbers, and batch ([1](references/test-machine.md#lesson-1)). |
-| conflicts and behind | A conflict starts no new CI run: push the resolution ([70](references/ci.md#lesson-70)) or put it in a batch ([45](references/batches.md#lesson-45)). Several behind: stop merging, land one at a time ([69](references/ci.md#lesson-69)). |
-| armed auto-merge | If the red check is required, it will never land and nobody is told; if not, it may land red. Make it a draft, then fix it ([39](references/landing.md#lesson-39)). |
+| conflicts and behind | A conflict starts no new CI run: have the resolution pushed ([70](references/ci.md#lesson-70)) or put it in a batch ([45](references/batches.md#lesson-45)). Several behind: stop merging, land one at a time ([69](references/ci.md#lesson-69)). |
+| armed auto-merge | If the red check is required, it will never land and nobody is told; if not, it may land red. Make it a draft, then have it fixed ([39](references/landing.md#lesson-39)). |
 | GitHub Actions runs | Read each red run's log before you name a cause, red first ([44](references/test-machine.md#lesson-44), [63](references/laptop.md#lesson-63)). |
 | this plugin's version | You are reading old rules: update and reload ([62](references/installed-copy.md#lesson-62)). |
 | production | Merged is not live. The refused or skipped deploy is the next step ([65](references/landing.md#lesson-65)). |

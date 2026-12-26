@@ -17,7 +17,8 @@ def read(rel):
 
 def problems(skill, listing, texts):
     """What does not match. texts is {file name: text} for the topic files."""
-    bad = []
+    bad = ["list: entry %s has no check, so its end is gone" % n
+           for n, text in re.findall(r"(?m)^- \*\*\[Lesson (\d+)\](.*)$", listing) if not re.search(r" Check: \S.*[.?]$", text)]
     entries = re.findall(r"(?m)^- \*\*\[Lesson (\d+)\]\(([\w-]+\.md)#lesson-(\d+)\)\.\*\* \S", listing)
     full = [(n, name) for name, text in texts.items()
             for n, title in re.findall(r'<a id="lesson-(\d+)"></a>\n\n### (\d+)\. ', text) if n == title]
@@ -45,6 +46,8 @@ class LessonList(unittest.TestCase):
     def test_a_lesson_missing_from_any_of_the_three_is_caught(self):
         listing = re.sub(r"(?m)^- \*\*\[Lesson 24\].*\n", "", self.listing)
         self.assertIn("list:", problems(self.skill, listing, self.texts)[0])
+        cut = re.sub(r"(?m)^(- \*\*\[Lesson 24\].*?) Check: .*$", r"\1", self.listing)
+        self.assertEqual(problems(self.skill, cut, self.texts), ["list: entry 24 has no check, so its end is gone"])
         self.assertIn("map in SKILL.md:", problems(self.skill.replace("21, 24,", "21,"), self.listing, self.texts)[0])
         texts = dict(self.texts, **{"landing.md": self.texts["landing.md"].replace('id="lesson-24"', 'id="gone"')})
         self.assertTrue(problems(self.skill, self.listing, texts))
