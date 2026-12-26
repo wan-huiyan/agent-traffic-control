@@ -2,6 +2,12 @@
 
 ## Version history
 
+- **v2.5.0** (2026-12-26) — **Two parts that did not earn their place are retired: the `research-lanes` plugin and the context-routing experiment.** Both are in `archive/`, still readable. No hook changed.
+
+  - *`research-lanes`*, the optional second plugin with `research-lane-coordinator` and `learning-loop`, is no longer in the marketplace. It was mostly general advice. **If you installed it,** it gets no more updates, and it stops loading once Claude Code refreshes this marketplace. `/plugin` then says that it was removed from the marketplace. To take your copy away: `/plugin uninstall research-lanes@wan-huiyan-agent-traffic-control`. To go on using the two skills, copy both folders from `archive/research-lanes/skills/`, side by side, into your own skills folder (`~/.claude/skills/`).
+  - *Its one warning that was found nowhere else* is now in `worktree-does-not-isolate-shared-installed-artefacts`: some tests temporarily rewrite real project files, so run them one at a time, compare the files afterwards, and report a difference instead of quietly restoring it.
+  - *`context-routing/`*, an unfinished adapter for an outside model that nothing ever switched on, no longer ships with the plugin. Its tests moved with it, and its GitHub workflow no longer runs. If you wired its prompt hook up yourself, take that hook out of your settings before you update. [Its README](../archive/context-routing/README.md) says what putting it back takes.
+  - [MOVED.md](MOVED.md) lists the old names.
 - **v2.4.0** (2026-12-26) — **A program now answers "can this worktree or branch go without losing anything?"** The list of checks was long and done by hand, git deletes ignored files such as `.env` without a word, and ancestry checks call squash-merged work unmerged.
 
   - *New program:* `safe-bulk-worktree-branch-cleanup/scripts/cleanup_plan.py` prints SAFE, KEEP, ASK or CANNOT READ for every worktree, local branch and remote branch, with the reason, and then the commands that make backup refs. It deletes and changes nothing. Whatever it can't read, or this clone has out of date, is never SAFE. It needs git 2.36, and `gh` for the pull requests.

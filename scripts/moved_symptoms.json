@@ -70,6 +70,13 @@
   "first_step": "Do not report it red. Check what else is running and rerun when the machine is free."
  },
  {
+  "old": "research-lane-coordinator",
+  "link": "worktree-does-not-isolate-shared-installed-artefacts/SKILL.md#tests-that-rewrite-real-project-files",
+  "area": "wt",
+  "symptom": "A project file changed that nobody edited, and a test suite had just run or was stopped partway.",
+  "first_step": "Compare the file with what it was before the run and report the difference; run such tests one at a time."
+ },
+ {
   "old": "stale-batch-rebuild-from-members-not-merge-main",
   "link": "control-tower/references/batches.md#lesson-68",
   "area": "git",

@@ -1,3 +1,22 @@
+> **Retired on 2026-12-26 (version 2.5.0):** this is an unfinished experiment. It asks a routing engine, and optionally an
+> outside model called Jev, which skills fit the moment. Nothing ever switched it on. It is not
+> maintained and the plugin no longer installs it. Below and in the other files everything is as it was.
+>
+> **What still works from here:** the documents, including the research ledger
+> ([JEV-RESEARCH.md](JEV-RESEARCH.md)). `adapter.py` still starts and still finds and checks its engine,
+> but it cannot index the plugin from here, because it looks for `context-routing/safeguards.md` inside
+> the plugin. The tests do not run from here: they load the adapter from its old place.
+>
+> **The engine is not in this repository.** It lives in the
+> [memory-hygiene](https://github.com/wan-huiyan/memory-hygiene) plugin, in `plugins/memory-hygiene/scripts`,
+> at the commit named in [engine-lock.json](engine-lock.json). The adapter refuses any other version.
+>
+> **To take it up again,** put three things back: this folder at
+> `plugins/agent-traffic-control/context-routing/`, `tests/` at `tests/context_routing/`, and
+> `github-workflow/context-routing.yml` in `.github/workflows/`. On 2026-12-26 all 33 tests passed in a
+> copy put back that way, with that engine. If the engine has changed since, review the change and update
+> `engine-lock.json` and the workflow's `ref` together.
+
 # Context routing adapter (opt-in draft)
 
 No new skill and no default hook. The shared implementation lives in memory-hygiene;

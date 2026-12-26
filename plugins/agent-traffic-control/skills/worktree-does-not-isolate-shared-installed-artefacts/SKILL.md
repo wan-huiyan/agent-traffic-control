@@ -4,8 +4,8 @@ listing_tier: name-led
 description: |
   A test or build result in a worktree contradicts one you trust, or shows code you reverted.
 author: Claude Code
-version: 1.1.0
-date: 2026-12-24
+version: 1.2.0
+date: 2026-12-26
 symptom_area: wt
 symptom: "A test result contradicts one you trust, or shows values from a build you reverted."
 first_step: "Compare file contents; caches, simulators and venvs are shared by all worktrees."
@@ -100,6 +100,14 @@ This deletes the app and its data, so use a simulator that only your session use
 **4. When two results contradict each other, stop reasoning and look.** Install
 the built artefact somewhere fresh and observe it directly. This is minutes and
 it terminates the argument.
+
+## Tests that rewrite real project files
+
+Some tests temporarily rewrite a real file of the project and put it back at the end. Run those one at a
+time, with nothing else reading or writing the same files: in one checkout, another test or session can
+read the half-changed file or save its own copy over it, and a test that is stopped partway never puts it
+back. Afterwards compare the file, byte for byte, with what it was before. If it differs, report that and
+do not quietly restore it, because the difference may be somebody's work or the sign of a broken test.
 
 ## Verification
 

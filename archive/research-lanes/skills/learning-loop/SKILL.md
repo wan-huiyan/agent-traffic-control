@@ -2,6 +2,8 @@
 name: learning-loop
 description: Turn failures and user corrections into tested workflow improvements. Use for lessons and retrospectives.
 ---
+> **Retired on 2026-12-26 (version 2.5.0):** it is mostly general advice. The `research-lanes` plugin it belonged to is no longer offered, and this page gets no more updates.
+
 # Learning Loop
 
 Improve a decision process after a material failure, user correction or contradictory result. Use across coding, research, design and operations; an ordinary successful task or a spelling fix does not require a retrospective. The outcome can be a narrower rule, a test, a corrected measurement, or retirement of unhelpful guidance.
