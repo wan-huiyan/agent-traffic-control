@@ -1,9 +1,9 @@
 # All skills
 
-All 27 skills in the `agent-traffic-control` plugin, grouped by the moment they belong to. To search by
+All 28 skills in the `agent-traffic-control` plugin, grouped by the moment they belong to. To search by
 error message or by what you see on screen, use
 [the symptom page](../plugins/agent-traffic-control/skills/find-by-symptom/SYMPTOMS.md) instead. 21 are listed for Claude and
-6 are hidden; a hidden skill is reached by opening its file.
+7 are hidden; a hidden skill is reached by opening its file.
 
 Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old one went.
 
@@ -46,6 +46,7 @@ Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old o
 | Skill | Role |
 |---|---|
 | [**subagent-reports-complete-but-pr-unmerged**](../plugins/agent-traffic-control/skills/subagent-reports-complete-but-pr-unmerged/) | Subagent's "✅ done" doesn't mean the PR landed — verify merge state, not report state. |
+| [**owner-judges-two-versions-blind**](../plugins/agent-traffic-control/skills/owner-judges-two-versions-blind/) | Somebody will compare two versions without knowing which is which, while several sessions write to them all day. Agree the size first, lock the rules before any result, and give every session the list of what nobody may say. |
 | [**parallel-impl-agent-dies-mid-stream-verify-working-tree**](../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/) | A dispatched parallel impl subagent can die leaving ZERO output while the harness still reports "completed" — verify the working tree, don't trust the status. |
 | [**code-review-subagent-fabricates-specifics-to-inflate-severity**](../plugins/agent-traffic-control/skills/code-review-subagent-fabricates-specifics-to-inflate-severity/) | A review subagent reports a HIGH/BLOCKING finding citing specific evidence (line numbers, call counts) that doesn't exist — verify the cited specifics before gating a merge; demote on fabrication. |
 | [**design-subagent-with-plan-schema-executes-and-deploys-live-infra**](../plugins/agent-traffic-control/skills/design-subagent-with-plan-schema-executes-and-deploys-live-infra/) | A "design/judge" subagent handed a plan schema can execute it and deploy live infrastructure — constrain it to proposing. |

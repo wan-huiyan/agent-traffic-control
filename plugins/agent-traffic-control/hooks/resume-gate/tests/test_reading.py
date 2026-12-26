@@ -1,7 +1,7 @@
 """load() must hold little, and must not decide anything.
 
 The gate runs before every ship action, and several can start at the same moment.
-Before 2.1.1 each run held the whole transcript in memory, every line twice (the text
+Before 2.2.1 each run held the whole transcript in memory, every line twice (the text
 and the unpacked row): over 1 GB for a transcript of a few hundred MB, times the
 number of runs. It now keeps only what the detector reads.
 

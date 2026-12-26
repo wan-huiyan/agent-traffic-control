@@ -41,7 +41,7 @@ def load(path):
       row   the Agent/Task calls, killed-agent results and task-notifications in
             it, with their long texts shortened; None for everything else
 
-    Before 2.1.1 this kept every line whole, as text and unpacked. That was over
+    Before 2.2.1 this kept every line whole, as text and unpacked. That was over
     1 GB for a transcript of a few hundred MB, and a session can start dozens of
     these hooks at the same moment.
 

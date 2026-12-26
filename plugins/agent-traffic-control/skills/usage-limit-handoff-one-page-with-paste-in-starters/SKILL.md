@@ -3,8 +3,8 @@ name: usage-limit-handoff-one-page-with-paste-in-starters
 listing_tier: short
 description: |
   A usage limit is near, or another account or a fresh session must take over several live workstreams: write one handover page with a paste-in starter for each.
-version: 1.2.0
-date: 2026-12-24
+version: 1.3.0
+date: 2026-12-26
 author: wan-huiyan
 symptom_area: claim
 symptom: "A usage-limit warning while several workstreams are live."
@@ -71,12 +71,29 @@ them. Handovers went wrong the same few ways, repeatedly:
 - **Carry refusals and open questions as they are.** If a guard refused a step, write "refused, needs the user's yes", not "still to do". Passing it on as an ordinary task routes around the guard.
 - **If someone else will check the successor, write them a separate page**: read only, what "finished" means for each item, how to prove each claim, what was not approved. The work handover does not answer those questions.
 
+### Rehearse it before you call it ready
+
+Give a fresh helper only the text the user will paste. Ask it to work out, without starting or changing anything, what it would do first, and what would go wrong. One rehearsal took about 17 minutes and found ten faults in a page its author had called ready. Look for these yourself first:
+
+- **Finished work is ordered again.** The task list on the page is older than the workstreams' own notes. Write above it: "the top lines of each note win".
+- **Old commits.** A plan further down still names a version that has been replaced.
+- **Programs that end with the old account.** The new session finds them running, starts none, and they stop at the logout. Name the parent process, and say: "leave it, look again every five minutes, start yours the moment it is gone".
+- **A shared "last seen" file.** What the old watcher has already shown, the new one never shows. Read that channel once by hand.
+- **Used-up approvals.** A yes for "tonight" reads like an order the next day. Replace the finished ones with one line: "done, do not do these again".
+- **Bans without a source.** For every "the user forbids" without quoted words and a date, look for the words. If there are none, ask the user, and until then write "no source found" beside it. One such ban, on a tool the user liked, was passed on through several handovers.
+- **Commands tied to the old session.** A lock that names the old session's id needs a command with a gap for the new id.
+- **Pages the new account cannot open.** Anything stored under the old account needs an offline copy that has been opened with the network off.
+- **Answered questions.** Point to the one list of open questions instead of copying it: the user may still be answering while you write.
+- **A saved schedule** that still carries the old instructions.
+
+Do not go on working in an old, very long chat after the switch, not even for one small step: open a new session there. Programs that run beside each step may read the whole old chat every time (`control-tower`, lesson 80).
+
 When you are the one inheriting: read the whole page, re-measure the "live right now" section
 (processes, hold files, branch heads) before acting on it, and correct the page where it is wrong.
 
 ## Verification
 
-- A fresh session given only the page and one starter line can say what to do next without asking.
+- A fresh session given only the page and one starter line can say what to do next without asking. You tried it, and what it found is mended.
 - Every process in `ps` that belongs to the old work appears on the page.
 - The memory index has the one pointer line, and the page path in it exists.
 - The successor has accepted in writing, and every scheduled check has a new owner.

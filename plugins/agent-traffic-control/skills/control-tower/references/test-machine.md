@@ -37,6 +37,8 @@ grep -c "<old head sha>" <queue file>
 
 A loop that opened the queue file once may never see an in-place edit. Only append to a live queue; to change anything else, stop the loop between submits and rebuild the queue from the runner's own log. For a shared list that several writers add to, one marker file per item beats one list that everybody rewrites.
 
+**Keep the waiting list on your side.** Send the machine what can start now, plus a small reserve (about an hour of short jobs, always behind the landing) so it does not go empty when your side stops. Keep the rest in your own file, where a new order is an edit and not a cancel. Landing jobs have their own first place. A job books what it was measured to use plus a margin, never a round number. In three days 104 of 605 jobs were stopped before they had a result: about 24 for order or memory, and for 48 nobody had written down why. Small jobs booked 8 GB and used about 0.6, and one that did not fit held up everything behind it.
+
 <a id="lesson-3"></a>
 
 ### 3. Big test jobs are for a built batch; drop duplicate jobs before they run
@@ -83,13 +85,13 @@ Give the tool a `lone` command that runs `lone()` over the live queue, and run i
 
 <a id="lesson-19"></a>
 
-### 19. A job ID is not proof the job was accepted
+### 19. Sent is not stored, and ended is not a result
 
-**Rule.** After a submit, read the machine's own status for that ID. Treat "the tool printed an ID" as unknown until the machine lists it.
+**Rule.** After a submit, read the machine's own status for that ID. Treat "the tool printed an ID" as unknown until the machine lists it. The same goes for everything you send: a comment, a setting, a merge. The tool that sends reads back and prints `asked N, stored N`. A job's state is one of these words: waiting, running, green, red, cancelled, killed (memory or time), never started, unreadable. Print "merged" only when the merge commit the forge names is in main; after a squash the branch's own commits never are (`verify-a-squash-merge-by-content-not-lineage`).
 
-**Why.** One submit printed an ID that never appeared in the machine's job list. Everyone waited for a result that could never arrive.
+**Why.** One submit printed an ID that never appeared in the machine's job list, and everyone waited for a result that could never arrive. In three later days there were about 30 mix-ups of this kind. One job had been dead for 22 hours before anybody looked, and another had never been handed in. The folder of a cancelled run was taken for the finished result, and the owner was told so.
 
-**How to check.** Ask the machine about that exact ID (use your tool's status or list command) and look for the ID in its output. If it is not there within a minute, resubmit once and say so.
+**How to check.** Ask the machine about that exact ID (use your tool's status or list command) and look for the ID in its output. If it is not there within a minute, resubmit once and say so. On a timer, compare every line you sent with what the machine holds, and print NOT THERE for each gap.
 
 <a id="lesson-30"></a>
 

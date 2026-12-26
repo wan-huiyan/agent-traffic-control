@@ -278,3 +278,13 @@ b=<branch>; expected=$(git merge-tree --write-tree origin/main "$b") \
 ```
 
 Do not edit, amend or squash that merge commit. Then read what your CI's own receipt check says: it decides, not this note. If a run is needed, write the conflicting file names in the pull request. Lessons 6 and 23 cover the stacked batch and the merge before queueing.
+
+<a id="lesson-79"></a>
+
+### 79. Test a build the way the person's device runs it, on every main screen
+
+**Rule.** Before a build goes to a person, fill in a table: the main screens down the side, the conditions across the top. The conditions are the release build, the device's own memory limits, old and large made-up data, a slow connection, and the last faults that person reported. An empty box stops the build.
+
+**Why.** A simulator is not the device: on an iPhone the main thread gets about 1 MB of stack, in the simulator 8 MB. One build had passed its release and memory tests, for the start and one other screen. Nobody had opened a third screen that way with one long recorded item in it. It crashed on the owner's phone, and the repair took about four hours. One screen that passed says nothing about the next.
+
+**How to check.** The release note links the table, and each box names a run on exactly that build.

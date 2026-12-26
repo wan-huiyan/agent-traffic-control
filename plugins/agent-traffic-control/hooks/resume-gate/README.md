@@ -112,7 +112,7 @@ calls (id and description), the results that carry the harness's partial-output 
 task-notifications (id, status, enqueue or remove). Long texts are cut down to the part a rule looks
 at. Memory therefore follows the longest lines, not the size of the file.
 
-Before 2.1.1 the hook kept every line, twice. It starts once per gated call, so many calls at the same
+Before 2.2.1 the hook kept every line, twice. It starts once per gated call, so many calls at the same
 moment meant many copies of a long transcript: 62 at once froze a machine with 24 GB. The rules
 themselves did not change. `load()` drops only what no rule could use, every rule is still applied in
 one place, and `tests/test_reading.py` compares each reading with the old reader's on 2,500 generated

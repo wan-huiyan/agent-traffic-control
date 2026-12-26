@@ -10,13 +10,13 @@
       "name": "agent-traffic-control",
       "source": "./plugins/agent-traffic-control",
       "description": "Coordination toolkit for parallel Claude Code sessions sharing one repo — issue-pickup claim protocol (assignee + wip label + session id), worktree & session-isolation pitfalls, parallel-PR conflict recovery, subagent-integrity edge cases, and squash/merge mechanics for parallel-PR workflows. Plus two opt-in hooks: leg-guard, which refuses to start a heavy local test leg while a peer session's is already running, and resume-gate, that flags subagent work an interrupted session never reviewed and gates push/merge/deploy behind a human keypress.",
-      "version": "2.1.1"
+      "version": "2.2.1"
     },
     {
       "name": "research-lanes",
       "source": "./plugins/research-lanes",
       "description": "Optional companion to agent-traffic-control: coordinate several research lanes with one record of evidence and handoffs, and turn failures and user corrections into tested workflow changes.",
-      "version": "2.1.1"
+      "version": "2.2.1"
     }
   ]
 }

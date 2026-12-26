@@ -292,7 +292,7 @@ a design should be measured rather than estimated.
 **That paragraph measured time and not memory, and memory was the cost that hurt.** `load()` kept
 every line twice, so one run on a made-up 420 MB transcript takes 1.0 GB. "Ship actions are rare" was wrong
 as well: a publish tool is gated too, and one session called it 62 times at the same moment. Since
-2.1.1 `load()` keeps only what the rules read, and the same file takes 21 MB.
+2.2.1 `load()` keeps only what the rules read, and the same file takes 21 MB.
 
 What is left is the longest lines: unpacking one costs several times its size, and macOS does not give
 all of that back between lines. A made-up file with 60 lines of 5 MB, all full of escapes and with an
@@ -511,7 +511,7 @@ Two transcript properties the parser must tolerate, both measured on the real fi
   84 in the clean one.
 - **Transcripts are large** — 11.4 MB for one parent, ~35 MB across its 19 subagent files; hundreds
   of MB since. Stream them line by line; never read one wholesale. (This line was here from the
-  start, and until 2.1.1 the code read line by line and then kept every line.)
+  start, and until 2.2.1 the code read line by line and then kept every line.)
 
 ---
 
