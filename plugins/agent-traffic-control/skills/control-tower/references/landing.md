@@ -63,7 +63,7 @@ git merge-base --is-ancestor origin/main <job commit> || echo "stale: <job commi
 ```bash
 # at least one line, none pending, none fail. No lines means no check has started
 gh pr checks <n>
-# required by branch protection; you need no admin rights to read this
+# required by branch protection, readable without admin rights
 gh api repos/<owner>/<repo>/branches/main --jq '.protection.required_status_checks.contexts'
 # required by a ruleset
 gh api repos/<owner>/<repo>/rules/branches/main --jq '.[] | select(.type=="required_status_checks") | .parameters.required_status_checks[].context'

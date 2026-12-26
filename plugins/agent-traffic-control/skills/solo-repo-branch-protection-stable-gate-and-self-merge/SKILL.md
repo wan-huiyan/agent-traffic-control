@@ -6,7 +6,7 @@ description: |
   reviewer needed. Use when something broken reached main by direct push (CI runs too late to
   block it), or status checks are required and pushes still land. Traps: a matrix names check
   runs `test (20)`/`test (22)`, not the workflow name, so require a stable aggregation gate
-  that fails, not skips; administrators push past `required_status_checks` by default; and
+  that fails, not skips; admins push past `required_status_checks` by default; and
   `required_approving_review_count: 0` is what lets you self-merge — `enforce_admins` does the
   OPPOSITE, it removes your bypass. Not for an undeployed merge.
 author: wan-huiyan
