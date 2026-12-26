@@ -117,7 +117,7 @@ grep -rln "<registry name or folder name>" --include="*test*" .
 
 <a id="lesson-45"></a>
 
-### 45. Fold a pull request whose pass a merge would end into a batch already being tested
+### 45. Fold a pull request whose pass a merge would end into a batch about to be tested
 
 **Rule.** When a pull request has a test pass but conflicts with main, and settling the conflict by hand would end that pass, do not re-test it alone. Add it to a batch of the same kind that is about to be tested (or being built), so the batch's single run covers it.
 

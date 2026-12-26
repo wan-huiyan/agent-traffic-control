@@ -63,9 +63,13 @@ git merge-base --is-ancestor origin/main <job commit> || echo "stale: <job commi
 ```bash
 # at least one line, none pending, none fail. No lines means no check has started
 gh pr checks <n>
-# empty or an error means nothing is required
-gh api repos/<owner>/<repo>/branches/main/protection --jq '.required_status_checks.contexts'
+# required by branch protection; you need no admin rights to read this
+gh api repos/<owner>/<repo>/branches/main --jq '.protection.required_status_checks.contexts'
+# required by a ruleset
+gh api repos/<owner>/<repo>/rules/branches/main --jq '.[] | select(.type=="required_status_checks") | .parameters.required_status_checks[].context'
 ```
+
+Nothing is required only when both commands succeed and neither names a check. An error means unknown: `branches/main/protection` answers 404 to anyone without admin rights, even when `main` is protected.
 
 A check your repo keeps red on drafts is no exception: while it is red, no test suite has run on this code. Do not merge past it.
 
@@ -137,9 +141,9 @@ No lines at all means the check did not run. One difference is expected: the fil
 
 <a id="lesson-38"></a>
 
-### 38. Land nothing while another batch's test run is in flight
+### 38. Land nothing that conflicts with a batch whose test run is in flight
 
-**Rule.** While any batch has a test run in flight on the shared machine, land nothing that changes a file that batch touches. When every batch edits one shared file (a tracker, a changelog, a policy page), that means nothing lands at all. Other ready work either waits its turn or is folded into the in-flight batch before its run starts. Before each landing, trial-merge the candidate against main and compare its files with the files of every in-flight batch. An armed auto-merge on another pull request is also a landing: hold it while a front batch runs, as a draft (lesson 75). Enforce the rule with a pre-tool hook that keeps a registry of in-flight runs (a run is registered automatically when it is requested, and removed when its result is read) and blocks merge commands whose files overlap. The hook's only way past is a skip that needs a written reason.
+**Rule.** While any batch has a test run in flight on the shared machine, land nothing that would give that batch a merge conflict. A shared file alone is no reason to wait: when two branches change different parts of it, git merges them cleanly and the pass survives (lesson 76). A file where every batch adds lines at the same place (a tracker, a changelog) usually does conflict. Work that conflicts either waits its turn or is folded into the batch before its run starts. Before each landing, trial-merge the candidate against main, and then every in-flight batch against the result. An armed auto-merge on another pull request is also a landing: hold it while a front batch runs, as a draft (lesson 75). Enforce the rule with a pre-tool hook that keeps a registry of in-flight runs (a run is registered automatically when it is requested, and removed when its result is read) and blocks merge commands that would conflict with one. The hook's only way past is a skip that needs a written reason.
 
 **Why.** A pass recorded for one tree carries across a clean merge of main, but a conflict settled by hand ends that chain, and the pass no longer counts. In one session the coordinator landed a small records batch while the front batch had a 2-3 hour run on the slow remote machine. Both touched the same shared tracker file and a policy page, so the front batch hit merge conflicts, had them settled by hand, and its run was wasted and had to be redone.
 
@@ -149,12 +153,14 @@ No lines at all means the check did not run. One difference is expected: the fil
 git fetch origin
 for h in <candidate head> <in-flight batch head>; do git cat-file -e "$h^{commit}" || echo "COULD NOT CHECK: no commit $h"; done
 git merge-tree --write-tree --name-only origin/main <candidate head>; echo "exit=$?"
-comm -12 <(git diff --no-renames --name-only origin/main...<candidate head> | sort) <(git diff --no-renames --name-only origin/main...<in-flight batch head> | sort)
+# main as it would be with the candidate landed, then the batch merged onto that
+t=$(git merge-tree --write-tree origin/main <candidate head>) && c=$(git commit-tree "$t" -p origin/main -m probe) \
+  && git merge-tree --write-tree --name-only "$c" <in-flight batch head>; echo "batch exit=$?"
 # armed auto-merges to hold
 gh pr list --state open --limit 500 --json number,autoMergeRequest --jq '.[] | select(.autoMergeRequest != null) | .number'
 ```
 
-Any file printed by `comm`, with a run in flight, means the candidate waits; so does "COULD NOT CHECK". Lesson 76 says when a pass survives a merge of main.
+The candidate waits unless both exits are 0; so it does on "COULD NOT CHECK". Lesson 76 says when a pass survives a merge of main.
 
 <a id="lesson-39"></a>
 

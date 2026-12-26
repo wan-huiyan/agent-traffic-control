@@ -97,7 +97,7 @@ direction: instead of two sessions colliding, **nobody works on it at all**.
 
 **What happened (real):** a pull request was put on every agent's hands-off list for
 **three days**, on the assumption that it belonged to another session. It did not. It
-was the user's own, opened the day before she left. The instruction not to touch it is
+was the user's own, opened the day before they left. The instruction not to touch it is
 the entire reason nobody did.
 
 That failure is silent in a way a collision is not. A collision produces two branches
