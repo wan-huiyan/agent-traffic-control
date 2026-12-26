@@ -2,6 +2,11 @@
 
 ## Version history
 
+- **v2.4.0** (2026-12-26) — **A program now answers "can this worktree or branch go without losing anything?"** The list of checks was long and done by hand, git deletes ignored files such as `.env` without a word, and ancestry checks call squash-merged work unmerged.
+
+  - *New program:* `safe-bulk-worktree-branch-cleanup/scripts/cleanup_plan.py` prints SAFE, KEEP, ASK or CANNOT READ for every worktree, local branch and remote branch, with the reason, and then the commands that make backup refs. It deletes and changes nothing. Whatever it can't read, or this clone has out of date, is never SAFE. It needs git 2.36, and `gh` for the pull requests.
+  - *Also found by it:* changes that `skip-worktree` or `assume-unchanged` hides from `git status`, a folder whose broken `.git` file makes git answer for another repository, and two branches that hold the same commits and nothing else does.
+  - *Shorter page:* it starts with the program and went from 11,675 to about 9,400 bytes. The warnings about losing work stay, and it now names `.env`.
 - **v2.3.1** (2026-12-26) — **Sentences that were wrong are corrected.** An audit read every page and a second reader checked its findings. Only text changed; no program or hook did.
 
   - *`control-tower` lessons:* 1 (compare opened with closed, not only merged), 21 (an error does not mean that no check is required), 28 (on macOS a `pgrep` loop finds the other loops, not itself), 38 (wait for a merge conflict, not for a shared file), 45 (the title said a batch already being tested) and 54 to 56 (neutral wording).
