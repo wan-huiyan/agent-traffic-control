@@ -74,5 +74,5 @@ $ git status --short
 # Something it does not copy: the hook asks.
 $ git clean -fdx
 permissionDecision: ask
-reason: save-a-copy: NOT SAVED: `git clean` deletes files in /work/shop that git ignores, and those are never copied into git: .env.
+reason: save-a-copy: NOT SAVED: `git clean` can delete files in /work/shop that git ignores, and those are never copied into git: .env.
 Commit or copy them elsewhere first, or approve to go ahead without a copy.

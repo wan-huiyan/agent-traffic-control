@@ -96,8 +96,8 @@ NOT SAVED and asks you. Claude Code's documentation says that such hooks also ru
 commands; this one has not been tried in a live helper yet.
 
 It does **not** cover: files lost through `rm`, `mv`, `>` or an editor; scripts and aliases that call
-git inside; edits made earlier in the same command; ignored files such as `.env`, which it asks about
-but never copies. It does not stop the false "missing" finding either. **So commit first all the same.**
+git inside; edits made earlier in the same command; a folder known only when the command runs, which it
+names but does not copy; ignored files such as `.env`, which it asks about but never copies. It does not stop the false "missing" finding either. **So commit first all the same.**
 
 ## Variant: self-inflicted — `git checkout` to restore a mutation test (v1.1.0)
 

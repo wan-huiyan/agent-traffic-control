@@ -10,7 +10,8 @@ It asks only when something the command can wipe is **not** in a copy.
 
 It is off until you install it. It needs git 2.31 or later, and `/usr/bin/python3`.
 `--settings <path>` uses another settings file. Your other settings and hooks stay as they are, also
-those you change later.
+those you change later. `--uninstall` leaves the program in place, and says so, if another settings file
+may still use it.
 
 ## Why it exists
 
@@ -30,7 +31,7 @@ With a copy made, two lines beside the command's result, and no decision:
 
 Without one, a question to the person, and the same text for the session:
 
-    save-a-copy: NOT SAVED: `git clean` deletes files in /work/shop that git ignores, and those are never copied into git: .env.
+    save-a-copy: NOT SAVED: `git clean` can delete files in /work/shop that git ignores, and those are never copied into git: .env.
     Commit or copy them elsewhere first, or approve to go ahead without a copy.
 
 It never answers "allow". That would skip your own permission question. With nothing to say it is silent.
@@ -43,7 +44,8 @@ it was tried in a live session yet.
 
 | Where | What happens |
 |---|---|
-| Your own session, also in auto mode | You get the permission question. In auto mode the classifier does not answer it for you |
+| Your own session | You get the permission question |
+| Your own session in auto mode | Normally the same, and the classifier does not answer it for you. The page names exceptions: for a call that Claude Code's own checks flag too, the classifier can deny it before you are asked |
 | A helper | The question comes to you in the main session, also for a helper in the background |
 | `claude -p` with nobody to ask, `--permission-prompts none`, or `dontAsk` mode | The command is denied, and Claude reads why |
 | `bypassPermissions` mode | The documentation does not say. Copies are made all the same |
@@ -55,14 +57,17 @@ it was tried in a live session yet.
 | `checkout` or `restore` of files, `stash`, `rm -f`, `reset --hard`, and `--abort` or `--skip` of a merge, rebase, cherry-pick, revert or `am` | edits to tracked files |
 | `reset --hard <commit>`, `checkout -f <branch>`, `switch -f`, `checkout <commit> -- <file>`, `restore --source`, `read-tree -u`, `checkout-index -f`, `apply -R`, `mv -f`, `stash -u`, `gh pr checkout --force` | the same, and new files: git may delete one that stands in the way |
 | `clean -f` | new files |
-| `worktree remove --force` | everything in that worktree |
+| any of these after `git add` in the same command | also the new files that `git add` took: `git add -A && git reset --hard` deletes them |
+| `worktree remove --force` | everything in that worktree. If the name is known only when the command runs (a loop, `xargs`), every linked worktree is copied |
 | `reset` and `restore --staged` | only what is staged and different on disk; otherwise it stays silent |
-| `submodule update --force`, `deinit -f`, `foreach`, and `--recurse-submodules` | the same, inside the submodules |
-| `clean -x`, and `worktree remove` with or without `--force` | asks about ignored files, except those a tool makes again, such as `node_modules` |
+| `submodule update --force`, `deinit -f`, `foreach`, `rm -f <submodule>`, and `--recurse-submodules` | the same, inside the submodules |
+| `clean -x`, and `worktree remove`, `submodule deinit` and `rm <submodule>` with or without force | asks about ignored files, except those a tool makes again, such as `node_modules` |
+| `clean` after a command that takes back an uncommitted line of `.gitignore`, as in `git checkout . && git clean -fd` | asks about the files that only that line kept |
 
 It reads the command as a shell does: `cd`, `-C`, `--work-tree`, `GIT_DIR=`, quotes, `$VAR` set earlier
-in the command, subshells, loops, `sh -c`, `eval`, `xargs`, `find -exec`. Text that is only quoted or
-printed does not count. leg-guard, whose reader this one grew from, stays quiet when it cannot follow.
+in the command, `{a,b}`, subshells, loops, `sh -c`, `eval`, `trap`, `xargs`, `find -exec`, and text that `echo`,
+`printf` or a heredoc sends into a shell. If a `cd` or a variable depends on an `if`, `case`, `&&` or `||`, every
+folder it can mean is copied. Text that is only quoted or printed does not count. leg-guard, whose reader this one grew from, stays quiet when it cannot follow.
 This one saves the current folder instead, because **a copy too many costs little and a missed one
 loses work**.
 
@@ -88,6 +93,8 @@ the hook asks.
 - Files that pass through a git filter whose name says it encrypts (`git-crypt` and the like). A copy
   would hold the plain text. A filter with a name that does not say so is not recognised.
 - A git repository inside this one, and files this account cannot read.
+- Edits in a submodule of a worktree that `worktree remove --force` deletes. A copy would lie in that
+  worktree's own part of `.git` and go with it.
 - Everything, when 20 seconds are over. Claude Code drops what a hook says after its own limit (40
   seconds here) and runs the command, so this hook gives up sooner and says NOT SAVED.
 
@@ -136,8 +143,14 @@ For `git log --all`, add `--exclude='refs/save-a-copy/*'` before `--all`.
   from your profile, and what `ssh` or `docker exec` runs elsewhere.
 - **Other ways to lose a file:** `rm`, `mv`, `>`, `sed -i`, an editor, the Edit and Write tools, PowerShell.
   Shell commands of the Monitor tool do reach it, by the documentation.
-- **A folder known only when the command runs**, such as `cd "$(some-program)"`. It says so, and saves
-  the current folder.
+- **A folder known only when the command runs**, such as `cd "$(some-program)"`, or `$1` in a function. It
+  says so, and saves the current folder. It does not ask, because such commands are common.
+- **git under another name or with another start:** an alias given with `-c alias.x=`, `$GIT` set outside the
+  command, `source /dev/stdin`, and `-c submodule.recurse=true` for what lies in submodules.
+- **A file that only this branch ignores.** In `git checkout main && git clean -fd`, `main` may lack the
+  `.gitignore` line, and `clean` then deletes the file, without a question. `reset --hard <commit>` before
+  `clean` is looked at.
+- **An ignored file added with `git add -f`** and wiped in the same command. It is neither copied nor asked about.
 - **An ignored file that another commit tracks, or that lies outside a new `sparse-checkout`.** Switching to
   that commit, also with `reset --hard <commit>` or `checkout -f <branch>`, replaces it without a word.
 - **`git stash drop` and `git stash clear`.** Those edits are commits already; `drop` prints the id.
@@ -150,7 +163,8 @@ For `git log --all`, add `--exclude='refs/save-a-copy/*'` before `--all`.
   does not know would run. The config of a clone is written by your git, not by the author; an unpacked
   archive with a `.git` folder is another matter. `restore` does use your filters, as `git checkout` would.
 - **A copy keeps what it holds for 14 days or longer.** A new file with a password that git does not
-  ignore goes into it, as with `git stash -u`.
+  ignore goes into it, as with `git stash -u`. So do edits to tracked files that are hidden with
+  `git update-index --skip-worktree` or `--assume-unchanged`, and people keep local passwords in those.
 - **Disk space.** Each copy can add up to the size limit; git frees it some time after the copy is gone.
 - **Asking stops an unattended run's command**, see the table above. That is the point: nobody was there
   to say that the files could go.
@@ -207,3 +221,13 @@ A review of the first complete version then found more, each now a test in `test
   wrong name.
 - A large data file raised a question at every `git reset --hard <commit>`.
 - Of two `git clean` commands, only the options of the second one counted.
+
+A second review, of about 150 commands run for real, found more. In each of these work was lost without a word:
+
+- `for w in ../wt-*; do git worktree remove --force "$w"; done`: a pattern, a loop or `xargs` hid the name.
+- `git add -A && git reset --hard`: the new files were in no copy, and the message did not say so.
+- `git clean -fdx --exclude node_modules`: with a space, `node_modules` was read as the only folder to clean.
+- `[ -d x ] && cd x; git reset --hard`: only the last folder it read was saved, not every one it could be.
+- `trap 'git checkout -- f' EXIT`, `git checkout $FILES`, `git checkout {a,b}.txt` and `echo ... | sh` were not seen.
+- `git submodule deinit`, with or without `-f`, and `git rm <submodule>` took ignored files along.
+- Forty `cd` in a row to folders that are not there doubled the work each time, past every time limit.
