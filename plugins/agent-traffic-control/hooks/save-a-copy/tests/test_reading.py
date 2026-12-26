@@ -50,10 +50,18 @@ def at(tmp_path):
     ("git merge --abort", "t"), ("git merge --continue", ""), ("git rebase --skip", "t"),
     ("git rebase --abort", "t"), ("git cherry-pick --abort", "t"), ("git am --abort", "t"),
     ("git submodule update", ""), ("git submodule update --force", "m"), ("git submodule deinit -f x", "m"),
-    ("git submodule foreach 'git status'", ""), ("git submodule foreach --recursive git reset --hard", "m"),
+    ("git submodule deinit x", "m"), ("git submodule foreach 'git status'", ""), ("git submodule foreach --recursive git reset --hard", "m"),
     ("git submodule foreach 'git checkout .'", "m"),
     ("gh pr checkout 3", ""), ("gh pr checkout 3 --force", "tn"), ("gh pr view 3 -f", ""),
     ("git worktree remove x", "i"), ("git worktree remove -f x", "tni"), ("git worktree prune", ""),
+    # several words in one variable, braces, a home folder, one of two values
+    ("F='f.txt g.txt'; git checkout $F", "tn"), ("git checkout {f,g}.txt", "t"), ("git checkout ~/f.txt", "t"),
+    ("git checkout {main,}", "tn"), ("git checkout stash@{0}", ""), ("A='--hard HEAD'; git reset $A", "t"),
+    ("S='reset --hard'; git $S", "t"), ("A=pop; [ x ] && A=push; git stash $A", "t"),
+    ("A=push; [ x ] && A=pop; git stash $A", "t"), ("S=status; [ x ] && S=stash; git $S", "t"),
+    # what `git add` took is wiped like a tracked file
+    ("git add -A && git reset --hard", "tn"), ("git add f.txt && git checkout -f", "tn"), ("git add . ; git stash", "tn"),
+    ("git add -u && git reset --hard", "t"), ("git add -n . && git reset --hard", "t"), ("git add . && git reset", "s"),
     ("git status", ""), ("git commit -am 'reset --hard'", ""), ("git log -- f.txt", ""), ("git diff f.txt", ""),
 ])
 def test_what_each_command_can_wipe(at, command, risk):
@@ -113,6 +121,56 @@ def test_what_each_command_can_wipe(at, command, risk):
     ("git reset --hard\r\n", ["."]),
     ("git reset \\\n  --hard", ["."]),
     ("a=1; git reset --hard # comment 'with a quote", ["."]),
+    # a `cd` or a variable that depends on something: every folder it can be
+    ("cd wt || cd 'a b'; git reset --hard", ["wt"]),     # it is there, so the second never runs
+    ("cd nope || cd 'a b'; git reset --hard", [".", "a b"]),
+    ("cd wt || exit 1; git reset --hard", ["wt"]),
+    ("cd wt || { echo no; exit 1; }; git reset --hard", ["wt"]),
+    ("cd wt || { cd 'a b'; }; git reset --hard", ["wt"]),
+    ("[ \"$A\" = 1 ] && cd wt; git checkout -- .", ["wt", "."]),
+    ("[ \"$A\" = 1 ] && cd $(pwd)/wt; git checkout -- .", ["wt", "."]),
+    ("(test -d wt) && cd wt; git checkout -- .", ["wt", "."]),
+    ("[ -d wt ] && cd wt && (ls); git reset --hard", ["wt", "."]),
+    ("cd nope && (ls); cd wt; git reset --hard", [".", "wt"]),
+    ("if [ -n \"$X\" ]; then cd wt; fi; git reset --hard", ["wt", "."]),
+    ("if true; then cd wt; else cd 'a b'; fi; git reset --hard", ["a b", "wt", "."]),
+    ("if true; then cd wt && git reset --hard; fi", ["wt"]),
+    ("if true; then cd wt; else git reset --hard; fi", ["."]),
+    ("case x in x) cd wt;; *) cd 'a b';; esac; git reset --hard", ["a b", "wt", "."]),
+    ("case x in x) cd wt;; *) git reset --hard;; esac", ["."]),
+    ("while read x; do cd wt; done; git reset --hard", ["wt", "."]),
+    ("f() { cd wt; }; git reset --hard", ["wt", "."]),
+    ("D=wt; [ -d nope ] && D='a b'; cd \"$D\" && git reset --hard", ["a b", "wt"]),
+    ("D=wt; [ -d nope ] || D='a b'; git -C \"$D\" reset --hard", ["a b", "wt"]),
+    ("D=wt; [ -d x ] && D=$(pwd)/wt/in; git -C $D reset --hard", ["wt/in", "wt"]),
+    ("D=wt; [ -d x ] && export D='a b'; git -C \"$D\" reset --hard", ["a b", "wt"]),
+    ("if true; then D=wt; else D='a b'; fi; git -C \"$D\" reset --hard", ["a b", "wt"]),
+    ("D='a b'; if true; then D=wt; git -C $D reset --hard; fi", ["wt"]),
+    ("C=ls; if x; then C='git reset --hard'; fi; eval \"$C\"", ["."]),
+    ("CMD=ls; [ x ] && CMD='git reset --hard'; $CMD", ["."]),
+    ("C='git reset --hard'; if x; then C=ls; fi; eval \"$C\"", ["."]),
+    ("CMD='git reset --hard'; [ x ] && CMD=ls; $CMD", ["."]),
+    ("command cd wt && git reset --hard", ["wt"]),
+    ("builtin cd wt && git reset --hard", ["wt"]),
+    ("command -v cd; git reset --hard", ["."]),
+    # other ways to write it
+    ("function f { git reset --hard; }; f", ["."]),
+    ("trap 'git checkout -- f.txt' EXIT; echo hi", ["."]),
+    ("trap 'git checkout -- f.txt' EXIT; cd wt; echo hi", [".", "wt"]),
+    ("trap - EXIT; git status", []),
+    ("echo 'git reset --hard' | sh", ["."]),
+    ("echo 'git reset --hard' | tee log | sh", ["."]),
+    ("echo 'git reset --hard' | cat", []),
+    ("printf 'cd wt\\ngit reset --hard\\n' | sh", ["wt"]),
+    ("printf '%s\\n' 'git reset --hard' | bash -s", ["."]),
+    ("printf '%s' 'git reset --hard' | bash", ["."]),
+    ("cat <<'E' | bash\ngit reset --hard\nE", ["."]),
+    ("ls | sh; echo 'git reset --hard'", []),
+    ("$SUDO_OR_NOTHING git reset --hard", ["."]),
+    ("S=; $S git reset --hard", ["."]),
+    ("$(which git) reset --hard", ["."]),
+    ("xcrun git reset --hard", ["."]),
+    ("env -C wt git reset --hard", ["wt"]),
 ])
 def test_which_folder_is_meant(at, command, folders):
     assert list(dict.fromkeys(f for f, _ in at(command))) == folders
@@ -168,3 +226,43 @@ def test_commands_without_a_risky_word_are_never_parsed(monkeypatch):
     monkeypatch.setattr(sac, "Reader", None)
     for command in ("ls", "git status", "git log -3", "echo checkout", "git add . && git commit -m x"):
         assert sac.answer({"cwd": "/", "tool_input": {"command": command}}) is None
+
+
+def test_a_known_value_beside_an_unknown_one_is_used_and_the_other_named(at):
+    assert at("D=wt; [ x ] && D=$(cat where); git -C $D reset --hard") == [("wt", "t")]
+    assert at.unknown == ["$D"]
+    assert at("D=wt; [ x ] && D=$(cat where); cd $D && git reset --hard")[0] == ("wt", "t")
+    assert at.unknown == ["$D"]
+    at("D=$(cat where); if x; then D=wt; git -C $D reset --hard; fi")
+    assert at.unknown == []
+    at("for w in wt $(cat more); do git -C $w reset --hard; done")
+    assert at.unknown == ["$w"]
+    at("w=wt; ls | while read w; do git -C $w reset --hard; done")
+    assert at.unknown == ["$w"]
+
+
+def test_many_conditions_do_not_make_the_work_explode(at, monkeypatch):
+    """Each `cd` that may fail doubles the folders. Ten make 1024; forty ran past every time limit."""
+    monkeypatch.setattr(sac, "MAX_FOLDERS", 8)
+    n = len(at("; ".join("[ x ] && cd d%d" % k for k in range(10)) + "; git reset --hard"))
+    assert 0 < n <= 8 and any("more than" in u for u in at.unknown)
+
+
+def test_a_text_that_doubles_and_many_braces_do_not_either(at):
+    at("A=xy; " + "A=$A$A; " * 40 + "cd $A; git reset --hard")
+    assert at.unknown == ["$A"]
+    assert at("git reset --hard " + '{"a":1,"b":2}' * 40) == [(".", "tn")]
+    assert sac._braces("x{a,b{3..1}}") == ["xa", "xb1", "xb2", "xb3"]
+
+
+def test_an_unknown_folder_stays_unknown_in_its_subfolders(at):
+    for command in ("cd $SOMEWHERE; cd wt; git reset --hard", "cd $SOMEWHERE; git -C wt reset --hard",
+                    "cd $SOMEWHERE; cd $(git rev-parse --show-toplevel) && git reset --hard"):
+        at(command)
+        assert at.unknown == ["$SOMEWHERE"], command
+
+
+def test_each_place_a_variable_can_name_is_looked_at(tmp_path):
+    r = sac.Reader(str(tmp_path))
+    r.read_all("if x; then export GIT_DIR=/x; else export GIT_DIR=/y; fi; git reset --hard")
+    assert sorted(t.place["GIT_DIR"] for t in r.targets if t.place) == ["/x", "/y"]

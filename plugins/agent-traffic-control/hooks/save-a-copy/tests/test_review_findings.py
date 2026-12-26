@@ -1,5 +1,5 @@
-"""What a review of the first complete version found. Each was seen failing before it was
-mended; most of them lost work without a word."""
+"""What two reviews found. Each was seen failing before it was mended; most of them lost
+work without a word. Those that only concern reading the command are in test_reading.py."""
 import os
 import shutil
 import subprocess
@@ -186,3 +186,175 @@ def test_a_second_index_from_a_subfolder(repo):
             assert repo.saved(repo.refs()[0] + "^2", "a.txt") == "staged there"
             return
     raise AssertionError("git read neither")
+
+
+# ---- the second review ----
+@pytest.fixture
+def three(repo, tmp_path):
+    """Two linked worktrees with edits, one of them with an ignored file."""
+    for n in ("wt-1", "wt-2"):
+        repo.git("worktree", "add", "-q", "--detach", str(tmp_path / n))
+        Folder(tmp_path / n).write("a.txt", n)
+        Folder(tmp_path / n).write("new.txt", "new in " + n)
+    return repo
+
+
+@pytest.mark.parametrize("command", [
+    'for w in ../wt-*; do git worktree remove --force "$w"; done',
+    'ls -d ../wt-* | while read w; do git worktree remove --force "$w"; done',
+    "ls -d ../wt-* | xargs -n1 git worktree remove --force",
+    "ls -d ../wt-* | xargs -I{} git worktree remove --force {}",
+    "for w in $(git worktree list --porcelain | sed -n 's/^worktree //p'); do git worktree remove --force $w; done",
+    "git worktree remove --force ../wt-{1,2}", "for n in {1..2}; do git worktree remove --force ../wt-$n; done",
+])
+def test_worktrees_removed_by_a_pattern_or_a_loop(three, command):
+    three.write("a.txt", "the main one is never removed\n")
+    said, asks = three.hook(command)
+    refs = three.refs()
+    assert sorted(three.saved(r, "a.txt") for r in refs) == ["wt-1", "wt-2"], said
+    assert sorted(three.saved(r, "new.txt") for r in refs) == ["new in wt-1", "new in wt-2"] and not asks
+
+
+def test_an_unknown_worktree_with_an_ignored_file_is_asked_about(three, tmp_path):
+    Folder(tmp_path / "wt-2").write(".env", "x")
+    said, asks = three.hook('git worktree remove "$UNKNOWN"')
+    assert asks and "wt-2" in said and "can delete" in said and ".env" in said
+
+
+def test_a_submodule_in_a_removed_worktree_is_asked_about(parent, tmp_path):
+    """Its references lie in the worktree's own part of .git, so a copy would go with it."""
+    parent.git("worktree", "add", "-q", "--detach", str(tmp_path / "wt"))
+    Folder(tmp_path / "wt").git("-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init")
+    assert parent.hook("git worktree remove --force ../wt") == ("", False)
+    Folder(tmp_path / "wt/sub").write("a.txt", "edited\n")
+    said, asks = parent.hook("git worktree remove --force ../wt")
+    assert asks and "NOT SAVED" in said and "submodule" in said
+
+
+@pytest.mark.parametrize("command", [
+    "git add -A && git reset --hard", "git add . && git checkout -f", "git add -A && git stash && git stash drop",
+    "git add new.txt && git rm -f new.txt", "cd d; git add -A; cd ..; git restore --staged --worktree .",
+])
+def test_a_new_file_that_git_add_took_is_copied(repo, command):
+    repo.write("new.txt", "new\n")
+    said, asks = repo.hook(command)
+    assert "1 new file" in said and not asks and [repo.saved(r, "new.txt") for r in repo.refs()] == ["new"]
+    subprocess.run(["sh", "-c", command], cwd=str(repo.path), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    assert not (repo.path / "new.txt").exists()         # so it really was at risk
+
+
+@pytest.mark.parametrize("command, asks", [
+    ("git add a.txt && git reset --hard", False), ("git add . && git reset --hard", True),
+    ("git add . && cd d && git reset --hard", True),    # git add ran further up
+    ("cd d && git add . && git reset --hard", False), ("git add data && git checkout -- a.txt", False),
+    ("git add 'dat*' && git reset --hard", True), ("git -C ../work add -A; git reset --hard", True),
+])
+def test_a_large_new_file_is_asked_about_only_if_git_add_took_it(heavy, command, asks):
+    heavy.write("a.txt", "edited\n")
+    assert heavy.hook(command)[1] == asks
+
+
+def test_an_ignored_file_whose_line_in_gitignore_goes_first(repo):
+    repo.write(".gitignore", ".env\nnode_modules/\nout/\nlocal.key\n")
+    repo.write("local.key", "K")
+    repo.write(".env", "kept by a committed line")
+    for command in ("git reset --hard && git clean -fd", "git checkout . && git clean -fd", "git stash && git clean -fd"):
+        said, asks = repo.hook(command)
+        assert asks and "local.key" in said and ".env" not in said, command
+    for command in ("git clean -fd", "git checkout -- a.txt && git clean -fd", "git clean -fd && git checkout .",
+                    "git reset --hard && git clean -f d"):
+        assert "local.key" not in repo.hook(command)[0], command
+    repo.git("commit", "-qam", "now it is committed")
+    assert repo.hook("git reset --hard && git clean -fd") == ("", False)
+    said, asks = repo.hook("git reset --hard HEAD~1 && git clean -fd")
+    assert asks and "local.key" in said and ".env" not in said
+
+
+def test_a_new_gitignore_that_goes_first(repo):
+    repo.write("d/.gitignore", "*.key\n")
+    repo.write("d/local.key", "K")
+    assert not repo.hook("git reset --hard && git clean -fd")[1]        # reset leaves a new file alone
+    said, asks = repo.hook("git stash -u && git clean -fd")
+    assert asks and "local.key" in said
+    repo.write("d/.gitignore", "*\n")                                   # it hides itself, so it stays
+    assert repo.hook("git stash -u && git clean -fd") == ("", False)
+
+
+@pytest.mark.parametrize("command", [
+    "git clean -fdx --exclude node_modules", "git clean -fdx -e node_modules", "git clean -fdx --exc node_modules",
+    "git clean -fdxq --exclude node_modules --exclude=out", "git clean -fdx {d,.env}",
+])
+def test_clean_with_an_exception_still_asks_about_the_rest(repo, command):
+    repo.write(".env", "x")
+    said, asks = repo.hook(command)
+    assert asks and ".env" in said
+
+
+def test_clean_with_an_exception_leaves_that_out(repo):
+    repo.write(".env", "x")
+    assert repo.hook("git clean -fdx --exclude .env") == ("", False)
+
+
+@pytest.fixture
+def ignored_in_sub(parent):
+    sub = Folder(parent.path / "sub")
+    sub.write(".env", "x")
+    return parent, sub
+
+
+@pytest.mark.parametrize("command, asks", [
+    ("git submodule foreach --recursive git clean -xfd", True), ("git submodule foreach 'git clean -fdx'", True),
+    ("git submodule foreach 'git reset --hard; git clean -fdx'", True),
+    ("git submodule foreach 'git clean -fdx -e .env'", False), ("git submodule foreach 'git clean -fdx d'", False),
+    ("git submodule foreach git clean -fd", False), ("git submodule deinit -f sub", True),
+    ("git submodule deinit sub", True), ("git submodule deinit -f elsewhere", False),
+    ("git rm sub", True), ("git rm -rf .", True), ("git rm --cached sub", False), ("git submodule update --force", False),
+])
+def test_ignored_files_in_a_submodule_are_asked_about(ignored_in_sub, command, asks):
+    said, asked = ignored_in_sub[0].hook(command)
+    assert asked == asks and (".env" in said) == asks
+
+
+@pytest.mark.parametrize("command", ["git submodule deinit -f sub", "git rm -qf sub"])
+def test_a_submodule_that_is_emptied_or_removed_comes_back(parent, command):
+    sub = Folder(parent.path / "sub")
+    sub.write("a.txt", "edited\n")
+    sub.write("new.txt", "new\n")
+    said, _ = parent.hook(command)
+    parent.git(*command.split()[1:])
+    assert not (sub.path / "a.txt").exists()
+    line = said.split("newer edits: ")[1]
+    p = subprocess.run(["sh", "-c", line], cwd="/", stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    assert p.returncode == 0, p.stdout
+    assert sub.read("a.txt") == "edited\n" and sub.read("new.txt") == "new\n"
+
+
+def test_a_file_added_with_intent_comes_back(repo):
+    repo.write("ita", "KEEP\n")
+    repo.git("add", "-N", "ita")
+    repo.hook("git checkout -- .")
+    ref, = repo.refs()
+    repo.git("checkout", "--", ".")
+    assert repo.read("ita") == ""
+    assert repo.restore(ref)[0] == 0 and repo.read("ita") == "KEEP\n"
+    repo.write("ita", "NEWER\n")
+    assert repo.restore(ref)[0] == 1 and repo.read("ita") == "NEWER\n"
+
+
+def test_many_new_files_in_the_way_are_looked_up_not_searched(repo, monkeypatch):
+    """`git rm --cached .` leaves every file new and in the way. A list was searched for each."""
+    names = ["f%d" % n for n in range(300)]
+    for n in names:
+        repo.write(n, n)
+    repo.git("add", ".")
+    repo.git("commit", "-qm", "many")
+    repo.git("rm", "-rq", "--cached", ".")
+    seen = {}
+    real = sac._choose
+
+    def look(repo, tracked, new, risk_t, risk_n, in_the_way, *more):
+        seen["kind"], seen["n"] = type(in_the_way), len(in_the_way)
+        return real(repo, tracked, new, risk_t, risk_n, in_the_way, *more)
+    monkeypatch.setattr(sac, "_choose", look)
+    repo.hook("git reset --hard")
+    assert seen["n"] >= 300 and seen["kind"] is set and repo.saved(repo.refs()[0], "f7") == "f7"

@@ -126,6 +126,16 @@ def repo(template, tmp_path):
     return Folder(tmp_path / "work")
 
 
+@pytest.fixture
+def parent(repo, tmp_path):
+    p = Folder(tmp_path / "parent")
+    p.path.mkdir()
+    p.git("init", "-q")
+    p.git("-c", "protocol.file.allow=always", "submodule", "add", "-q", str(repo.path), "sub")
+    p.git("commit", "-qm", "sub")
+    return p
+
+
 def payload(command, cwd):
     return json.dumps({"session_id": "x", "hook_event_name": "PreToolUse", "tool_name": "Bash",
                        "cwd": str(cwd), "tool_input": {"command": command}}).encode()

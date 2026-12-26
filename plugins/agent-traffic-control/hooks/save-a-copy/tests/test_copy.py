@@ -183,16 +183,6 @@ def test_before_the_first_commit(tmp_path):
     assert r.refs() == [ref]
 
 
-@pytest.fixture
-def parent(repo, tmp_path):
-    p = Folder(tmp_path / "parent")
-    p.path.mkdir()
-    p.git("init", "-q")
-    p.git("-c", "protocol.file.allow=always", "submodule", "add", "-q", str(repo.path), "sub")
-    p.git("commit", "-qm", "sub")
-    return p
-
-
 def test_submodules(parent):
     sub = Folder(parent.path / "sub")
     sub.write("a.txt", "edited\n")
@@ -554,6 +544,8 @@ def contents(repo):
     "git checkout-index -f -a", "git checkout -m side", "git checkout side", "git switch side", "git reset --keep side",
     "git diff > ../p; git apply -R ../p", "git diff --name-only | xargs git checkout --", "git checkout -p < /dev/null",
     "find . -name a.txt -exec git checkout -- {} \\;", "cd d && git checkout -- ..", "git stash; git stash pop",
+    "git add -A && git reset --hard", "git add . && git checkout -f", "trap 'git checkout -- .' EXIT; true",
+    "printf 'git reset --hard\\n' | sh", "F='a.txt b.txt'; git checkout $F", "git add -N new.txt; git reset --hard",
 ])
 def test_whatever_a_command_really_wipes_is_in_a_copy_or_asked_about(repo, command):
     """The command is run for real in an untidy folder. What is gone afterwards must be
