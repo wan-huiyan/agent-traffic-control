@@ -28,6 +28,7 @@ CALL_SECONDS = 25    # the longest one call may take
 TOTAL_SECONDS = 50   # after this no new call starts, and a running one is stopped
 PAGE = 500           # most pull requests or runs read in one call; a full page is not a count
 RUN_HOURS = 6        # a run that began this long before the last wake may have finished after it
+RUN_DAYS = 35        # GitHub stops a run after 35 days
 RED = {"failure", "timed_out", "startup_failure", "action_required"}
 MEMINFO = "/proc/meminfo"
 SHA = re.compile(r"\b[0-9a-f]{7,40}\b")
@@ -227,11 +228,13 @@ def check_runs(read, a, counts, prs):
     # Newest first by the time each run was created, so a full page must reach back RUN_HOURS before
     # the last wake. A run that took longer, or an old one started again, can still be missed.
     runs = read.json(["gh", "run", "list", "--repo", a.repo, "--limit", str(PAGE), "--json",
-                      "databaseId,conclusion,createdAt,updatedAt,headBranch,status,workflowName"])
+                      "databaseId,conclusion,createdAt,startedAt,updatedAt,headBranch,status,workflowName"])
     if not runs:
         return "UNKNOWN", "GitHub Actions lists no run at all, so nothing says that CI runs here"
     since = stamp(a.since)
-    done = [r for r in runs if r["status"] == "completed" and r["updatedAt"] >= since]
+    # GitHub changes updatedAt again months later, long after the run ended: that is not a new result
+    longest = stamp(a.since - dt.timedelta(days=RUN_DAYS))
+    done = [r for r in runs if r["status"] == "completed" and r["updatedAt"] >= since and r["startedAt"] >= longest]
     going = [r for r in runs if r["status"] != "completed"]
     red = [r for r in done if r["conclusion"] in RED and r["workflowName"] not in a.by_design]
     designed = [r for r in done if r["conclusion"] in RED and r["workflowName"] in a.by_design]

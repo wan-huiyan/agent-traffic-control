@@ -59,7 +59,7 @@ def pr(number, **change):
 
 
 def run(number, conclusion="success", **change):
-    row = {"databaseId": number, "conclusion": conclusion, "createdAt": "2026-01-01T07:00:00Z",
+    row = {"databaseId": number, "conclusion": conclusion, "createdAt": "2026-01-01T07:00:00Z", "startedAt": "2026-01-01T07:00:00Z",
            "updatedAt": "2026-01-01T10:00:00Z", "headBranch": "main", "status": "completed", "workflowName": "CI"}
     row.update(change)
     return row
@@ -182,6 +182,13 @@ class WakeCheck(unittest.TestCase):
         self.assertEqual(self.one("GitHub Actions runs", runs=[run(9), old])[0], "OK")
         self.assertEqual(self.one("GitHub Actions runs", "--by-design", "CI", runs=[run(8, "failure")])[0], "OK")
 
+    def test_an_old_run_that_github_touched_again_is_not_a_new_result(self):
+        months = {"createdAt": "2025-09-20T07:00:00Z", "startedAt": "2025-09-20T07:00:00Z"}
+        state, text = self.one("GitHub Actions runs", runs=[run(9), run(8, "failure", **months)])
+        self.assertEqual((state, "; 1 finished since" in text), ("OK", True), text)
+        again = dict(months, startedAt="2026-01-01T09:30:00Z")  # the same old run, started again
+        self.assertEqual(self.one("GitHub Actions runs", runs=[run(9), run(8, "failure", **again)])[0], "ACT")
+
     def test_a_run_list_that_does_not_reach_back_to_the_last_wake_is_unknown(self):
         late = [run(i, createdAt="2026-01-01T09:30:00Z") for i in range(500)]
         state, text = self.one("GitHub Actions runs", runs=late)
@@ -276,6 +283,8 @@ MUTATIONS = [
     ('not prs and counts()["open"]', "False", "an_empty_list_that_github"),
     ('("fail", "cancel")', '("fail",)', "armed_auto_merge"),
     ('r["updatedAt"] >= since', 'r["createdAt"] >= since', "red_runs_since"),
+    (' and r["startedAt"] >= longest', "", "an_old_run_that_github"),
+    ('r["startedAt"] >= longest', 'r["createdAt"] >= longest', "an_old_run_that_github"),
     ("len(runs) >= PAGE and oldest > reach", "False", "a_run_list_that_does_not_reach"),
     ("len(runs) >= PAGE and oldest > reach", "len(runs) >= PAGE and oldest > since", "a_run_list_that_does_not_reach"),
     ("    a.runs_read = not short\n", "    a.runs_read = True\n", "runs_that_could_not"),
