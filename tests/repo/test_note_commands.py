@@ -95,14 +95,14 @@ class Commands(unittest.TestCase):
                               capture_output=True, text=True, timeout=30)
 
     def guarded_deletes(self):
-        trap = "gh-pr-merge-worktree-checkout-trap/"
-        notes = (trap + "SKILL.md", trap + "references/variants.md")
+        page = "stacked-pr-base-branch-deletion-auto-closes-dependent/"
+        notes = [page + "SKILL.md"] + [page + "references/" + n
+                                       for n in sorted(os.listdir(os.path.join(SKILLS, page, "references")))]
         found = []
         for rel in notes:
-            if os.path.isfile(os.path.join(SKILLS, rel)):
-                found += [b for b in fences(rel, "bash")
-                          if re.search(r"gh pr merge <[nN]>", b)
-                          and re.search(r'mergedAt|\.merged\b', b)]
+            found += [b for b in fences(rel, "bash")
+                      if re.search(r"gh pr merge <[nN]>", b)
+                      and re.search(r'mergedAt|\.merged\b', b)]
         self.assertTrue(found, "no guarded delete found")
         return [re.sub(r"<[^<>\n]+>", "x", b) for b in found]
 
@@ -147,10 +147,7 @@ class Commands(unittest.TestCase):
             self.assertFalse(self.branch_is_gone_after(script, moved=True), script)
 
     def test_the_lint_sample_does_not_run_the_pull_request_title(self):
-        rel = "prep-pr-close-keyword-auto-closes-issue/"
-        rel += ("references/evidence.md"
-                if os.path.isfile(os.path.join(SKILLS, rel + "references/evidence.md"))
-                else "SKILL.md")
+        rel = "stacked-pr-base-branch-deletion-auto-closes-dependent/references/closing-words.md"
         sample = [b for b in fences(rel, "yaml") if "run: |" in b][0]
         script = textwrap.dedent(sample.split("run: |\n", 1)[1])
         title = 'closes #1 $(touch injected)'

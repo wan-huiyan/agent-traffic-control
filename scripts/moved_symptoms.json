@@ -239,7 +239,7 @@
  },
  {
   "old": "gh-pr-merge-unstable-state-needs-auto-and-watch-branch-deletes",
-  "link": "gh-pr-merge-worktree-checkout-trap/references/variants.md",
+  "link": "stacked-pr-base-branch-deletion-auto-closes-dependent/references/when-gh-refuses.md",
   "area": "pr",
   "symptom": "`gh pr merge` says to add the `--auto` flag and resolve conflicts, although you just pushed a clean resolution.",
   "first_step": "Read `mergeStateStatus` first; `UNSTABLE` is not a conflict. Do not delete the branch until the pull request is merged."
@@ -302,7 +302,7 @@
  },
  {
   "old": "stacked-pr-review-per-base-diff-and-attach",
-  "link": "stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md",
+  "link": "stacked-pr-base-branch-deletion-auto-closes-dependent/references/review-a-stack.md",
   "area": "pr",
   "symptom": "You are asked to review a stack of dependent pull requests.",
   "first_step": "Diff each against its own base, not against `main`."
@@ -435,7 +435,7 @@
  },
  {
   "old": "gh-squash-merge-closes-only-one-issue",
-  "link": "prep-pr-close-keyword-auto-closes-issue/SKILL.md",
+  "link": "stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md#closing-words-before-an-issue-number",
   "area": "pr",
   "symptom": "A squash merge that listed several issues after one \"Closes\" closed only the first.",
   "first_step": "Write one closing keyword per issue; close the others by hand."
@@ -656,5 +656,19 @@
   "area": "git",
   "symptom": "A rebase or merge conflicts because both branches took the same next number or id, or two files with one number merged without a conflict.",
   "first_step": "The one that merged first keeps the number. Renumber yours; do not merge the two."
+ },
+ {
+  "old": "gh-pr-merge-worktree-checkout-trap",
+  "link": "stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md#did-it-merge",
+  "area": "pr",
+  "symptom": "`fatal: 'main' is already used by worktree at` after `gh pr merge`.",
+  "first_step": "Run `gh pr view <n> --json state,mergedAt`. The merge usually succeeded; only a step on your computer failed."
+ },
+ {
+  "old": "prep-pr-close-keyword-auto-closes-issue",
+  "link": "stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md#closing-words-before-an-issue-number",
+  "area": "pr",
+  "symptom": "An issue is closed although the work was never done; a planning pull request said \"closes #N\", or a commit said that it does not close it.",
+  "first_step": "Reopen the issue, and take closing words out of pull requests that do not do the whole work."
  }
 ]

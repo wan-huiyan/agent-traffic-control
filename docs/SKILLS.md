@@ -1,9 +1,9 @@
 # All skills
 
-All 23 skills in the `agent-traffic-control` plugin, grouped by the moment they belong to. To search by
+All 21 skills in the `agent-traffic-control` plugin, grouped by the moment they belong to. To search by
 error message or by what you see on screen, use
 [the symptom page](../plugins/agent-traffic-control/skills/find-by-symptom/SYMPTOMS.md) instead. 18 are listed for Claude and
-5 are hidden; a hidden skill is reached by opening its file.
+3 are hidden; a hidden skill is reached by opening its file.
 
 Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old one went.
 
@@ -53,9 +53,7 @@ Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old o
 
 | Skill | Role |
 |---|---|
-| [**gh-pr-merge-worktree-checkout-trap**](../plugins/agent-traffic-control/skills/gh-pr-merge-worktree-checkout-trap/) | `gh pr merge` prints an error because `main` is checked out in another worktree. The merge on GitHub has usually already happened, so check the pull request before running it again. |
-| [**stacked-pr-base-branch-deletion-auto-closes-dependent**](../plugins/agent-traffic-control/skills/stacked-pr-base-branch-deletion-auto-closes-dependent/) | When a stacked PR's base branch is deleted (or auto-deleted by GitHub on merge), the dependent PR auto-closes — even if it had unmerged code. Re-target before the base disappears. |
-| [**prep-pr-close-keyword-auto-closes-issue**](../plugins/agent-traffic-control/skills/prep-pr-close-keyword-auto-closes-issue/) | A prep/scaffolding PR with a `Closes #X` keyword auto-closes the issue on merge — even though the feature isn't done. Use `Refs #X` for prep PRs; reserve `Closes` for the PR that actually ships the feature. |
+| [**stacked-pr-base-branch-deletion-auto-closes-dependent**](../plugins/agent-traffic-control/skills/stacked-pr-base-branch-deletion-auto-closes-dependent/) | Merging with `gh` and deleting branches: did it merge, and what would the deletion close? One check before every branch delete, stacked pull requests, `gh pr merge` errors, getting back a pull request that closed because its branch went, and closing words that close an issue too early. |
 | [**solo-repo-branch-protection-stable-gate-and-self-merge**](../plugins/agent-traffic-control/skills/solo-repo-branch-protection-stable-gate-and-self-merge/) | Configure branch protection on a solo-maintained repo so red changes can't reach main, without locking yourself out — stable aggregation gate vs matrix check names, require-PR, self-merge with zero reviewers. |
 
 ### F. Queues, fan-outs and waiting
