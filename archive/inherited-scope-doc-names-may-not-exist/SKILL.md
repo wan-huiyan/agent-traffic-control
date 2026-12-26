@@ -281,7 +281,7 @@ the scope-doc paths, all 7 would have tapped out on first bq query.
   conflation of two quantities that share a number in today's configuration.
   Settled the same way: ask for the source while offering to adopt their wording
   if it exists, or let the platform accept the configuration and answer it for you.
-- **Sister skill**: [`injected-claude-md-is-the-worktrees-copy-not-mains`](../../plugins/agent-traffic-control/skills/injected-claude-md-is-the-worktrees-copy-not-mains/SKILL.md) — the same principle where the inherited artefact is the project's RULES rather than a scope doc. A session running in a long-lived worktree is handed that worktree's `CLAUDE.md` at start, so the house rules in context can be weeks retired, and there is no moment at which you chose to trust them. Verify with `git show origin/main:CLAUDE.md` before asserting what the file says.
+- **Sister skill**: [`injected-claude-md-is-the-worktrees-copy-not-mains`](../../plugins/agent-traffic-control/skills/deploy-from-stale-worktree-silent-rollback/references/old-content-from-another-checkout.md#your-claudemd-is-the-copy-from-where-the-session-started) — the same principle where the inherited artefact is the project's RULES rather than a scope doc. A session running in a long-lived worktree is handed that worktree's `CLAUDE.md` at start, so the house rules in context can be weeks retired, and there is no moment at which you chose to trust them. Verify with `git show origin/main:CLAUDE.md` before asserting what the file says.
 
 ## References
 

@@ -31,7 +31,7 @@ applies to the skill listing.
 10. The same two steps for `hooks/leg-guard`.
 11. `tests/claim` (the issue claim, against a stand-in `gh`) and `tests/repo` (the symptom page,
     README links, the recorded transcripts, the claim race, `control-tower`'s wake-up program
-    and lesson list, and the clean-up program on scratch repositories).
+    and lesson list, the clean-up program and the deploy guard on scratch repositories).
 
 **No total is written here on purpose.** A hand-maintained count is right on the day it is
 typed and quietly wrong afterwards — this line said "six" for three releases while CI ran

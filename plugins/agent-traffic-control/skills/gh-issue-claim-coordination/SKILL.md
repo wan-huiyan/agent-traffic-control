@@ -191,7 +191,12 @@ gh issue list --label wip --state open --limit 200 --json number,title,assignees
 
 ## Also covers
 
-Also covers: executed-prompt-not-retired-sibling-redoes-it.
+Also covers: executed-prompt-not-retired-sibling-redoes-it, parallel-pr-scope-overlap-tiebreaker-delta-check.
+
+### Two open pull requests already do the same job
+
+Do not pick by age, conflicts or approval. Read both diffs, and ask the user before you go against a note that names a
+winner. Never deploy the second over a live first: [two pull requests for the same job](references/two-pull-requests-same-job.md).
 
 ### The work came from a handoff brief, not an issue
 

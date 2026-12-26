@@ -148,7 +148,7 @@
  },
  {
   "old": "merged-pr-not-deployed-gate-label-missing",
-  "link": "deploy-from-stale-worktree-silent-rollback/references/merged-but-not-deployed.md",
+  "link": "deploy-from-stale-worktree-silent-rollback/references/merged-but-not-deployed.md#find-out-whether-a-deploy-ran",
   "area": "deploy",
   "symptom": "The pull request merged with green CI, but the live service has not changed.",
   "first_step": "Look for a deploy run marked `skipped`: a label or path filter may have stopped it."
@@ -246,7 +246,7 @@
  },
  {
   "old": "parallel-pr-scope-overlap-tiebreaker-delta-check",
-  "link": "verify-live-prod-before-shipping-superseded-fix/references/two-pull-requests-same-job.md",
+  "link": "gh-issue-claim-coordination/references/two-pull-requests-same-job.md#read-both-diffs-before-you-choose",
   "area": "pr",
   "symptom": "Two open pull requests do the same job and a note says which one should win.",
   "first_step": "Read both diffs before choosing."
@@ -428,7 +428,7 @@
  },
  {
   "old": "gh-pr-pickup-designated-branch-supersede",
-  "link": "verify-live-prod-before-shipping-superseded-fix/references/two-pull-requests-same-job.md",
+  "link": "gh-issue-claim-coordination/references/two-pull-requests-same-job.md#taking-over-another-pull-request-on-a-different-branch-name",
   "area": "pr",
   "symptom": "You must finish someone's open draft pull request but may only push to a different branch name.",
   "first_step": "Base your branch on its head and push with the branch name written out."
@@ -554,7 +554,7 @@
  },
  {
   "old": "rule-cited-by-title-proposes-work-the-ledger-says-is-built",
-  "link": "verify-live-prod-before-shipping-superseded-fix/references/two-pull-requests-same-job.md",
+  "link": "gh-issue-claim-coordination/references/two-pull-requests-same-job.md#before-you-build-what-a-rule-asks-for",
   "area": "claim",
   "symptom": "You are about to build something because a rule requires it, quoting the rule's title.",
   "first_step": "Read the rule's full text on `main`, then look for the thing itself."
@@ -670,5 +670,19 @@
   "area": "pr",
   "symptom": "An issue is closed although the work was never done; a planning pull request said \"closes #N\", or a commit said that it does not close it.",
   "first_step": "Reopen the issue, and take closing words out of pull requests that do not do the whole work."
+ },
+ {
+  "old": "verify-live-prod-before-shipping-superseded-fix",
+  "link": "deploy-from-stale-worktree-silent-rollback/SKILL.md#2-has-somebody-else-changed-what-is-live",
+  "area": "deploy",
+  "symptom": "Your fix is ready, but the live file or config already differs from what you started from.",
+  "first_step": "Read what is deployed now before shipping; another session may have fixed it."
+ },
+ {
+  "old": "injected-claude-md-is-the-worktrees-copy-not-mains",
+  "link": "deploy-from-stale-worktree-silent-rollback/references/old-content-from-another-checkout.md#your-claudemd-is-the-copy-from-where-the-session-started",
+  "area": "wt",
+  "symptom": "You are about to say what CLAUDE.md requires, in a worktree created days ago.",
+  "first_step": "Fetch, then read it from the default branch: `git show origin/main:CLAUDE.md`."
  }
 ]

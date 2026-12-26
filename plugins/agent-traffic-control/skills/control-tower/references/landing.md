@@ -240,7 +240,7 @@ git fetch origin && git rev-parse origin/main
 # then read the commit production reports: a version endpoint, or the deploy tool’s current revision
 ```
 
-Production's commit must be main's head or contain the change. A deploy log that says "skipped" or "refused" is a failure, not a success. If the deploy run was `skipped`, a label or path filter stopped it: see [merged but not deployed](../../deploy-from-stale-worktree-silent-rollback/references/merged-but-not-deployed.md). See also `verify-live-prod-before-shipping-superseded-fix`.
+Production's commit must be main's head or contain the change. A deploy log that says "skipped" or "refused" is a failure, not a success. If the deploy run was `skipped`, a label or path filter stopped it: see [merged but not deployed](../../deploy-from-stale-worktree-silent-rollback/references/merged-but-not-deployed.md). Before you deploy, let [its guard](../../deploy-from-stale-worktree-silent-rollback/SKILL.md) compare the folder with main and with what is live.
 
 <a id="lesson-75"></a>
 

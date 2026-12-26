@@ -147,7 +147,7 @@ Leave that commit there (no force push), and check the branch name and the setti
 ## Related skills in this toolkit
 
 - [references/deploy-after-ci-fork-trap.md](references/deploy-after-ci-fork-trap.md) — a deploy gated on `on: workflow_run` and a branch name can be escalated from a fork PR
-- [`deploy-from-stale-worktree-silent-rollback`](../deploy-from-stale-worktree-silent-rollback/SKILL.md) — the PR merged and CI is green but production never got it — a deploy gate label was missing
+- [`deploy-from-stale-worktree-silent-rollback`](../deploy-from-stale-worktree-silent-rollback/references/merged-but-not-deployed.md) — the PR merged and CI is green but production never got it — a deploy gate label was missing
 - [`control-tower`](../control-tower/SKILL.md) — a filter that makes a leg skip on pull requests moves its minutes to the merge run rather than deleting them
 
 ## Neighbouring skills

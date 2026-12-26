@@ -129,7 +129,7 @@ before you act.
 The first is hidden from the skill list, so the Skill tool refuses it: open the file with Read.
 
 - [`pr-conflict-from-mid-flight-merges`](../pr-conflict-from-mid-flight-merges/references/same-number-twice.md) — two sessions picked the same handoff number because each only sees what merged on its own branch
-- [`verify-live-prod-before-shipping-superseded-fix`](../verify-live-prod-before-shipping-superseded-fix/SKILL.md) — a parallel session already shipped a different fix to the same live artefact while you were building yours
+- [`deploy-from-stale-worktree-silent-rollback`](../deploy-from-stale-worktree-silent-rollback/SKILL.md#2-has-somebody-else-changed-what-is-live) — a parallel session already shipped a different fix to the same live artefact while you were building yours
 
 ## Also covers
 

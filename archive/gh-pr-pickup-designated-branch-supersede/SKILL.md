@@ -11,7 +11,7 @@ symptom_area: pr
 symptom: "You must finish someone's open draft pull request but may only push to a different branch name."
 first_step: "Base your branch on the pull request's head, then supersede it."
 ---
-> **Retired on 2026-12-24 (version 2.0.0):** it applies only where a harness forces the branch name. The part worth keeping is in [`verify-live-prod-before-shipping-superseded-fix`](../../plugins/agent-traffic-control/skills/verify-live-prod-before-shipping-superseded-fix/SKILL.md). The plugin no longer installs this page.
+> **Retired on 2026-12-24 (version 2.0.0):** it applies only where a harness forces the branch name. The part worth keeping is in [`gh-issue-claim-coordination`](../../plugins/agent-traffic-control/skills/gh-issue-claim-coordination/references/two-pull-requests-same-job.md#taking-over-another-pull-request-on-a-different-branch-name). The plugin no longer installs this page.
 
 # Picking up an existing PR when the harness designates a different branch
 
