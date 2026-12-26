@@ -115,7 +115,10 @@ def _keep_block(block):
                 content = ""  # an id that cannot be looked up is an error there too
             else:
                 return None
-        return {"type": "tool_result", "tool_use_id": tool_use_id, "content": content}
+        short = {"type": "tool_result", "content": content}
+        if "tool_use_id" in block:  # signature_a fails on a missing one; so must this
+            short["tool_use_id"] = tool_use_id
+        return short
     return None
 
 

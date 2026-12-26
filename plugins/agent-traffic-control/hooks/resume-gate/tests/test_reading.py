@@ -13,6 +13,8 @@ that keeps nothing is small, and one that keeps everything is right.
               hooks' output equal those of the old reader, kept below word for word
 """
 import collections
+import copy
+import itertools
 import json
 import pathlib
 import random
@@ -191,6 +193,27 @@ def _assert_same(path, monkeypatch):
     return now
 
 
+def _keys(value):
+    """Every (dict, key) pair inside a row, at any depth."""
+    if isinstance(value, dict):
+        for key in value:
+            yield value, key
+            for pair in _keys(value[key]):
+                yield pair
+    elif isinstance(value, list):
+        for part in value:
+            for pair in _keys(part):
+                yield pair
+
+
+def _without(rows, numbers):
+    """A copy of `rows` with the keys at these positions, counted through _keys, left out."""
+    rows = copy.deepcopy(rows)
+    for holder, key in [pair for n, pair in enumerate(_keys(rows)) if n in numbers]:
+        del holder[key]
+    return rows
+
+
 def _odd_line(pick):
     """One transcript line. Mostly shapes the detector cares about, bent in some way."""
     tid = pick(["t1", "t2", "t1", "t2", "t3"] * 8 + [None, 7, ["t1"], {"id": "t1"}])
@@ -227,6 +250,9 @@ def _odd_line(pick):
         {"type": "user", "message": pick(["text", None, [], {"content": "text"}, {"content": [None, "text", []]}])},
         pick([[], 3, None, "text", [KILLED, mark], {}]),
     ])
+    for _ in range(pick([0, 0, 0, 1, 1, 2])):  # a missing key is not the same as a None
+        count = len(list(_keys(row)))
+        row = _without(row, {pick(range(count))}) if count else row
     line = json.dumps(row, ensure_ascii=pick([True, False]) or "\\ud800" in json.dumps(row))
     line = pick([str, str, str, make_fixtures.escape_needle, lambda s: s.replace("<", "\\u003c"),
                  lambda s: s.replace("tool_", "\\u0074ool_")])(line)
@@ -255,6 +281,33 @@ def test_every_reading_equals_the_old_readers_on_generated_transcripts(tmp_path,
     for outcome in ("gate blocks", "gate asks", "gate allows",
                     "resume fails", "resume is silent", "resume clears", "resume warns"):
         assert seen[outcome] >= 30, "the generator hardly ever reaches %r: %s" % (outcome, dict(seen))
+
+
+def test_leaving_out_any_one_or_two_keys_changes_nothing(tmp_path, monkeypatch):
+    """Absent and None are different: signature_a reads tool_use_id with [...], so a
+    result without one, beside a call without an id, is a KeyError and blocks. A
+    reader that writes the key as None turns that block into a question."""
+    rows = [_agent("t1", "Fix the page"), _result("t1", KILLED), _queue(_notice("t1", "failed"))]
+    path = tmp_path / "missing.jsonl"
+    seen = collections.Counter()
+    numbers = range(len(list(_keys(rows))))
+    for left_out in itertools.chain(itertools.combinations(numbers, 1), itertools.combinations(numbers, 2)):
+        path.write_text("".join(json.dumps(row) + "\n" for row in _without(rows, left_out)), encoding="utf-8")
+        code, out, err = _assert_same(path, monkeypatch)[0]
+        seen["KeyError" if "KeyError" in err else "asks" if out else "allows"] += 1
+    assert seen["KeyError"] and seen["asks"] and seen["allows"], dict(seen)
+
+
+def test_a_queue_row_that_neither_adds_nor_removes_still_sets_the_status(tmp_path, monkeypatch):
+    """It counts for nothing in the balance, but the last status wins whatever the operation."""
+    path = tmp_path / "dequeue.jsonl"
+    for last, said in (("failed", "asks"), ("completed", "allows")):
+        first = "completed" if last == "failed" else "failed"
+        path.write_text("".join(json.dumps(row) + "\n" for row in [
+            _agent("t1", "Fix the page"), _queue(_notice("t1", first)),
+            _queue(_notice("t1", last), "dequeue")]), encoding="utf-8")
+        out = _assert_same(path, monkeypatch)[0][1]
+        assert ("asks" if out else "allows") == said
 
 
 @pytest.mark.parametrize("name", ["incident", "clean", "discussion", "malformed"])

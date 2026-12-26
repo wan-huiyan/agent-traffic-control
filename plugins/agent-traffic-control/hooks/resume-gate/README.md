@@ -243,7 +243,7 @@ python3 -m pytest tests/ -q
 python3 tests/mutation_check.py
 ```
 
-124 tests, stdlib plus pytest only. One of them writes a 200 MB transcript and deletes it again.
+126 tests, stdlib plus pytest only. One of them writes a 200 MB transcript and deletes it again.
 
 `tests/test_install.py` exercises the installer's **pure functions only** — `build_config()`,
 `unstable_install_reason()` and `missing_script_reason()`, all given fake paths. Nothing in the
