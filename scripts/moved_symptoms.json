@@ -452,7 +452,7 @@
   "link": "safe-bulk-worktree-branch-cleanup/SKILL.md",
   "area": "wt",
   "symptom": "You are about to delete a duplicate clone or worktree.",
-  "first_step": "Check ignored files too: `git worktree remove` deletes them without asking."
+  "first_step": "Check ignored files too, such as `.env`: `git worktree remove` deletes them without asking."
  },
  {
   "old": "guard-refuses-a-step-hand-it-to-the-person",
