@@ -24,8 +24,8 @@ Deleting many worktrees and branches goes wrong in two ways:
    and `git merge-base --is-ancestor` never find the old tip on the trunk.
 2. **Git deletes some things without a word.** A plain `git worktree remove` stops at changed and untracked
    files, but it **deletes ignored files: `.env`, local settings, an output folder that is the only copy of
-   a result**. It also drops the only pointer to commits made on a detached `HEAD`. `--force` throws
-   everything away.
+   a result**. If your settings hide untracked files (`status.showUntrackedFiles=no`), it deletes those too.
+   It also drops the only pointer to commits made on a detached `HEAD`. `--force` throws everything away.
 
 ## 1. Run the program
 
@@ -42,7 +42,7 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/cleanup_plan.py" --keep <branch or worktree
 |---|---|
 | **SAFE** | It may go, after step 3. If the line says "true only while that branch stays", keep that branch |
 | **KEEP** | Leave it, or first save what the line names (step 2) and run the program again |
-| **ASK** | Show the user the line: ignored files, a lock, submodules, a missing folder, a pull request closed without merging (GitHub closes a live one when its base is deleted) |
+| **ASK** | Show the user the line: ignored files, a lock, submodules, a missing folder, names that differ only in capitals, a pull request closed without merging (GitHub closes a live one when its base is deleted) |
 | **CANNOT READ** | Nothing is known. Do what the line says and run it again. Never read it as SAFE |
 
 Exit status 4 means that something was not read, 2 a wrong call. Read all of the output, not its tail.
@@ -58,14 +58,15 @@ A branch that is checked out is KEEP. So clean up twice: first the worktrees, th
 - a merge that was undone later: the commits count as merged
 - other clones, other computers, and branches of other remotes (`--remote <name>`)
 - pull requests outside GitHub. Without them no branch is SAFE. By hand, a tip is safe if the trunk, as the remote
-  has it now, contains it, or if a pull request merged into the trunk contains exactly this tip
+  has it now, contains it, or if a pull request merged into the trunk contains exactly this tip. Never delete the
+  source or target branch of an open request: that can close it
 
 ## 2. Save what is in no commit
 
 Read what is there, then commit it on a **salvage branch** of its own:
 
 ```bash
-git -C "<path>" status --short --ignored
+git -C "<path>" status --short --ignored --untracked-files=normal
 git -C "<path>" add -f "<each ignored file worth keeping>"
 git -C "<path>" switch -c "salvage/<worktree name, without spaces>" && git -C "<path>" add -A &&
   git -C "<path>" commit -m "chore: salvage uncommitted worktree files"
@@ -77,6 +78,9 @@ git -C "<path>" switch -c "salvage/<worktree name, without spaces>" && git -C "<
 - Now the program says `changed 0.1 hours ago`, because of you. If that is the only reason left, the worktree may go.
   Don't lower `--recent-hours` for all of them: that number protects other people's worktrees.
 - If git warns `adding embedded git repository`, that folder was not saved. Move it out, then add and commit again.
+  Git says nothing about a repository inside a **tracked** folder. The program names it: move its `.git` out.
+- `add -A` also skips files that git was told not to watch. First run both, one after the other, because together
+  only one works: `git update-index --no-assume-unchanged <file>`, `git update-index --no-skip-worktree <file>`.
 - Leave a worktree alone while a live session uses it, or while another worktree is inside it: both would go.
 
 ## 3. Make backup refs before deleting
@@ -86,13 +90,14 @@ with commands that point a ref at every branch, remote branch and worktree commi
 list they print.
 
 To restore: `git branch <name> <keep>/heads/<name>`, or for a remote branch `git push origin
-<keep>/remotes/origin/<name>:refs/heads/<name>`. The refs live in this clone only: keep it. They do not
+<keep>/remotes/origin/<name>:refs/heads/<name>`. If two names differ only in capitals, use
+`<keep>/commits/<sha>`: on many disks the names share one file. The refs live in this clone only: keep it. They do not
 hold ignored or uncommitted files.
 
 ## 4. Delete, worktrees first
 
 ```bash
-git worktree remove "<path>"
+git -c status.showUntrackedFiles=normal worktree remove "<path>"
 git worktree prune -n -v
 ```
 
@@ -106,13 +111,14 @@ with the user before you delete remote branches**. `<sha>` is the commit in the 
 
 ```bash
 git branch -D <branch> ...
-git push --force-with-lease=<branch>:<sha> origin --delete <branch>
-git fetch --all --prune
+git push --force-with-lease=refs/heads/<branch>:<sha> origin --delete refs/heads/<branch>
+git fetch --prune origin
 ```
 
 - **`-D`, not `-d`:** the program decides, not git. `git branch -d` deletes even a never-merged branch, with only a
   warning, while the remote branch it tracks still holds the commits, and refuses squash-merged ones once that is gone.
-- The push is refused if somebody pushed after you looked. Leave that branch.
+- The push is refused if somebody pushed after you looked. Leave that branch. Keep `refs/heads/`: a short name can
+  delete a tag. A line with "already gone from the remote" needs no push, only the fetch.
 - `--prune` drops what this clone remembers of deleted remote branches. That can be the last
   copy: it comes last, after a `git branch <name> <sha>` for each line that says `git fetch --prune` would drop it.
 - In zsh, `for b in $LIST` runs once over the whole string. Use `bash -c '...'` or `${=LIST}`.
@@ -136,12 +142,13 @@ request, 5 a closed one and 7 none.
 ## Before you delete a duplicate clone or worktree
 
 The program sees the worktrees of one clone, not a second clone. There, run `git -C "<dir>" fetch`, then
-check all five. The first shows ignored files, such as `.env`, which go without a word. The third and fourth also list
-squash merged work, so confirm by content. The last: deleting a clone breaks every worktree made from it.
+check all six. The first shows ignored files, such as `.env`, which go without a word. The third and fourth also list
+squash merged work, so confirm by content. The fifth: deleting a clone breaks every worktree made from it. The last
+finds other repositories inside: check each one too.
 
-`git -C "<dir>" status --short --ignored`, `git -C "<dir>" stash list`,
+`git -C "<dir>" status --short --ignored --untracked-files=normal`, `git -C "<dir>" stash list`,
 `git -C "<dir>" log --oneline origin/main..HEAD`, `git -C "<dir>" branch --no-merged origin/main`,
-`git -C "<dir>" worktree list`.
+`git -C "<dir>" worktree list`, `find "<dir>" -mindepth 2 -name .git`.
 
 ## Also covers
 
