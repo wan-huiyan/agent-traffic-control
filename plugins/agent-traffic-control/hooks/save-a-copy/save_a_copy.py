@@ -1018,6 +1018,8 @@ class Repo(object):
             raise OutOfTime()
         if p.returncode != 0:
             said = [x for x in err.decode("utf-8", "replace").splitlines() if x.strip()]
+            if p.returncode == kw.get("none"):      # its way to say "nothing found"
+                return b""
             raise GitFailed("git %s said: %s" % (args[0], (said or ["nothing"])[0][:200]))
         return out
 
@@ -1407,7 +1409,9 @@ def ignored(repo, folder, more):
     paths = [] if _ANY in (more.get("paths") or []) else more.get("paths") or []
     listed = out.git("ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory", "--",
                      *paths).split(b"\0")[:-1]
-    names = [os.fsdecode(p) for p in listed]
+    # `pkg/` is listed beside `pkg/x.pyc`. What is in it speaks for it.
+    inside = {b"/".join(p.split(b"/")[:k]) + b"/" for p in listed for k in range(1, p.rstrip(b"/").count(b"/") + 1)}
+    names = [os.fsdecode(p) for p in listed if p not in inside]
     return [n for n in names if not _REBUILT.search(n) and (more.get("deep", True) or not n.endswith("/"))
             and not any(fnmatch.fnmatch(x, k.strip("/")) for k in more.get("keep", [])
                         for x in (n.strip("/"), os.path.basename(n.strip("/"))))]
@@ -1416,7 +1420,7 @@ def ignored(repo, folder, more):
 def freed(repo, folder, target, earlier):
     """`git checkout . && git clean -fd`: the first takes back an uncommitted line of .gitignore,
     and the second then deletes the files which only that line kept."""
-    names = ignored(repo, folder, target.more)
+    names = ignored(repo, folder, target.more) if earlier else []
     if not names:
         return []
     found, seen, glob = [], {}, ":(glob)**/.gitignore"
@@ -1436,8 +1440,8 @@ def freed(repo, folder, target, earlier):
         return []
     inside = Repo(folder, until=repo.until)
     inside.env = repo.env
-    rows = inside.git("check-ignore", "-v", "-z", "-n", "--stdin", stdin=b"".join(os.fsencode(n) + b"\0" for n in names))
-    rows = rows.split(b"\0")
+    rows = inside.git("check-ignore", "-v", "-z", "-n", "--stdin", none=1,
+                      stdin=b"".join(os.fsencode(n) + b"\0" for n in names)).split(b"\0")
     for source, pattern, name in zip(rows[::4], rows[2::4], rows[3::4]):
         for t in earlier:
             if source not in known and source not in new or not reaches(
@@ -1539,9 +1543,15 @@ def handle(group, until, facts, asks):
                         "into git: %s." % (label, where, _some(dict.fromkeys(names))))
         for sub in submodules(repo) if removed and "t" in risk else []:
             r = Repo(sub, until=until)
-            if r.open() and any(r.status()[1:]):
+            if not r.open():
+                continue
+            if any(r.status()[1:]):
                 asks.append("NOT SAVED: `%s` deletes the submodule %s, which has unsaved edits. A copy would "
                             "lie in this worktree's part of .git and go with it." % (label, _text(sub, 300)))
+            names = ignored(r, r.top, {})
+            if names:
+                asks.append("NOT SAVED: `%s` deletes files in the submodule %s that git ignores: %s." % (
+                    label, _text(sub, 300), _some(names)))
     except OutOfTime:
         asks.append("NOT SAVED: `%s` can wipe unsaved edits in %s, and there was no time to copy them "
                     "(limit: %g seconds)." % (label, where, SECONDS))

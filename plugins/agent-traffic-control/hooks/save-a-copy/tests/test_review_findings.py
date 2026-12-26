@@ -358,3 +358,40 @@ def test_many_new_files_in_the_way_are_looked_up_not_searched(repo, monkeypatch)
     monkeypatch.setattr(sac, "_choose", look)
     repo.hook("git reset --hard")
     assert seen["n"] >= 300 and seen["kind"] is set and repo.saved(repo.refs()[0], "f7") == "f7"
+
+
+@pytest.mark.parametrize("command", [
+    "git checkout . && git clean -fd", "git clean -fdx", "git add -A && git reset --hard && git clean -fd",
+])
+def test_a_folder_with_only_files_that_a_tool_makes_again(repo, command):
+    """git lists `pkg/` beside what is in it, and no pattern matches `pkg/` itself."""
+    repo.write(".gitignore", "__pycache__/\n")
+    repo.git("commit", "-qam", "ignore")
+    repo.write("pkg/__pycache__/x.pyc", "x")
+    repo.write("a.txt", "edited\n")
+    said, asks = repo.hook(command)
+    assert not asks and "failed" not in said
+    repo.write("pkg/.env", "x")
+    repo.write(".gitignore", "__pycache__/\n.env\n")    # not committed, so `git checkout .` takes it back
+    said, asks = repo.hook(command)
+    assert asks and "pkg/.env" in said
+
+
+def test_a_check_that_really_fails_is_said(repo, monkeypatch):
+    repo.write(".env", "x")
+    repo.write("a.txt", "edited\n")
+    real = sac.Repo.git
+    monkeypatch.setattr(sac.Repo, "git", lambda self, *a, **k: real(self, *(
+        ("check-ignore", "--no-such-option") if a[0] == "check-ignore" else a), **k))
+    said, asks = repo.hook("git checkout . && git clean -fd")
+    assert asks and "NOT SAVED" in said
+
+
+def test_an_ignored_file_in_a_submodule_of_a_removed_worktree(parent, tmp_path):
+    parent.git("worktree", "add", "-q", "--detach", str(tmp_path / "wt"))
+    Folder(tmp_path / "wt").git("-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init")
+    Folder(tmp_path / "wt/sub").write("node_modules/x", "x")
+    assert parent.hook("git worktree remove --force ../wt") == ("", False)
+    Folder(tmp_path / "wt/sub").write(".env", "x")
+    said, asks = parent.hook("git worktree remove --force ../wt")
+    assert asks and ".env" in said and "sub" in said
