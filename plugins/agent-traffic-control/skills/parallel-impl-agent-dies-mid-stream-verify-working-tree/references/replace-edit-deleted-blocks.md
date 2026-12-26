@@ -16,6 +16,7 @@ decl='^[[:space:]]*([[:alnum:]_@()]+[[:space:]]+)*(struct|class|enum|protocol|ex
 # an error here means nothing was compared
 git cat-file -e "${base}:./$f" && {
   diff <(git show "${base}:./$f" | grep -E "$decl") <(grep -E "$decl" "$f")
+  # the deletions should match the size in the plan
   git diff --stat "$base" -- "$f"
 }
 ```

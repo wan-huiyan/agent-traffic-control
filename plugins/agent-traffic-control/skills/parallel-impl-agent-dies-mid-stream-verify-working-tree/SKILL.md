@@ -2,7 +2,7 @@
 name: parallel-impl-agent-dies-mid-stream-verify-working-tree
 listing_tier: short
 description: |
-  Use when a subagent stalled, hit a rate limit, came back empty or says completed: find what it really left (edits, commits, files, pull request, review) before you rerun, finish or merge its work. Also when a review agent's blocking finding cites lines you do not recognise.
+  Use when a subagent, fan-out or workflow run stalled, hit a rate limit, came back empty or says completed: find what it really left (edits, commits, files, pull request, review) before you rerun, finish or merge it. Also when a reviewer's blocking finding cites lines you don't recognise.
 author: Claude Code
 version: 1.4.0
 date: 2026-12-24
@@ -65,10 +65,13 @@ A helper usually writes its file first and dies on its last message. In one run 
 failure, and more than half of them had written their file.
 
 ```bash
-# prints the ones to run again
-for n in $(seq -w 1 28); do
+# how many you sent out
+N=28
+for n in $(seq -w 1 "$N"); do
   f="<folder of this run>/chunk_$n.json"
-  python3 -m json.tool "$f" >/dev/null 2>&1 || echo "MISSING OR BROKEN $n"
+  [ -s "$f" ] || { echo "MISSING $n"; continue; }
+  # for JSON files only
+  python3 -m json.tool "$f" >/dev/null 2>&1 || echo "BROKEN $n"
 done
 ```
 
@@ -80,7 +83,7 @@ done
 
 - **"Server is temporarily limiting requests (not your usage limit) · Rate limited"**: too many at once.
   Rerun only what is missing, at most 5 at a time (what worked on one account, not a published limit), on
-  a smaller model if it can do the task.
+  a smaller model if it can do the task. Next time send one small group first, to prove the prompt.
 - **"You've hit your session limit · resets ..."**: until that time every retry dies at once. Wait, then
   rerun only what is missing.
 - **One step died three times**: do not send it a fourth time. It is too big for one helper. Split it, or
@@ -121,7 +124,9 @@ gh pr view <n> --json state,mergedAt
 - A label that starts the deploy goes on before the merge. Afterwards check that the issue is closed.
 - In the next brief: "Done means that `gh pr view` says MERGED. If you stop earlier, say what is left."
 - Your own status goes old too. One session wrote "still waiting to land" seven hours after the merge.
-  Read the state again before you mention it, and count merges with `gh pr list --state merged`.
+  Read the state again before you mention it. Count merges with
+  `gh pr list --state merged --limit 200 --search "merged:>=<date>"`, not from reports: without a limit it
+  shows only 30.
 
 ## Is what a checker says true?
 
@@ -140,11 +145,11 @@ A fact-checker that got a summary, or some of the files, says "unsupported" or "
 "I was not shown it". Read its caveats, and search the complete originals before you delete a claim.
 
 - Give complete originals, or paths it can open, never your notes about them. With several checkers, each
-  one needs every source for its claims.
+  one needs every source for its claims, or the source written beside each number.
 - If you must cut a source, name what is missing and ask for UNVERIFIABLE there.
 - A reviewer without a shell cannot run `gh pr diff`. It comes back blocked, or reviews `main`. Blocked is
-  not clean. Write `git diff <base>...<branch>` (three dots) to a file, and give it that file and a
-  checkout of the branch.
+  not clean. Write `git diff <base>...<branch>` (three dots) to a file, give it that file and a
+  checkout of the branch, and say that it has no shell.
 
 ### Two sessions that repeat one summary are one witness
 
