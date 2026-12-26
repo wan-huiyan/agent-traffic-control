@@ -26,11 +26,14 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HOOK = Path(__file__).resolve().parents[1]
-COPY, RESTORE, HOOKT, READ, INST = (
+COPY, RESTORE, HOOKT, READ, INST, REVIEW = (
     "tests/test_copy.py::test_", "tests/test_restore.py::test_", "tests/test_hook.py::test_",
-    "tests/test_reading.py::test_", "tests/test_install.py::test_")
+    "tests/test_reading.py::test_", "tests/test_install.py::test_",
+    "tests/test_review_findings.py::test_")
 REALLY = COPY + "whatever_a_command_really_wipes_is_in_a_copy_or_asked_about"
 P, I = "save_a_copy.py", "install.py"
+
+CONFIG_HOOKS = "hooks named in the config run"
 
 # (what is broken, file, old text, new text, the test that must notice)
 MUTATIONS = [
@@ -48,8 +51,8 @@ MUTATIONS = [
      COPY + "a_reference_that_was_not_written_is_never_named"),
     ("a failed copy says nothing", P, "    except (GitFailed, OSError) as e:\n        asks.append(",
      "    except (GitFailed, OSError) as e:\n        str(", COPY + "a_repository_that_cannot_be_written"),
-    ("running out of time says nothing", P, "    except OutOfTime:\n        asks.append(",
-     "    except OutOfTime:\n        str(", COPY + "no_time_left"),
+    ("running out of time says nothing", P, "    except OutOfTime:\n        asks.append(\"NOT SAVED: `%s` can wipe",
+     "    except OutOfTime:\n        str(\"NOT SAVED: `%s` can wipe", COPY + "no_time_left"),
     ("a file name can start a new line in the message", P, 'c if c.isprintable() else "?"', "c",
      HOOKT + "names_from_outside_stay_on_one_line"),
     ("the raw command goes into the copy", P, 'text = "save-a-copy: before %s\\n\\n" % label',
@@ -57,7 +60,7 @@ MUTATIONS = [
     # ---- what it runs ----
     ("the repository's filters run", P, "elif kind == \"filter\" and name and not filters:", "elif False:",
      COPY + "no_program_named_by_the_repository_runs"),
-    ("hooks named in the config run", P, 'if kind == "hook" and name:', "if False:",
+    (CONFIG_HOOKS, P, 'if kind == "hook" and name:', "if False:",
      COPY + "no_program_named_by_the_repository_runs"),
     ("hooks in the hooks folder run", P, '("core.hooksPath", os.devnull), ', "",
      COPY + "no_program_named_by_the_repository_runs"),
@@ -102,7 +105,7 @@ MUTATIONS = [
     ("only staged content: always copied", P,
      '    if risk == "s" and not any(e.conflict or (e.x != "." and e.y != ".") for e in tracked):',
      "    if False:", COPY + "only_the_index_is_lost_so_only_that_case_is_copied"),
-    ("a submodule's edits are overlooked", P, "    return submodules(repo) if any(", "    return [] if any(",
+    ("a submodule's edits are overlooked", P, "        return submodules(repo) if inside", "        return [] if inside",
      COPY + "submodules"),
     ("submodule.recurse is overlooked", P, 'repo.config.get("submodule.recurse") == "true"', "False", COPY + "submodules"),
     ("the temporary folder stays", P, "    finally:\n        shutil.rmtree(scratch, ignore_errors=True)\n\n\ndef _leave",
@@ -111,7 +114,7 @@ MUTATIONS = [
      '"tn" if elsewhere else "t", " ".join(["git reset"]', '"t", " ".join(["git reset"]', REALLY),
     ("mv and checkout-index are overlooked", P, 'if sub in ("rm", "mv", "checkout-index"):', 'if sub in ("rm",):', REALLY),
     # ---- what it leaves out, and says ----
-    ("ignored files are not asked about", P, '        if "i" in risk:', "        if False:",
+    ("ignored files are not asked about", P, '            if "i" in t.risk:', "            if False:",
      COPY + "ignored_files_are_never_copied_and_are_asked_about"),
     ("every rebuilt folder is asked about", P, "if not _REBUILT.search(n) and", "if",
      COPY + "ignored_files_are_never_copied_and_are_asked_about"),
@@ -133,8 +136,6 @@ MUTATIONS = [
      COPY + "a_file_that_cannot_be_read"),
     ("a repository inside is overlooked", P, '                if more.get("nested"):', "                if False:",
      COPY + "a_repository_inside"),
-    ("folders beyond the limit are dropped without a word", P, "        if done > MAX_FOLDERS:\n            asks.append(",
-     "        if done > MAX_FOLDERS:\n            str(", COPY + "too_many_folders"),
     ("a folder it cannot tell is not named", P, "    for u in dict.fromkeys(reader.unknown):", "    for u in []:",
      COPY + "a_folder_the_text_does_not_tell"),
     # ---- names, repeats, old copies ----
@@ -159,15 +160,46 @@ MUTATIONS = [
      READ + "nested_eval_does_not_make_the_work_explode"),
     ("cd in a subshell leaks out", P, "                sh = outer.pop()", "                outer.pop()", READ + "which_folder_is_meant"),
     ("a failed cd hides what follows the chain", P, 'if e.after != "&&" and sh.after_chain is not None:', "if False:",
-     READ + "which_folder_is_meant"),
+     REVIEW + "a_folder_that_the_command_makes_first"),
     ("cd in a pipe is believed", P, '        if after in ("|", "&"):', "        if False:", READ + "which_folder_is_meant"),
     ("variables are not looked up", P, "            if name in sh.vars:", "            if False:", READ + "which_folder_is_meant"),
     ("heredocs fed to a shell are not read", P, "docs if _reads_stdin(rest) else []", "[]", READ + "which_folder_is_meant"),
     ("commands behind xargs are not seen", P, '"setsid", "ionice", "flock", "find"', '"setsid"', READ + "which_folder_is_meant"),
     ("abbreviated options are not known", P, 'n.startswith(x.split("=")[0])', 'n == x.split("=")[0]',
      READ + "what_each_command_can_wipe"),
-    ("a file is taken for a branch", P, "or os.path.lexists(\n                        os.path.join(folder, p)):", "or False:",
+    ("a file is taken for a branch", P, "or _is_there(folder, p):", "or False:",
      READ + "what_each_command_can_wipe"),
+    # ---- what the review found ----
+    ("a folder that is not there yet is dropped", P, "                d = os.path.dirname(d)      # not there yet; it will be in the repository above it",
+     "                break", REVIEW + "a_folder_that_the_command_makes_first"),
+    ("a second cd forgets the first folder", P, "            elif sh.after_chain is None:", "            else:",
+     REVIEW + "a_folder_that_the_command_makes_first"),
+    ("a folder from mktemp counts as this one", P, "            if d.startswith(_NEW):", "            if False:",
+     READ + "which_folder_is_meant"),
+    ("git is asked from the subfolder", P, "        self.folder = self.top\n", "", REVIEW + "from_a_subfolder_hidden_edits_are_seen"),
+    ("a work tree elsewhere counts as no repository", P, '            self.folder = self.env["GIT_WORK_TREE"]', "            pass",
+     REVIEW + "places_given_in_the_command_from_a_subfolder"),
+    ("the restore command does not say where the repository is", P,
+     '    if "GIT_DIR" in repo.place or "GIT_WORK_TREE" in repo.place:', "    if False:",
+     REVIEW + "places_given_in_the_command_from_a_subfolder"),
+    ("submodules are looked for in an unopened repository", P, 'if inside and hasattr(repo, "top") else []', "if inside else []",
+     REVIEW + "no_time_and_submodules_still_asks"),
+    ("an error in one folder hides the others", P, "    except Exception as e:                  # a fault of the hook",
+     "    except KeyboardInterrupt as e:          # a fault of the hook", REVIEW + "an_error_in_one_folder_does_not_hide_the_others"),
+    ("any large new file raises a question", P, '        if more.get("named"):               # only', "        if False:               # only",
+     REVIEW + "a_large_new_file_is_asked_about_only_if_the_command_reaches_it"),
+    ("a large new file in the way raises none", P, 'if at == path or info.split()[1] != b"tree":', "if False:",
+     REVIEW + "a_large_new_file_in_the_way_of_the_other_commit"),
+    ("the names in the command are not looked at", P, "    if paths and not any(p == _ANY or", "    if False and not any(p == _ANY or",
+     REVIEW + "a_large_edit_is_asked_about_only_if_the_command_names_it"),
+    ("clean without -d is taken to enter new folders", P, '        if target.label == "git clean" and not more.get("deep") and parents:',
+     "        if False:", REVIEW + "a_large_new_file_is_asked_about_only_if_the_command_reaches_it"),
+    ("only the first clean is looked at", P, "        for f, t in group:                  # each", "        for f, t in group[:1]:              # each",
+     REVIEW + "each_clean_is_looked_at_with_its_own_options"),
+    ("the {} of xargs is taken for a name", P, 'rest = [w.replace(mark[0] or "{}", _FILLED_IN) for w in rest]', "pass",
+     REVIEW + "folders_that_xargs_and_find_fill_in"),
+    ("find -execdir counts as this folder only", P, '                sh.unknown = "find " + rest[at[0]]', "                pass",
+     REVIEW + "folders_that_xargs_and_find_fill_in"),
     # ---- bringing it back ----
     ("newer edits are written over", P, "    if path in dirty or path not in known:", "    if False:",
      RESTORE + "newer_edits_stay_and_are_named"),
@@ -236,23 +268,41 @@ def run(tests, change=None):
         shutil.rmtree(work, ignore_errors=True)
 
 
+def config_hooks_run():
+    """Does this git run hooks that its config names? Older ones do not, and then no test can tell."""
+    with tempfile.TemporaryDirectory() as d:
+        def git(*args):
+            return subprocess.run(["git", "-C", d] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        git("init", "-q")
+        git("config", "hook.x.event", "reference-transaction")
+        git("config", "hook.x.command", "touch '%s/ran'; cat" % d)
+        tree = subprocess.run(["git", "-C", d, "mktree"], input=b"", stdout=subprocess.PIPE).stdout.decode().strip()
+        who = ["-c", "user.name=t", "-c", "user.email=t@invalid"]
+        git("update-ref", "refs/x", git(*(who + ["commit-tree", "-m", "x", tree])).stdout.decode().strip())
+        return os.path.exists(os.path.join(d, "ran"))
+
+
 def main():
-    code, out = run(sorted({m[4] for m in MUTATIONS}))
+    faults = MUTATIONS
+    if any(m[0] == CONFIG_HOOKS for m in faults) and not config_hooks_run():
+        print("  NOT APPLICABLE: %s -- this git has no hooks in its config, so nothing could run" % CONFIG_HOOKS)
+        faults = [m for m in faults if m[0] != CONFIG_HOOKS]
+    code, out = run(sorted({m[4] for m in faults}))
     if code != 0:
         print("REFUSING TO SCORE: the named tests do not pass on the untouched files (pytest: %s)" % code)
         print(out[-1500:])
         return 2
     with ThreadPoolExecutor(int(os.environ.get("MUTATION_JOBS", "4"))) as pool:
-        results = list(pool.map(lambda m: run([m[4]], m[1:4]), MUTATIONS))
+        results = list(pool.map(lambda m: run([m[4]], m[1:4]), faults))
     bad = 0
-    for (label, _, _, _, test), (code, out) in zip(MUTATIONS, results):
+    for (label, _, _, _, test), (code, out) in zip(faults, results):
         ran = re.search(r"\d+ failed", out)
         if code == 1 and ran:
             print("  caught: %s" % label)
         else:
             bad += 1
             print("  FAIL:   %s -- %s (%s)" % (label, test, "the test still passes" if code == 0 else "pytest: %s" % code))
-    print("%d mutations, %d caught, %d not" % (len(MUTATIONS), len(MUTATIONS) - bad, bad))
+    print("%d mutations, %d caught, %d not" % (len(faults), len(faults) - bad, bad))
     return 1 if bad else 0
 
 

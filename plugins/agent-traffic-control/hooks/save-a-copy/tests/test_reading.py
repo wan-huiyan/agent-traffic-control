@@ -75,7 +75,7 @@ def test_what_each_command_can_wipe(at, command, risk):
     ("git -C wt reset --hard", ["wt"]),
     ("git -C wt -C in reset --hard", ["wt/in"]),
     ("git -c a.b=c --no-pager -C 'a b' reset --hard", ["a b"]),
-    ("cd nope && git reset --hard", []),                 # made by the command, or never reached
+    ("cd nope && git reset --hard", ["."]),              # the command can make it first, in here
     ("cd nope && ls; git reset --hard", ["."]),          # reached, in the old folder
     ("cd nope; git reset --hard", ["."]),
     ("D=wt; cd \"$D\" && git reset --hard", ["wt"]),
@@ -115,7 +115,7 @@ def test_what_each_command_can_wipe(at, command, risk):
     ("a=1; git reset --hard # comment 'with a quote", ["."]),
 ])
 def test_which_folder_is_meant(at, command, folders):
-    assert [f for f, _ in at(command)] == folders
+    assert list(dict.fromkeys(f for f, _ in at(command))) == folders
 
 
 @pytest.mark.parametrize("command", [

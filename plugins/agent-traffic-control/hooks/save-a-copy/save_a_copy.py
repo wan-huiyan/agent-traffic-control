@@ -53,7 +53,6 @@ import sys
 NAMESPACE = "refs/save-a-copy/"
 WHO = "save-a-copy@invalid"         # marks a copy as this hook's own; nobody's address
 KEEP_DAYS = 14
-MAX_FOLDERS = 8                     # in one command
 MAX_CHARS = 1000000                 # a longer command is not read, only searched
 MAX_DEPTH = 40
 
@@ -84,6 +83,8 @@ _REBUILT = re.compile(r"(^|/)(node_modules|__pycache__|\.DS_Store|\.pytest_cache
 # ----------------------------------------------------------------------------
 _DOLLAR = "\ue000"      # a `$` that quotes made an ordinary character
 _ANY = "\ue001"         # an argument that is only known when the command runs
+_NEW = os.sep + "\ue002"  # the folder that `mktemp -d` will make; it lies in no repository
+_FILLED_IN = "$\ue003"    # the `{}` of xargs and find
 _IN, _OUT = "in", "out"  # a subshell begins, ends
 
 _ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
@@ -343,8 +344,7 @@ _NEW_FOLDER = re.compile(r"^(?:\$\(|`)\s*mktemp\b[^)`]*\s(?:-\w*d|--directory)\b
 
 
 def expand(word, sh):
-    """The values a word can have. None: only the shell will know. []: a folder that this
-    very command makes (`mktemp -d`), so nothing in it can be lost yet."""
+    """The values a word can have, or None if only the shell will know."""
     todo, done = [word], []
     while todo:
         if len(todo) + len(done) > 32:
@@ -357,8 +357,10 @@ def expand(word, sh):
                 return None
             todo += [d.replace("$", _DOLLAR) + w[m.end():] for d in at]
             continue
-        if _NEW_FOLDER.match(w):
-            return []
+        m = _NEW_FOLDER.match(w)
+        if m:
+            todo.append(_NEW + w[m.end():])
+            continue
         m = _VAR.search(w)
         if m:
             name = m.group(1) or m.group(2)
@@ -383,16 +385,17 @@ def expand(word, sh):
 
 
 def _folders(dirs, values):
-    """The folders that exist at `values`, seen from each of `dirs`."""
+    """The folders at `values`, seen from each of `dirs`. One that is not there yet is kept:
+    the command may make it first, and it may lie inside a repository."""
     found = []
     for d in dirs:
         for v in values:
             p = os.path.join(d, os.path.expanduser(v))
-            if os.path.isdir(p):
-                found.append(p)
-            elif re.search(r"[*?\[]", p):
+            if not os.path.isdir(p) and re.search(r"[*?\[]", p):
                 import glob
-                found += [g for g in sorted(glob.glob(p))[:32] if os.path.isdir(g)]
+                found += [g for g in sorted(glob.glob(p))[:200] if os.path.isdir(g)]
+            else:
+                found.append(p if os.path.isdir(p) else os.path.normpath(p))
     return list(dict.fromkeys(found))
 
 
@@ -439,7 +442,7 @@ class Reader(object):
             else:
                 sh = self.command(e.words, e.docs, e.after, sh, depth) or sh
                 if e.after != "&&" and sh.after_chain is not None:
-                    sh.dirs, sh.after_chain = sh.after_chain, None
+                    sh.dirs, sh.after_chain = list(dict.fromkeys(sh.dirs + sh.after_chain)), None
         return sh
 
     def command(self, words, docs, after, sh, depth):
@@ -504,14 +507,14 @@ class Reader(object):
         if values is None:
             sh.unknown = _text(args[0])
             return
-        new = _folders(old, values)
-        if values and not new:
+        new = _folders(old, values) or old
+        if not any(os.path.isdir(p) or p.startswith(_NEW) for p in new):
             # `cd x && ...` with no x yet: either the command makes x first, or the chain ends
             # here and whatever comes after it runs in the old folder.
-            if after == "&&":
+            if after != "&&":
+                new = new + old
+            elif sh.after_chain is None:
                 sh.after_chain = old
-            else:
-                new = old
         if after in ("|", "&"):             # that `cd` was in a subshell of its own
             new = new + old
         sh.dirs, sh.back, sh.unknown = list(dict.fromkeys(new)), old, ""
@@ -519,7 +522,13 @@ class Reader(object):
     def wrapper(self, base, rest, docs, after, sh, depth, env):
         if base == "find":                  # only what follows -exec is a command
             at = [k for k, w in enumerate(rest) if w in ("-exec", "-execdir", "-ok", "-okdir")]
+            if at and rest[at[0]].endswith("dir"):      # each time in another folder
+                sh = sh.copy()
+                sh.unknown = "find " + rest[at[0]]
             rest = rest[at[0] + 1:] if at else []
+        if base in ("xargs", "parallel", "find"):
+            mark = [w[2:] or "".join(rest[k + 1:k + 2]) for k, w in enumerate(rest) if w.startswith("-I")] or ["{}"]
+            rest = [w.replace(mark[0] or "{}", _FILLED_IN) for w in rest]
         given = []
         for k, w in enumerate(rest):
             name = os.path.basename(w)
@@ -579,20 +588,21 @@ class Reader(object):
                 self.add(sh, dirs, "tni" if force else "i", "git worktree remove", place, unknown,
                          worktree=name)
             return
-        seen = set()
         for d in dirs:
             risk, label, more = risk_of(sub, rest, d)
-            if risk and d not in seen:
-                seen.add(d)
+            if risk:
                 self.add(sh, [d], risk, label, place, unknown, **more)
-        if not dirs and unknown and risk_of(sub, rest, self.cwd)[0]:
-            self.unknown.append(unknown)
 
     def add(self, sh, dirs, risk, label, place, unknown=None, **more):
         unknown = sh.unknown if unknown is None else unknown
         if unknown:
             self.unknown.append(unknown)
-        self.targets += [Target(d, risk, label, place, **more) for d in dirs]
+        for d in dirs:
+            if d.startswith(_NEW):
+                continue                    # nothing can be lost in it yet
+            while not os.path.isdir(d):
+                d = os.path.dirname(d)      # not there yet; it will be in the repository above it
+            self.targets.append(Target(d, risk, label, place, **more))
 
 
 def _dash_c(args):
@@ -643,6 +653,11 @@ def _has(longs, *names):
     return any(n.startswith(x.split("=")[0]) for x in longs for n in names if len(x) > 2)
 
 
+def _is_there(folder, name):
+    p = os.path.join(folder, name)
+    return os.path.lexists(p) or os.path.lexists(os.path.normpath(p))
+
+
 def risk_of(sub, args, folder):
     """(what `git sub args` in `folder` can wipe, its name for the message, details). The
     harmless forms are the ones spelled out; whatever is unclear counts as able to wipe."""
@@ -653,20 +668,22 @@ def risk_of(sub, args, folder):
         force = "f" in shorts or _has(longs, "--force", "--discard-changes")
         # Another commit can hold a file where a new one lies now, and git deletes the new one.
         elsewhere = [o for o in ops if o not in ("HEAD", "@")]
+        more["named"], more["paths"] = "".join(ops[:1]) or None, paths
         risk = ""
         if sub == "checkout":
             if force:
                 risk, label = "tn" if elsewhere else "t", "git checkout --force"
             elif paths is not None or len(ops) > 1 or _has(longs, "--pathspec-from-file"):
-                risk = "tn" if elsewhere and not os.path.lexists(
-                    os.path.join(folder, ops[0])) else "t"
+                named = elsewhere and (paths is not None or not _is_there(folder, ops[0]))
+                risk = "tn" if named else "t"
+                if paths is None and not _has(longs, "--pathspec-from-file"):
+                    more["paths"] = ops[1:] if named else ops
             elif shorts & set("pm23") or _has(longs, "--patch", "--merge", "--ours", "--theirs"):
                 risk = "t"
             elif ops and not shorts & set("bBd") and not _has(longs, "--orphan", "--detach"):
                 p = ops[0]                          # a branch, or a file?
-                if p == _ANY or re.search(r"[*?\[:]|/$|^\.\.?$", p) or os.path.lexists(
-                        os.path.join(folder, p)):
-                    risk = "t"
+                if p == _ANY or re.search(r"[*?\[:]|/$|^\.\.?$", p) or _is_there(folder, p):
+                    risk, more["paths"] = "t", ops
         elif sub == "switch":
             risk = "tn" if force else "t" if "m" in shorts or _has(longs, "--merge") else ""
         elif sub == "restore":
@@ -674,7 +691,12 @@ def risk_of(sub, args, folder):
                     "W" in shorts or _has(longs, "--worktree")):
                 risk, label = "s", "git restore --staged"
             else:
+                source = [b for a, b in zip(args, args[1:]) if re.match(r"-[A-Za-z]*s$|--so[a-z]*$", a)]
+                source += [a.partition("=")[2] for a in args if re.match(r"--so[a-z]*=", a)]
+                source += [a[2:] for a in args if re.match(r"-s.", a)]
                 risk = "tn" if "s" in shorts or _has(longs, "--source") else "t"
+                more["named"] = source[0] if len(source) == 1 else None
+                more["paths"] = [o for o in ops if o not in source] + (paths or [])
         elif sub == "reset":
             hard = [n for n in ("--hard", "--merge", "--keep") if _has(longs, n)]
             if hard or _ANY in ops:
@@ -682,13 +704,14 @@ def risk_of(sub, args, folder):
             elif not _has(longs, "--soft"):
                 risk = "s"
         else:
-            risk = "tn" if "u" in shorts or _has(longs, "--reset") else "s"
+            risk, more["named"] = "tn" if "u" in shorts or _has(longs, "--reset") else "s", None
         if risk not in ("", "s"):
             more["submodules"] = _has(longs, "--recurse-submodules")
         return risk, label, more
     if sub == "stash":
         first = args[0] if args else "push"
-        shorts, longs, ops, _ = _options(args, "m")
+        shorts, longs, ops, paths = _options(args, "m")
+        more["paths"] = (ops[1:] + (paths or [])) if first == "push" else paths
         if first not in ("push", "save") and not first.startswith("-"):
             return "", label, more                  # list, show, apply, pop, drop, ...
         new = shorts & set("ua") or _has(longs, "--include-untracked", "--all")
@@ -699,12 +722,13 @@ def risk_of(sub, args, folder):
             return "", label, more
         more = {"nested": sum(a.count("f") for a in args if re.match(r"-\w+$", a))
                 + sum(_has([a], "--force") for a in args) > 1,
-                "deep": "d" in shorts, "paths": [p for p in ops + (paths or []) if p != _ANY],
+                "deep": "d" in shorts, "paths": ops + (paths or []),
                 "keep": [b for a, b in zip(args, args[1:]) if re.match(r"-\w*e$", a)]
                 + [a.partition("=")[2] for a in args if a.startswith("--exclude=")]}
         return ("" if "X" in shorts else "n") + ("i" if shorts & set("xX") else ""), label, more
     shorts, longs, ops, _ = _options(args)
     force = "f" in shorts or _has(longs, "--force")
+    more["named"] = None                            # which new files it can hit is not clear
     if sub in ("rm", "mv", "checkout-index"):
         if sub == "rm" and force and _has(longs, "--cached"):
             return "s", label, more
@@ -738,7 +762,7 @@ class Copy(object):
         self.ref = self.base = self.common = ""
         self.changed = self.new = 0
         self.again = False                  # an earlier copy holds exactly this
-        self.lost, self.skipped = [], []    # (path, why): this command can wipe it / cannot
+        self.lost, self.skipped = [], []    # (path, why, kind): can be wiped / cannot
 
 
 _DROP = frozenset((
@@ -761,7 +785,7 @@ class Repo(object):
         self.env = {k: v for k, v in os.environ.items() if k not in _DROP and not k.startswith("GIT_TRACE")}
         self.env.update(_ADD)
         self.env.update(place or {})
-        self.config = {}
+        self.config, self.place = {}, place or {}
 
     def set_config(self, pairs):
         n = int(self.env.get("GIT_CONFIG_COUNT") or 0)
@@ -797,6 +821,11 @@ class Repo(object):
 
     def open(self, filters=False):
         """False if git itself cannot work here: then its command wipes nothing either."""
+        for n in ("GIT_DIR", "GIT_WORK_TREE"):
+            if self.env.get(n):
+                self.env[n] = os.path.normpath(os.path.join(self.folder, self.env[n]))
+        if os.path.isdir(self.env.get("GIT_WORK_TREE", "")):
+            self.folder = self.env["GIT_WORK_TREE"]     # git goes there itself, also from outside it
         ask = ["rev-parse", "--path-format=absolute", "--is-inside-work-tree", "--show-toplevel",
                "--absolute-git-dir", "--git-common-dir"]
         try:
@@ -824,7 +853,16 @@ class Repo(object):
         self.set_config(list(dict.fromkeys(off)))
         self.zero = "0" * (64 if self.config.get("extensions.objectformat") == "sha256" else 40)
         self.folder_name = self._folder_name()
+        # From here on at the top: `git ls-files` and `check-attr` count from the current folder.
+        self.folder = self.top
+        if "GIT_DIR" in self.env or "GIT_WORK_TREE" in self.env:
+            self.env["GIT_DIR"], self.env["GIT_WORK_TREE"] = self.gitdir, self.top
         return True
+
+    def within(self, folder):
+        """The folder that names in a command count from: `folder`, or the top if it is outside."""
+        folder, top = os.path.realpath(folder), os.path.realpath(self.top)
+        return folder if (folder + "/").startswith(top.rstrip("/") + "/") else top
 
     def _folder_name(self):
         """The part of the ref that names the worktree. All worktrees share one set of refs."""
@@ -947,14 +985,14 @@ def save(repo, risk, label, more):
         todo = _choose(repo, [e.path for e in tracked if e.mode != "000000" and not e.submodule],
                        new, at_risk_t, at_risk_n, in_the_way, more, copy)
         if cut:
-            _leave(copy, b"new files", "listing them took too long", at_risk_n)
+            _leave(copy, b"new files", "listing them took too long", at_risk_n, "any")
         have = store(repo, [p for p, is_new in todo if not is_new], scratch)
         try:
             have.update(store(repo, [p for p, is_new in todo if is_new], scratch))
         except OutOfTime:
             if at_risk_n or not have:
                 raise
-            _leave(copy, b"new files", "copying them took too long", False)
+            _leave(copy, b"new files", "copying them took too long", False, "any")
         fresh = {p for p, is_new in todo if is_new}
         copy.changed = sum(1 for e in tracked if e.path in have or e.mode == "000000" or e.submodule)
         copy.new = len(fresh & set(have))
@@ -966,8 +1004,40 @@ def save(repo, risk, label, more):
         shutil.rmtree(scratch, ignore_errors=True)
 
 
-def _leave(copy, path, why, at_risk):
-    (copy.lost if at_risk else copy.skipped).append((path, why))
+def _leave(copy, path, why, at_risk, kind):
+    (copy.lost if at_risk else copy.skipped).append((path, why, kind))
+
+
+def reaches(repo, target, path, kind):
+    """False only if it is clear that this one command leaves `path` alone. Asked just for
+    what could not be copied: a large data file must not raise a question at every reset."""
+    more, top = target.more, os.path.realpath(repo.top)
+    name = os.fsdecode(path)
+    full, base = os.path.join(top, name.rstrip("/")), repo.within(target.folder)
+    if kind == "any" or "worktree" in more:
+        return True
+    if not set(target.risk) & (set("n") if kind == "new" else set("ts") if kind == "edit" else set("nts")):
+        return False
+    paths = more.get("paths") or ([base] if target.label == "git clean" else [])
+    if paths and not any(p == _ANY or re.search(r"[*?\[\\]|^:", p) for p in paths):
+        spots = [os.path.normpath(os.path.join(base, p)) + "/" for p in paths]
+        if not any((full + "/").startswith(s) or s.startswith(full + "/") for s in spots):
+            return False
+    parents = ["/".join(name.split("/")[:k]) for k in range(1, name.rstrip("/").count("/") + 1)]
+    if kind != "new":
+        return True
+    try:
+        if target.label == "git clean" and not more.get("deep") and parents:
+            return all(repo.git("ls-files", "-z", "--", ":(literal)" + p) for p in parents)
+        if more.get("named"):               # only what that commit holds can push a new file away
+            for row in repo.git("ls-tree", "-z", more["named"], "--", name, *parents).split(b"\0")[:-1]:
+                info, _, at = row.partition(b"\t")
+                if at == path or info.split()[1] != b"tree":
+                    return True
+            return False
+    except GitFailed:
+        pass
+    return True
 
 
 def _choose(repo, tracked, new, risk_t, risk_n, in_the_way, more, copy):
@@ -984,6 +1054,7 @@ def _choose(repo, tracked, new, risk_t, risk_n, in_the_way, more, copy):
         for p in paths:
             full = os.path.join(os.fsencode(repo.top), p)
             risk = risk_t if not is_new else risk_n or p in in_the_way
+            kind = "edit" if not is_new else "in the way" if p in in_the_way else "new"
             try:
                 size = os.lstat(full).st_size
                 readable = os.path.islink(full) or os.access(full, os.R_OK)
@@ -991,17 +1062,17 @@ def _choose(repo, tracked, new, risk_t, risk_n, in_the_way, more, copy):
                 continue                    # it went away while we looked
             if p.endswith(b"/"):
                 if more.get("nested"):      # `clean -ff`, `worktree remove -f`: only these delete it
-                    _leave(copy, p, "a git repository of its own", True)
+                    _leave(copy, p, "a git repository of its own", True, kind)
             elif _ENCRYPTS.search(secret.get(p, "")):
                 _leave(copy, p, "git filter %r may encrypt it, and a copy would hold its plain text"
-                       % secret[p], risk)
+                       % secret[p], risk, kind)
             elif not readable:
-                _leave(copy, p, "this account cannot read it", risk)
+                _leave(copy, p, "this account cannot read it", risk, kind)
             else:
-                sized.append((size, p, risk))
-        for size, p, risk in sorted(sized):
+                sized.append((size, p, risk, kind))
+        for size, p, risk, kind in sorted(sized):
             if total + size > MAX_BYTES:
-                _leave(copy, p, "%s, over the limit of %s" % (_size(size), _size(MAX_BYTES)), risk)
+                _leave(copy, p, "%s, over the limit of %s" % (_size(size), _size(MAX_BYTES)), risk, kind)
             else:
                 total += size
                 todo.append((p, is_new))
@@ -1120,8 +1191,9 @@ def ignored(repo, folder, more):
     import fnmatch
     out = Repo(folder, until=repo.until)
     out.env = repo.env
+    paths = [] if _ANY in (more.get("paths") or []) else more.get("paths") or []
     listed = out.git("ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory", "--",
-                     *more.get("paths", [])).split(b"\0")[:-1]
+                     *paths).split(b"\0")[:-1]
     names = [os.fsdecode(p) for p in listed]
     return [n for n in names if not _REBUILT.search(n) and (more.get("deep", True) or not n.endswith("/"))
             and not any(fnmatch.fnmatch(x, k.strip("/")) for k in more.get("keep", [])
@@ -1137,7 +1209,7 @@ def _size(n):
 
 def _text(value, most=120):
     """A name from outside as one harmless line."""
-    s = os.fsdecode(value).replace(_DOLLAR, "$").replace(_ANY, "?").encode("utf-8", "replace").decode("utf-8")
+    s = os.fsdecode(value).replace(_FILLED_IN, "{}").replace(_DOLLAR, "$").replace(_ANY, "?").encode("utf-8", "replace").decode("utf-8")
     s = "".join(c if c.isprintable() else "?" for c in s)
     return s if len(s) <= most else s[:most // 3] + "..." + s[-(most * 2 // 3):]     # the end tells most
 
@@ -1156,6 +1228,8 @@ def restore_command(repo, copy, removed):
     q = shlex.quote
     python = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable
     line = "%s %s restore %s %s" % (q(python), q(os.path.abspath(__file__)), q(repo.top), copy.ref)
+    if "GIT_DIR" in repo.place or "GIT_WORK_TREE" in repo.place:    # or it would not find the copy
+        line = "GIT_DIR=%s GIT_WORK_TREE=%s %s" % (q(repo.gitdir), q(repo.top), line)
     if removed:                             # its folder is about to go: make it again first
         line = "git --git-dir=%s worktree add --detach %s %s && %s" % (
             q(copy.common), q(repo.top), copy.base, line)
@@ -1167,19 +1241,21 @@ def handle(group, until, facts, asks):
     folder, targets = group[0][0], [t for _, t in group]
     risk = "".join(sorted({c for t in targets for c in t.risk} - {"m"}))
     label = " and ".join(dict.fromkeys(t.label for t in targets))
-    more = {}
-    for t in targets:
-        more.update((k, v) for k, v in t.more.items() if v or k not in more)
     where = _text(folder, 300)
     repo = Repo(folder, targets[0].place, until)
-    removed = "worktree" in more
+    removed = any("worktree" in t.more for t in targets)
+    more = {"nested": removed or any(t.more.get("nested") for t in targets)}
     try:
         if not repo.open():
             return []
         where = _text(repo.top, 300)
-        more.setdefault("nested", removed)
         if set(risk) & set("tns"):
             copy = save(repo, risk, label, more)
+            if copy and copy.lost:          # more than a few: do not spend the time, ask
+                sure = [x for x in copy.lost if len(copy.lost) > 20
+                        or any(reaches(repo, t, x[0], x[2]) for t in targets)]
+                copy.skipped += [x for x in copy.lost if x not in sure]
+                copy.lost = sure
             if copy and copy.ref:
                 what = " and ".join([_count(copy.changed, "changed file")] * bool(copy.changed)
                                     + [_count(copy.new, "new file")] * bool(copy.new))
@@ -1189,35 +1265,43 @@ def handle(group, until, facts, asks):
                     "edits: %s" % (label, where, what, ", the same as in an earlier copy" if copy.again else "",
                                    copy.ref, restore_command(repo, copy, removed)))
             if copy and copy.skipped:
-                facts.append("Not in the copy, and not touched by this command: %s." % "; ".join(
-                    "%s (%s)" % (_text(p), why) for p, why in copy.skipped[:3]))
+                facts.append("Not in the copy, and as far as can be told not touched by this command: %s." % "; ".join(
+                    "%s (%s)" % (_text(p), why) for p, why, _ in copy.skipped[:3]))
             if copy and copy.lost:
                 asks.append("NOT SAVED: `%s` can wipe these in %s, and they are not in any copy: %s%s." % (
-                    label, where, "; ".join("%s (%s)" % (_text(p), why) for p, why in copy.lost[:3]),
+                    label, where, "; ".join("%s (%s)" % (_text(p), why) for p, why, _ in copy.lost[:3]),
                     " and %d more" % (len(copy.lost) - 3) if len(copy.lost) > 3 else ""))
-        if "i" in risk:
-            if removed or len({f for f, _ in group}) > 1:
-                folder, more["paths"] = repo.top, []
-            names = ignored(repo, folder, more)
-            if names:
-                asks.append("NOT SAVED: `%s` deletes files in %s that git ignores, and those are never copied "
-                            "into git: %s." % (label, where, _some(names)))
+        names = []
+        for f, t in group:                  # each with its own options: `clean -x; clean -x -e .env`
+            if "i" in t.risk:
+                names += ignored(repo, repo.top if "worktree" in t.more else repo.within(f), t.more)
+        if names:
+            asks.append("NOT SAVED: `%s` deletes files in %s that git ignores, and those are never copied "
+                        "into git: %s." % (label, where, _some(dict.fromkeys(names))))
     except OutOfTime:
         asks.append("NOT SAVED: `%s` can wipe unsaved edits in %s, and there was no time to copy them "
                     "(limit: %g seconds)." % (label, where, SECONDS))
     except (GitFailed, OSError) as e:
         asks.append("NOT SAVED: `%s` can wipe unsaved edits in %s, and the copy failed: %s." % (
             label, where, _text(str(e), 300).rstrip(".")))
-    return submodules(repo) if any("m" in t.risk or t.more.get("submodules") for t in targets) or (
+    except Exception as e:                  # a fault of the hook: say so, keep what other folders said
+        facts.append("The hook itself failed in %s (%s), so count on no copy there." % (where, _text(repr(e))))
+        sys.stderr.write("save-a-copy: internal error: %r\n" % (e,))
+    inside = any("m" in t.risk or t.more.get("submodules") for t in targets) or (
         repo.config.get("submodule.recurse") == "true" and set(risk) & set("tn")
-        and re.search("checkout|reset|switch|restore|read-tree", label)) else []
+        and re.search("checkout|reset|switch|restore|read-tree", label))
+    try:
+        return submodules(repo) if inside and hasattr(repo, "top") else []
+    except OutOfTime:
+        asks.append("NOT SAVED: there was no time to look into the submodules of %s." % where)
+        return []
 
 
 def submodules(repo):
     try:
         out = repo.git("config", "-z", "-f", os.path.join(repo.top, ".gitmodules"),
                        "--get-regexp", r"^submodule\..*\.path$")
-    except (GitFailed, OutOfTime):
+    except GitFailed:                       # no submodules
         return []
     paths = [os.path.join(repo.top, os.fsdecode(x.partition(b"\n")[2])) for x in out.split(b"\0")[:-1]]
     return [p for p in paths if os.path.lexists(os.path.join(p, ".git"))]
@@ -1255,15 +1339,8 @@ def answer(payload):
         if os.path.isdir(folder):
             place = tuple(sorted(t.place.items()))
             queue.setdefault((_top(folder), place), []).append((folder, t))
-    done = 0
-    while queue:
-        key = next(iter(queue))
-        group = queue.pop(key)
-        done += 1
-        if done > MAX_FOLDERS:
-            asks.append("NOT SAVED: the command reaches more than %d folders; no copy was made of %s."
-                        % (MAX_FOLDERS, _some([key[0]] + [k[0] for k in queue])))
-            break
+    while queue:                            # the time limit is the only limit on their number
+        group = queue.pop(next(iter(queue)))
         for sub in handle(group, until, facts, asks):
             queue.setdefault((sub, ()), []).append((sub, Target(sub, "tnm", group[0][1].label)))
     for u in dict.fromkeys(reader.unknown):
@@ -1271,6 +1348,8 @@ def answer(payload):
                      % _text(u))
     if not facts and not asks:
         return None
+    asks[6:] = ["NOT SAVED: the same in %d more places." % (len(asks) - 6)] if len(asks) > 6 else []
+    facts[12:] = ["And %d more copies: git for-each-ref %s" % (len(facts) - 12, NAMESPACE[:-1])] if len(facts) > 12 else []
     out = {"hookEventName": "PreToolUse", "additionalContext": "save-a-copy: " + "\n".join(asks + facts)}
     if asks:
         out["permissionDecision"] = "ask"
@@ -1495,7 +1574,7 @@ def main(argv):
         said = answer(json.loads(sys.stdin.buffer.read().decode("utf-8", "replace")))
     except Exception as e:                  # never block, never claim a copy
         said = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext":
-                "save-a-copy: the hook itself failed (%s). No copy was made." % _text(repr(e))}}
+                "save-a-copy: the hook itself failed (%s), so count on no copy." % _text(repr(e))}}
         sys.stderr.write("save-a-copy: internal error: %r\n" % (e,))
     if said:
         print(json.dumps(said))

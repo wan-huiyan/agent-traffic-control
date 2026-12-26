@@ -79,7 +79,9 @@ HEAD, the index and your files stay as they are.
 
 The same edits again within a day make no second copy. No name, email or signing key is needed.
 
-**Left out, and asked about if the command can wipe it:**
+**Left out, and asked about if the command can wipe it.** Whether it can is looked up: a large new data file
+raises no question at `git reset --hard main` unless `main` holds a file of that name. If it is not clear,
+the hook asks.
 
 - Files over the limit: 100 MB for one copy, edits first, then small new files before large ones.
 - Ignored files such as `.env`. They never go into git, because git can be pushed.
@@ -114,8 +116,8 @@ deleted only if its name, its author and both its dates read exactly as this hoo
 ## `git push --mirror` would publish the copies
 
 A normal push, pull or clone does not touch them. `git push --mirror`, `git clone --mirror` and
-`git bundle --all` take every reference, these too, and `git log --all` shows them. Tried on scratch
-repositories, these keep them out of a push:
+`git bundle create <file> --all` take every reference, these too, and `git log --all` shows them. Tried on
+scratch repositories, these keep them out of a push:
 
     # instead of --mirror
     git push --prune <remote> '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'
@@ -136,8 +138,8 @@ For `git log --all`, add `--exclude='refs/save-a-copy/*'` before `--all`.
   Shell commands of the Monitor tool do reach it, by the documentation.
 - **A folder known only when the command runs**, such as `cd "$(some-program)"`. It says so, and saves
   the current folder.
-- **An ignored file that a plain branch switch or `sparse-checkout` takes away.** git does that without a
-  word.
+- **An ignored file that another commit tracks, or that lies outside a new `sparse-checkout`.** Switching to
+  that commit, also with `reset --hard <commit>` or `checkout -f <branch>`, replaces it without a word.
 - **`git stash drop` and `git stash clear`.** Those edits are commits already; `drop` prints the id.
 
 ## Risks
@@ -197,3 +199,11 @@ What the tests found while this was built: `--git-dir` was passed on under a wro
 the future by a wrong clock counted as the newest, so the real newest one was deleted; and restoring a
 partly staged file after `git checkout` was refused, because the staged version on disk looked like a
 newer edit.
+
+A review of the first complete version then found more, each now a test in `test_review_findings.py`:
+
+- `mkdir b && cd b && git reset --hard` was missed, because `b` did not exist yet and was dropped.
+- From a subfolder, hidden edits were not seen and the rule for encrypted files was looked up under the
+  wrong name.
+- A large data file raised a question at every `git reset --hard <commit>`.
+- Of two `git clean` commands, only the options of the second one counted.

@@ -85,7 +85,10 @@ def test_an_error_inside_the_hook(repo, monkeypatch, capsys):
     monkeypatch.setattr(sys, "stdin", type("S", (), {"buffer": io.BytesIO(payload("git reset --hard", repo.path))}))
     assert sac.main([]) == 0
     said = json.loads(capsys.readouterr().out)["hookSpecificOutput"]
-    assert "No copy was made" in said["additionalContext"] and "permissionDecision" not in said
+    assert "count on no copy" in said["additionalContext"] and "permissionDecision" not in said
+    monkeypatch.setattr(sac, "Reader", None)
+    monkeypatch.setattr(sys, "stdin", type("S", (), {"buffer": io.BytesIO(payload("git reset --hard", repo.path))}))
+    assert sac.main([]) == 0 and "count on no copy" in capsys.readouterr().out
 
 
 def test_a_missing_program_does_not_block_every_call(tmp_path):

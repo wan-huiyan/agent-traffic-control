@@ -484,13 +484,6 @@ def test_a_folder_in_a_subfolder_and_one_copy_for_two_commands(repo):
     assert len(repo.refs()) == 1 and said.count("were copied") == 1 and "git checkout and git stash" in said
 
 
-def test_too_many_folders(repo, tmp_path, monkeypatch):
-    monkeypatch.setattr(sac, "MAX_FOLDERS", 1)
-    shutil.copytree(str(repo.path), str(tmp_path / "second"))
-    said, asks = repo.hook("git reset --hard; git -C ../second reset --hard")
-    assert asks and "second" in said
-
-
 def test_a_folder_the_text_does_not_tell(repo):
     said, asks = repo.hook("cd $SOMEWHERE_ELSE && git reset --hard")
     assert not asks and "$SOMEWHERE_ELSE" in said and "Nothing was copied there" in said

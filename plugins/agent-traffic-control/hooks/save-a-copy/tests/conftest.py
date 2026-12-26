@@ -90,6 +90,9 @@ def _own_world(monkeypatch, tmp_path_factory):
     monkeypatch.setenv("HOME", str(empty))
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)     # so there is no name and no email either
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    # A busy machine must not decide a test: far more time than any of them needs.
+    monkeypatch.setattr(sac, "SECONDS", 600)
+    monkeypatch.setenv("SAVE_A_COPY_SECONDS", "30")
 
 
 @pytest.fixture(scope="session")
