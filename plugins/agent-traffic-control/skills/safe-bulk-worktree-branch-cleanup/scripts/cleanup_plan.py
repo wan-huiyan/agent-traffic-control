@@ -98,6 +98,11 @@ def shown(text):
     return text if text.isprintable() and text == text.strip() else ascii(text)
 
 
+def lines(out):
+    """Not splitlines(): that also breaks at characters which a branch name may hold."""
+    return [line for line in out.split("\n") if line]
+
+
 def few(names):
     """How many, and three of them: likely secrets first, things that a build makes again last."""
     names = sorted(set(names), key=lambda n: (not SECRET.search(n), bool(REBUILT.search(n)), n))
@@ -122,7 +127,8 @@ def address(url):
 
 class Plan:
     def __init__(self, a):
-        self.a, self.unread, self.lines, self.memo = a, [], [], {}
+        self.a, self.unread, self.rows, self.memo = a, [], [], {}
+        self.mine = "refs/remotes/%s/" % a.remote
         self.common = self.git("rev-parse", "--path-format=absolute", "--git-common-dir")[1][:-1]
 
     def git(self, *args, **kw):
@@ -159,7 +165,7 @@ class Plan:
         """What the remote has now, not what this clone remembers of it."""
         live, trunk = {}, self.a.trunk
         out = self.git("ls-remote", "--symref", "--", self.a.remote, "HEAD", "refs/heads/*")[1]
-        for line in out.splitlines():
+        for line in lines(out):
             sha, ref = line.split("\t")
             if sha.startswith("ref: refs/heads/") and ref == "HEAD":
                 trunk = trunk or sha[len("ref: refs/heads/"):]
@@ -178,10 +184,9 @@ class Plan:
 
     def read_refs(self):
         heads, tracking, others = {}, {}, []
-        mine = "refs/remotes/%s/" % self.a.remote
         out = self.git("for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)%00%(upstream:remotename)%00"
                        "%(upstream:remoteref)", "refs/heads", "refs/remotes")[1]
-        for line in out.splitlines():
+        for line in lines(out):
             ref, sha, symref, remote, upstream = line.split("\0")
             if ref.startswith("refs/heads/"):
                 name = ref[len("refs/heads/"):]
@@ -189,8 +194,8 @@ class Plan:
                 heads[name] = (sha, follows)
             elif symref:
                 continue
-            elif ref.startswith(mine):
-                tracking[ref[len(mine):]] = sha
+            elif ref.startswith(self.mine):
+                tracking[ref[len(self.mine):]] = sha
             else:
                 others.append(ref)
         return heads, tracking, others
@@ -207,15 +212,14 @@ class Plan:
         return rows
 
     def gh(self, state, limit):
-        repo = self.a.github or address(self.git("config", "--get", "remote.%s.url" % self.a.remote)[1].strip())
+        url = self.git("config", "--get", "remote.%s.url" % self.a.remote)[1].strip()
+        repo = self.a.github or address(url)
+        owner = (re.findall(r"[/:]([^/:]+)/[^/]+$", url) or [""])[0].lower()
         out = call(["gh", "pr", "list", "--repo", repo, "--state", state, "--limit", str(limit), "--json",
                     "number,state,headRefName,headRefOid,baseRefName,isCrossRepository,headRepositoryOwner,mergeCommit"],
                    max(GH_SECONDS, self.a.seconds))[1]
-        rows = json.loads(out)
-        owner = self.trying("the remote's owner", lambda: self.git("config", "--get", "remote.%s.url" % self.a.remote)[1])
-        owner = (re.findall(r"[/:]([^/:]+)/[^/]+$", (owner or "").strip()) or [""])[0].lower()
         prs = []
-        for r in rows:
+        for r in json.loads(out):
             login = (r["headRepositoryOwner"] or {}).get("login", "")
             prs.append({"n": "#%d" % r["number"], "state": r["state"], "head": r["headRefName"], "oid": r["headRefOid"],
                         "base": r["baseRefName"], "merge": (r["mergeCommit"] or {}).get("oid"),
@@ -271,8 +275,8 @@ class Plan:
             else:
                 elsewhere.append(p)
         if lean:
-            kept = [n for n in self.containing(sha, "refs/remotes/%s/" % self.a.remote) if self.verdicts.get(
-                ("remote", n)) == KEEP and self.live.get(n) == self.tracking.get(n)]
+            kept = [n for n in (r[len(self.mine):] for r in self.containing(sha, self.mine))
+                    if self.verdicts.get(("remote", n)) == KEEP and self.live.get(n) == self.tracking.get(n)]
             if kept:
                 name = next((n for n in kept if n in names), kept[0])
                 return SAFE, "all its commits are on %s/%s, which is KEEP: true only while that branch stays" % (
@@ -299,8 +303,7 @@ class Plan:
         return KEEP, "no pull request ever, and its commits are not in the trunk"
 
     def containing(self, sha, *where):
-        refs = self.git("for-each-ref", "--contains=" + sha, "--format=%(refname)", *where)[1].splitlines()
-        return [r[len(where[0]):] for r in refs] if len(where) == 1 else refs
+        return lines(self.git("for-each-ref", "--contains=" + sha, "--format=%(refname)", *where)[1])
 
     def protected(self, sha, name, follows):
         for p in self.open:
@@ -396,9 +399,10 @@ class Plan:
         found = []
         out = self.git("-C", path, "rev-parse", "--show-prefix", "--absolute-git-dir")[1]
         own = out[1:-1]
-        with open(os.path.join(own, "gitdir") if out[:1] == "\n" else os.devnull, encoding="utf-8",
-                  errors="surrogateescape", newline="") as fh:
-            points = os.path.join(own, fh.read()[:-1])
+        points = ""
+        if out[:1] == "\n" and os.path.exists(os.path.join(own, "gitdir")):
+            with open(os.path.join(own, "gitdir"), encoding="utf-8", errors="surrogateescape", newline="") as fh:
+                points = os.path.join(own, fh.read()[:-1])
         if os.path.realpath(points) != os.path.realpath(os.path.join(path, ".git")):
             return [(CANNOT, "git in this folder answers for another repository, so its own .git file is broken")]
         real = os.path.realpath(path)
@@ -448,9 +452,9 @@ class Plan:
 
     def detached(self, sha):
         """The commit of a detached HEAD: removing the worktree removes the only pointer to it."""
-        for ref in self.containing(sha, "refs/heads", "refs/remotes"):
-            kind, name = ("local", ref[len("refs/heads/"):]) if ref.startswith("refs/heads/") else (
-                "remote", ref[len("refs/remotes/%s/" % self.a.remote):])
+        for ref in self.containing(sha, "refs/heads/", self.mine):
+            kind, name = ("remote", ref[len(self.mine):]) if ref.startswith(self.mine) else (
+                "local", ref[len("refs/heads/"):])
             current = kind == "local" or self.live and self.live.get(name) == self.tracking.get(name)
             if self.verdicts.get((kind, name)) in (KEEP, SAFE) and current:
                 return SAFE, "its commit %s is also on %s" % (sha[:12], shown(ref.split("/", 2)[2]))
@@ -472,7 +476,7 @@ class Plan:
             answers = list(pool.map(one, names))
         for name, (verdict, why) in zip(names, answers):
             self.verdicts[kind, name] = verdict
-            self.lines.append((kind, verdict, title(name), why))
+            self.rows.append((kind, verdict, title(name), why))
 
     def run(self):
         self.here = os.path.realpath(os.getcwd())
@@ -482,9 +486,11 @@ class Plan:
         known = set(self.heads) | set(self.live or {}) | set(self.tracking)
         known |= {"%s/%s" % (self.a.remote, n) for n in set(self.live or {}) | set(self.tracking)}
         known |= {w["path"] for w in rows} | {os.path.basename(w["path"]) for w in rows}
+        paths = {os.path.realpath(n) for n in self.a.keep if os.path.isdir(n)}
         for name in self.a.keep:
-            if name not in known:
+            if name not in known and os.path.realpath(name) not in known:
                 raise SystemExit("--keep %s: no branch or worktree that could be read has this name" % shown(name))
+        self.a.keep = set(self.a.keep) | paths
         for w in rows:
             if w["branch"]:
                 self.used_by[w["branch"]] = w["path"]
@@ -506,7 +512,7 @@ class Plan:
         self.each("local", sorted(self.heads), self.local_branch,
                   lambda name: "%s [%s]" % (shown(name), self.heads[name][0][:12]))
         for w, found in zip(rows, trees):
-            self.lines.append(("worktree",) + self.settle(w, found))
+            self.rows.append(("worktree",) + self.settle(w, found))
 
     def main_in_progress(self, path):
         for name in ("rebase-merge/head-name", "rebase-apply/head-name", "BISECT_START"):
@@ -544,15 +550,15 @@ class Plan:
         for kind, title in titles:
             print()
             for verdict in (SAFE, KEEP, ASK, CANNOT):
-                for _, _, name, why in (r for r in self.lines if r[:2] == (kind, verdict)):
+                for _, _, name, why in (r for r in self.rows if r[:2] == (kind, verdict)):
                     print("%-11s  %s %s: %s" % (verdict, title, name, why))
         print("\nCounts:")
         for kind, title in titles:
-            mine = [r[1] for r in self.lines if r[0] == kind]
+            mine = [r[1] for r in self.rows if r[0] == kind]
             print("  %-13s %s" % (title, ", ".join("%d %s" % (mine.count(v), v) for v in (SAFE, KEEP, ASK, CANNOT))))
         if self.unread:
             print("\nCould not be read:")
-            for line in self.unread:
+            for line in dict.fromkeys(self.unread):
                 print("- " + line)
         print("\nNot looked at:")
         for line in NOT_LOOKED_AT.splitlines():
@@ -597,7 +603,7 @@ def main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="backslashreplace")
     plan.report()
-    return EXIT_UNREAD if plan.unread or any(r[1] == CANNOT for r in plan.lines) else EXIT_OK
+    return EXIT_UNREAD if plan.unread or any(r[1] == CANNOT for r in plan.rows) else EXIT_OK
 
 
 if __name__ == "__main__":
