@@ -119,8 +119,11 @@ Not installed by the plugin. Each page starts with one line saying why it was re
 ## Retired on 2026-12-26: the `research-lanes` plugin and its two skills
 
 Version 2.0.0 had moved these two skills to a second plugin. The marketplace no longer offers it. If you
-installed it, your copy keeps working and gets no more updates. To remove it:
-`/plugin uninstall research-lanes@wan-huiyan-agent-traffic-control`.
+installed it, it gets no more updates, and it stops loading once Claude Code refreshes this marketplace:
+`/plugin` then says that `research-lanes` was not found. To remove it and the message:
+`/plugin uninstall research-lanes@wan-huiyan-agent-traffic-control`. To go on using the two skills, copy both
+folders from [archive/research-lanes/skills](../archive/research-lanes/skills/), side by side, into your own
+skills folder (`~/.claude/skills/`).
 
 | Old name | Read it at | One check kept in |
 |---|---|---|
