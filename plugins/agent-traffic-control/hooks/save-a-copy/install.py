@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Install save-a-copy into ~/.claude/settings.json (or --settings <path>).
+
+    python3 install.py --check      CURRENT, STALE or NOT INSTALLED; changes nothing
+    python3 install.py              copy the hook to ~/.claude/tools/save-a-copy/ and
+                                    point settings.json at that copy
+    python3 install.py --uninstall  remove the entry, then the copy of the program
+
+It is off until somebody runs this. Every other setting and every other hook stays as it
+is, also those changed after the installation: only this hook's own handler is added,
+replaced or taken out. If nothing changes, the file is not written at all.
+
+RUN A COPY, NEVER THE CHECKOUT
+------------------------------
+`python3 /gone/hook.py` exits 2, and 2 is the code that BLOCKS a PreToolUse call. A hook
+that points into a checkout or a plugin cache therefore blocks every Bash call on the
+machine on the day the file moves; leg-guard's first install could have. So the hook runs
+from ~/.claude/tools/save-a-copy/, and the command below also tests that the file is there
+and exits 1, which Claude Code reports without blocking.
+
+WHY THE COMMAND STARTS IN sh
+----------------------------
+Thousands of Bash calls have nothing to do with git. `case` in sh lets those go for a
+fraction of what starting Python costs (the README has the numbers). It looks at the whole
+input, folder names included, so it can only let too many through, never too few.
+
+NO `if` FIELD
+-------------
+A handler-level `if: "Bash(git *)"` would be cheaper still, but Claude Code's documentation
+calls that filter best-effort, and `sh -c "git ..."`, `xargs git ...` and `timeout 5 git ...`
+do not start with git. A missed command here loses work. (And an `if` beside `matcher`,
+instead of inside the handler, disables a hook without a word.)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shlex
+import sys
+import tempfile
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent / "save_a_copy.py"
+MATCHER = "^Bash$"                  # anchored: a bare "Bash" also matches BashOutput
+INTERPRETER = "/usr/bin/python3"    # absolute: hooks do not inherit a login PATH
+TIMEOUT_S = 40                      # above the hook's own limit, or it could not say NOT SAVED
+OURS = re.compile(r"save_a_copy\.py(?![\w.])")
+
+
+def command(deployed):
+    """The settings entry's command line: input to sh, and to Python only if it names git."""
+    at = shlex.quote(str(deployed))
+    return ('in=$(cat); case $in in *git*|*"gh pr checkout"*) if [ -f %s ]; then printf %%s "$in" | %s %s; '
+            'else echo "save-a-copy: its program is missing, no copies are made" >&2; exit 1; fi;; esac'
+            % (at, INTERPRETER, at))
+
+
+def handler(deployed):
+    return {"type": "command", "command": command(deployed), "timeout": TIMEOUT_S}
+
+
+def is_ours(h):
+    return isinstance(h, dict) and bool(OURS.search(str(h.get("command", ""))))
+
+
+def groups(settings):
+    """The PreToolUse list, or [] - and a clear stop if the file has another shape."""
+    hooks = settings.get("hooks", {})
+    pre = hooks.get("PreToolUse", []) if isinstance(hooks, dict) else None
+    if not isinstance(pre, list) or not all(isinstance(g, dict) and isinstance(g.get("hooks", []), list) for g in pre):
+        sys.exit("refusing to touch these settings: `hooks` does not have the shape Claude Code documents")
+    return pre
+
+
+def install(settings, deployed):
+    """Put exactly one current handler in. A group shared with other hooks keeps its matcher."""
+    want = {"matcher": MATCHER, "hooks": [handler(deployed)]}
+    ours = [g for g in groups(settings) if any(is_ours(h) for h in g.get("hooks", []))]
+    if ours == [want]:
+        return "already installed, unchanged"
+    remove(settings)
+    settings.setdefault("hooks", {}).setdefault("PreToolUse", []).append(want)
+    return "updated" if ours else "installed"
+
+
+def remove(settings):
+    """Take our handler out, and only what became empty by that."""
+    found, kept = False, []
+    for g in groups(settings):
+        inner = [h for h in g.get("hooks", []) if not is_ours(h)]
+        if len(inner) == len(g.get("hooks", [])):
+            kept.append(g)
+            continue
+        found = True
+        if inner:
+            g["hooks"] = inner
+            kept.append(g)
+    if not found:
+        return "was not installed"
+    settings["hooks"]["PreToolUse"] = kept
+    if not kept:
+        del settings["hooks"]["PreToolUse"]
+        if not settings["hooks"]:
+            del settings["hooks"]
+    return "removed"
+
+
+def read(path):
+    """(settings, the file's text)."""
+    if not path.exists():
+        return {}, None
+    text = path.read_text(encoding="utf-8")
+    try:
+        settings = json.loads(text) if text.strip() else {}
+    except ValueError as e:
+        sys.exit("refusing to touch %s: it is not valid JSON (%s)" % (path, e))
+    if not isinstance(settings, dict):
+        sys.exit("refusing to touch %s: it does not hold a JSON object" % path)
+    return settings, text
+
+
+def replace(path, data, mode=None):
+    """Write the whole file or nothing. A link stays a link, the permissions stay."""
+    path = Path(os.path.realpath(path))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if mode is None:
+        mode = path.stat().st_mode & 0o777 if path.exists() else 0o600
+    fd, tmp = tempfile.mkstemp(prefix=".save-a-copy-", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.chmod(tmp, mode)
+        os.replace(tmp, str(path))
+    except BaseException:
+        os.unlink(tmp)
+        raise
+
+
+def write(path, settings, before):
+    indent = re.search(r'\n([ \t]+)"', before or "")
+    text = json.dumps(settings, indent=indent.group(1) if indent else 2, ensure_ascii=False) + "\n"
+    if (path.read_text(encoding="utf-8") if path.exists() else None) != before:
+        sys.exit("%s changed while this ran, so nothing was written. Run it again." % path)
+    replace(path, text.encode("utf-8"))
+
+
+def check(settings, deployed):
+    """(CURRENT, STALE or NOT INSTALLED, notes)."""
+    mine = [(g, h) for g in groups(settings) for h in g.get("hooks", []) if is_ours(h)]
+    if not mine:
+        return "NOT INSTALLED", ["no entry in the settings"] + ["the program is there without one: %s" % deployed] * deployed.exists()
+    notes = []
+    if not deployed.exists():
+        notes.append("the program is missing: %s" % deployed)
+    elif deployed.read_bytes() != SCRIPT.read_bytes():
+        notes.append("the installed program differs from this one")
+    if len(mine) > 1:
+        notes.append("there is more than one entry")
+    if any(h != handler(deployed) or g.get("matcher") != MATCHER or "if" in g for g, h in mine):
+        notes.append("the entry in the settings is not the one this installer writes")
+    if settings.get("disableAllHooks"):
+        notes.append("WARNING: disableAllHooks is on, so no hook runs at all")
+    current = [n for n in notes if not n.startswith("WARNING")] == []
+    return "CURRENT" if current else "STALE", notes
+
+
+def main(argv=None):
+    home = Path(os.path.expanduser("~"))
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--settings", default=str(home / ".claude" / "settings.json"))
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--uninstall", action="store_true")
+    ap.add_argument("--deploy-dir", default=str(home / ".claude" / "tools" / "save-a-copy"))
+    a = ap.parse_args(argv)
+    path = Path(os.path.expanduser(a.settings))
+    deployed = Path(os.path.abspath(os.path.expanduser(a.deploy_dir))) / "save_a_copy.py"
+    settings, before = read(path)
+
+    if a.check:
+        state, notes = check(settings, deployed)
+        print("%s  %s" % (state, path))
+        for n in notes:
+            print("  " + n)
+        return 0
+
+    if a.uninstall:
+        what = remove(settings)
+        if what == "removed":
+            write(path, settings, before)
+        print("%s: %s" % (what, path))
+        if deployed.exists() and check(read(path)[0], deployed)[0] == "NOT INSTALLED":
+            deployed.unlink()                   # only when nothing points at it
+            try:
+                deployed.parent.rmdir()
+            except OSError:
+                pass
+            print("removed %s" % deployed)
+        print("Copies already made stay in their repositories. The restore command is gone with the program;")
+        print("  list them:  git for-each-ref refs/save-a-copy")
+        print("  one file:   git show <ref>:<path> > <a new file>")
+        return 0
+
+    if not os.path.exists(INTERPRETER):
+        sys.exit("refusing to install: there is no %s to run the hook" % INTERPRETER)
+    groups(settings)                            # stop before copying anything
+    replace(deployed, SCRIPT.read_bytes(), 0o644)   # the copy exists BEFORE anything points at it
+    what = install(settings, deployed)
+    if not what.startswith("already"):
+        write(path, settings, before)
+    state, notes = check(read(path)[0], deployed)   # read it back, do not trust the write
+    print("%s: %s" % (what, path))
+    print("\n  ".join([state] + notes))
+    return 0 if state == "CURRENT" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
