@@ -27,7 +27,7 @@ markers are different (`data-testid` kept, `onClick` paired with `onKeyDown`). W
 project's markers into the implementation plan.
 
 ```bash
-# -E for alternation: BSD grep (macOS) reads `\|` in a basic pattern as literal text
+# use grep -E: the grep on macOS does not know alternation without it
 git show origin/<branch-name>:path/to/template | grep -cE "url_for|<existing-field-name>"
 # inline style block size, if the plan caps it
 git show origin/<branch-name>:path/to/template | awk '/{% block extra_css %}/,/{% endblock %}/' | wc -l

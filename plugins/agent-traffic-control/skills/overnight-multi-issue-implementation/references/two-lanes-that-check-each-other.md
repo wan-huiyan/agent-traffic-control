@@ -24,7 +24,8 @@ Put the source's own words in a quoted block with their origin, and your reading
 
 If lane B gets your summary of lane A, it checks your summary. Hand over the file, the finding, the diff. Ask it to say,
 per item, whether it quotes or rewords. Where the two lanes' wording differs is what you wanted to find. Two lanes that agree on everything
-probably read the same summary.
+probably read the same summary. A different model or tool for the second lane helps: you want other habits, not a second
+opinion from the same ones.
 
 ## 3. Pin the commit under review
 
@@ -32,10 +33,14 @@ An agent amended the commit under review twice during the run. The branch looked
 findings would have pointed at a commit that nobody could reach. A ref of its own keeps it:
 
 ```bash
-git update-ref refs/audit/<name> <sha>     # before the review starts: afterwards there is nothing left to pin
-git rev-parse refs/audit/<name>            # confirm it
-git diff refs/audit/<name> <branch>        # later: what moved during the review
-git update-ref -d refs/audit/<name>        # when the review is closed
+# before the review starts, because afterwards there may be nothing left to pin
+git update-ref refs/audit/<name> <sha>
+git rev-parse refs/audit/<name>
+# later: what the review read, and what moved since
+git show refs/audit/<name> --stat
+git diff refs/audit/<name> <branch>
+# when the review is closed
+git update-ref -d refs/audit/<name>
 ```
 
 It survives an amend, a rebase, a squash and a deleted branch, in the clone where you made it. Cite the ref in every finding. This is worth doing with one

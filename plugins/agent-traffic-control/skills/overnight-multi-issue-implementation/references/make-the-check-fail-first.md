@@ -18,7 +18,8 @@ test still passed, because its test data already carried the field. In productio
    (delete the call that fetches the data, drop the field from what the source returns, return nothing)
 ```
 
-A guard that passes 1 and fails 2 watches the test data, not the system.
+A guard that passes 1 and fails 2 watches the test data, not the system. Best is to plant the failure before you write
+the guard: then you can't write one that is always green.
 
 ## 2. A finding is closed when the bad input was refused
 
@@ -52,6 +53,7 @@ headers, body, log line, metadata), and say which of these the scan covers in th
 
 ## Before you report
 
+- A check that takes its expected values from the thing it checks proves nothing. Work them out again from the source.
 - For each guard, name the failure you planted and say that you saw it turn red.
 - A number carried over from a brief looks exactly like one you measured. Measure it again, or say that you didn't.
 - Fixes affect each other. Run all the bad inputs again after the last fix, not once per fix.

@@ -113,7 +113,8 @@ The Phase A/B/C structure below still applies, but:
 ```bash
 # after PR-of-task-N squash-merges:
 git checkout <work-branch> && git fetch origin --prune
-git reset --hard origin/main            # absorb task-N's merge before branching N+1
+# take in the merge of task N before you branch for N+1
+git reset --hard origin/main
 git checkout -b feat/task-N+1 ...
 ```
 
@@ -280,11 +281,14 @@ Use when:
 Verification recipe:
 ```bash
 git fetch origin <branch-name> --quiet
-git diff origin/main...origin/<branch-name> --stat | tail -10   # three dots: what the PR proposes
+# three dots: what the PR proposes
+git diff origin/main...origin/<branch-name> --stat | tail -10
 # project-specific markers — adapt per-codebase:
 git show origin/<branch-name>:path/to/template | grep -c "<existing-field-marker>"
-git show origin/<branch-name>:path/to/template | grep -c 'onclick="history.back()"'  # expect 0
-gh pr view <N> --json body -q .body | head -30  # confirm intentional drops documented
+# expect 0
+git show origin/<branch-name>:path/to/template | grep -c 'onclick="history.back()"'
+# are intentional drops documented?
+gh pr view <N> --json body -q .body | head -30
 ```
 
 If anything red, drop to Tier 2 and dispatch a combined reviewer.
@@ -346,7 +350,7 @@ the latest `main`:
 git fetch origin main
 grep -oE 'cat7-7[a-z]+' <(git show origin/main:docs/generate_roadmap_backlog.py) \
     | sort -u | tail -5
-# pick the next-available id; if working on a 2-PR run, reserve N AND N+1
+# pick the next available id, and in a 2-PR run reserve the one after it too
 ```
 
 If your overnight run is the only writer, this is a no-op. If you're running
@@ -391,7 +395,7 @@ For each collision-risk branch, surface a 3-way decision to the user BEFORE plan
 
 The user owns this decision. Don't decide unilaterally — the cost asymmetry is large (10 min of audit pre-flight vs. hours of careful manual conflict resolution post-redesign).
 
-For the full pattern, decision rubric, and worked example, see `check-a-stale-branch-is-not-undoing-newer-main-work`. It covers the branch-level case only — the third kind below is outside its reach by construction, because there is no branch to diff.
+For more on this, see [a big redesign beside other branches](../check-a-stale-branch-is-not-undoing-newer-main-work/references/big-redesign-beside-other-branches.md). It covers the branch-level case only — the third kind below is outside its reach by construction, because there is no branch to diff.
 
 **A third kind of collision, and neither pre-flight audit can see it: the same PIECE OF WORK, in two
 places, under two names.** A live session was building a box-to-region join inside its own analysis
@@ -427,10 +431,11 @@ Every review reads the additions. The deletions are the half that hurts other pe
 **A long-lived branch must be rebased onto `origin/main` immediately before merge, every time** — not "if it looks stale", and not "if the host says out of date". A host's mergeability check answers *will this apply without conflicts*, which here was yes. **"It merged cleanly" does not mean "it changed only what I meant".** Rebase first, then look, because the rebase is what makes the diff below true:
 
 ```bash
-git fetch origin main && git rebase origin/main   # FIRST — the order is load-bearing
+# this comes first: the order matters
+git fetch origin main && git rebase origin/main
 
 # 1. Whole files your tip lacks that CURRENT main has. TWO dots, not three.
-#    Expect zero; read every line that appears.
+#    Expect zero, and read every line that appears.
 git diff origin/main..HEAD --diff-filter=D --stat
 
 # 2. Total deletions. Compare against what your PR description claims to do.
@@ -448,7 +453,8 @@ git diff origin/main..HEAD --shortstat
 This is the part most checklists get wrong. **The existence check is the weak one.**
 
 ```bash
-git cat-file -e origin/main:path/to/your/file.py   # the WEAK check
+# the weak check
+git cat-file -e origin/main:path/to/your/file.py
 ```
 
 It asks only *does this path exist*. **A file can be present with its contents rolled back to a pre-session version, and no existence check, no id check and no validator will report it.** A structured record — a tracker row, a config entry, a JSON object — is worse, because it can keep its id, keep its length and carry an earlier session's text. A second branch in the same repo, caught before merge, would have rolled a task body back from 1,519 characters to a **different** 1,519 characters. An id check is blind to that and so is a length check.
@@ -456,7 +462,7 @@ It asks only *does this path exist*. **A file can be present with its contents r
 So audit for something your change **added**, chosen so a rollback necessarily removes it — a sentence you wrote, a constant you introduced, an escape you inserted:
 
 ```bash
-# 1. A phrase your change ADDED — expect >= 1
+# 1. A phrase your change ADDED — expect 1 or more
 git show origin/main:path/to/file.md | grep -c "the exact sentence you introduced"
 
 # 2. A phrase your change DELETED — expect 0
@@ -494,7 +500,7 @@ Recover each object from the last commit where it was intact and splice it forwa
 
 ```bash
 BEFORE=$(git rev-parse <merge-sha>^)
-git show $BEFORE:path/to/file.py > path/to/file.py    # or: git checkout $BEFORE -- path/to/file.py
+git show $BEFORE:path/to/file.py > path/to/file.py
 ```
 
 Three things that bite during the splice:
@@ -857,8 +863,8 @@ By morning the user should have:
 - `prep-pr-close-keyword-auto-closes-issue` — handles the **issue** auto-close
   trap (a close-keyword, even negated, in a partial-impl PR's commit/body
   closes a multi-part issue prematurely).
-- `check-a-stale-branch-is-not-undoing-newer-main-work` — why same-file sequential
-  PRs need `git reset --hard origin/main` between merges.
+- `check-a-stale-branch-is-not-undoing-newer-main-work` — what goes wrong when
+  same-file PRs in a row skip the `git reset --hard origin/main` between merges.
 
 ## Worked example — 2026-05-08 chatbox session
 
