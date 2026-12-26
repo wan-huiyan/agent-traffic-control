@@ -95,15 +95,23 @@ grep -rln "<regenerated file name>" . --exclude-dir=.git
 
 <a id="lesson-26"></a>
 
-### 26. A new instance of a registered kind owes the repo-wide guards
+### 26. Before a long run, run the tests that watch the repository itself
 
-**Rule.** When a change adds a new instance of a registered kind (a data round, a template, a fixture family), its owed tests include the repo-wide guards that say "every instance is loaded or explicitly excused". The tests next to the changed files are not enough.
+**Rule.** The tests beside the changed files are not enough. On the exact version you want to test, first run:
 
-**Why.** One batch landed two new data rounds and ran only the tests beside them. Main then went red on a guard elsewhere that requires every round to be read or excused.
+- the tests that hold a list or a count of files, names or registered things ("every instance is loaded or explicitly excused");
+- the tests that read a changed file as text, documentation tests included;
+- the tests that call a changed function.
 
-**How to check.** Search the tests for the registry's or the folder's name, and run each hit that counts instances:
+A new instance of a registered kind (a data round, a template, a fixture family) always owes the first group. Make it one command, and let the queue tool refuse a long run without that command's green line.
+
+**Why.** One batch landed two new data rounds and ran only the tests beside them. Main then went red on a guard elsewhere that requires every round to be read or excused. A month later about 16 such reds came up in three days, most of them at the end of a long run. Little test time was lost, but two landings slipped by about two hours each, and four sessions learned the same thing separately.
+
+**How to check.** Run every hit that counts, reads or calls. The first command finds tests that name a changed file, the second (for Python) tests that name a changed function, the third the tests that count:
 
 ```bash
+git -c core.quotePath=false diff --name-only origin/main... | while read -r f; do grep -rlF --include='*test*' -- "$(basename "$f")" .; done | sort -u
+git diff -U0 origin/main... -- '*.py' | sed -nE 's/^(@@.*@@|[-+]).*def ([A-Za-z_][A-Za-z0-9_]*).*/\2/p' | sort -u | while read -r n; do grep -rlw --include='*test*' -- "$n" .; done | sort -u
 grep -rln "<registry name or folder name>" --include="*test*" .
 ```
 
@@ -119,13 +127,22 @@ grep -rln "<registry name or folder name>" --include="*test*" .
 
 <a id="lesson-46"></a>
 
-### 46. Tell a batch builder when a member's head is final
+### 46. A version is a candidate until its members are closed, a reader has said go and the quick checks are green
 
-**Rule.** When a member of a batch under construction is still changing (a wording fix, a fact-check record), batch your changes to it, push once, and send the builder one message with the final head and the words "no more changes are coming". If you must move it again, say which head supersedes which.
+**Rule.** Work in this order, and call the version a candidate until step 5:
 
-**Why.** In one session the coordinator pushed three successive heads to one member (new code, then the owner's wording change, then a fact-check record) while the builder was merging it, sending three separate "merge this head" messages. Each could have restarted the builder's merges or its remote tests on a stale head.
+1. Close the member list.
+2. Let an independent reader read the version.
+3. Mend what they find, then merge current main in as the last change (lesson 23).
+4. Run the quick checks on exactly that version (lesson 26).
+5. Freeze it: a tool writes `FROZEN <sha>`, not a person.
+6. Start the long tests.
 
-**How to check.** Before messaging the builder: `git ls-remote origin <member branch>` matches the head you name, and nothing else is queued for that member.
+After the freeze a new member goes into the next batch, unless it mends a failure or a harm to people. Collect changes to a member and push them once. Then tell the batch builder that its head is final, with the head and the words "no more changes are coming". If it must move again, say which head replaces which.
+
+**Why.** In one session the coordinator pushed three heads to one member while the builder was merging it. Later, in three days, eight landings each went through 5 to 13 versions. One had nine, and FINAL was written twice before it was true. About 18 green jobs ran again on a newer version, and every reader read each one again. Looked at afterwards, refusing late members would have stopped only one of the nine later versions of one batch, so the order matters more: reader and quick checks before the word "final".
+
+**How to check.** The queue holds no long job for a version without its `FROZEN` line. Before you message the builder, `git ls-remote origin <member branch>` shows the head you name.
 
 <a id="lesson-67"></a>
 

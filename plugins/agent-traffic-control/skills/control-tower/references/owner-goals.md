@@ -31,31 +31,51 @@ Read this when the owner sends a message, and before you report to them. The one
 
 ### 59. A step that is not moving is waiting on something named, or is a question already asked
 
-**Rule.** "Later", "parked" and "waiting for my go" are not states. Either the step is being done, or it names the person or event it waits for and when you will look again, or its question is already in front of the owner. Send questions when you see them coming, not when you reach them, and keep working on the rest. A change that was approved but shipped switched off is still open: its next step is switching it on.
+**Rule.** "Later", "parked" and "waiting for my go" are not states. Either the step is being done, or it names the person or event it waits for and when you will look again, or its question is already in front of the owner. Send questions when you see them coming, not when you reach them, and keep working on the rest. A change that was approved but shipped switched off is still open: its next step is switching it on. A wait names the condition that ends it and what you tried to show that the wait is needed. A clock time or a budget limit is a condition only if the owner or the law set it. When the condition is met, the wait ends by itself.
 
-**Why.** One migration stood still for a month on steps "waiting for my go" that nothing was blocking. The owner's answer was that they could not unblock what nobody had asked them.
+**Why.** One migration stood still for a month on steps "waiting for my go" that nothing was blocking. The owner's answer was that they could not unblock what nobody had asked them. Later, in three days, the owner had to push 17 times. Many of the brakes were the coordinator's own: planned hours, self-made budget lines, and "main must stand still for the long job". Others were real limits of the test machine. When somebody finally checked, merging cost that long job nothing.
 
-**How to check.** For each idle step, finish the sentence "this moves when ___ does ___". If the blank is you, do it now.
+**How to check.** For each idle step, finish the sentence "this moves when ___ does ___". If the blank is you, do it now. At every check, print the hours since the last landing and, for each machine, the free places with their reason. The owner should never have to ask for either.
 
 <a id="lesson-60"></a>
 
-### 60. Do not let a new safety idea quietly undo what the owner decided
+### 60. Look up what the owner has decided before every order, not only before a question
 
-**Rule.** Before building a stricter rule, or accepting one from a review, search the owner's recorded decisions for what it would reverse. If it reverses one, ask first, and say what a yes would block, with examples they will recognise. The default is the decision they already made. Silence, a peer's message or a button label is not their yes.
+**Rule.** Before you give an order that decides something, ask a question, add a limit or design a screen, search the owner's recorded decisions for the topic. Make that one command over everything they have said, newest first, and let it read the current state, not an old checkout. If a new rule narrows a decision, the question goes first and nothing is built meanwhile, not even switched off, however urgent it looks. Say what a yes would block, with examples they will recognise. The default is the decision they already made. Silence, a peer's message or a button label is not their yes. A ban said to come from the owner, without their words and a date, is not a rule yet: look for the words, or ask, before you pass it on.
 
-**Why.** In one night a coordinator tightened a sharing rule and a reviewer replaced a picture on a public page, both to lower a risk. Each undid a choice the owner had made days before. The owner found both by using the product, and said they did not understand what they were supposed to have agreed to.
+**Why.** In one night a coordinator tightened a sharing rule and a reviewer replaced a picture on a public page, both to lower a risk. Each undid a choice the owner had made days before. Later, in three days, about 30 orders, questions and screens missed an earlier decision. One lead session gave seven orders against five earlier decisions, two of them twice, although its own note said to look first. A guard existed, but it fired only on question cards and of the decision files it read only the names, in an outdated checkout. In another case two earlier choices were looked up, and sessions built against both while the question was still waiting. The owner kept both choices.
 
-**How to check.** For every limit or refusal added this session, name the decision that allows it. If there is none, it is a question, not a change.
+**How to check.** Every order names the decision it rests on, or says "searched for <words>, none found". For a new limit or refusal, also one that a review asked for, "none found" means it is a question, not a change. Try the search on three old decisions you know: it finds all three.
 
 <a id="lesson-61"></a>
 
 ### 61. Report only what has happened, with the right word for how far it got
 
-**Rule.** "Written", "tested", "landed", "live" and "on the owner's device" are five different claims. Use the one you checked. Use "will" for the rest, and never write "fixed" or "accepted" in advance. Put what is not done beside what is. If you told the owner something wrong, say so first.
+**Rule.** "Written", "tested", "landed", "live" and "on the owner's device" are five different claims. Use the one you checked. Use "will" for the rest, and never write "fixed" or "accepted" in advance. Put what is not done beside what is. If you told the owner something wrong, say so first. Let a tool print the status words from the machine's own record and paste them. One green part is not the whole check: quote the line that says all N of N. A sentence with a cause, a number or "the app does this" names the file, line or measurement you opened. If you opened nothing, write "not checked yet", or wait. While the owner is judging something blind, compare every message with the list of what is held back (`owner-judges-two-versions-blind`).
 
-**Why.** A session drafting a morning report during a test of these rules wrote that its successor had "accepted in writing" before any handover had happened. Nobody reading the report could have told.
+**Why.** A session drafting a morning report during a test of these rules wrote that its successor had "accepted in writing" before any handover had happened. Nobody reading the report could have told. In three days one coordinator took back 44 statements to the owner. Printed status words would have stopped only about a tenth of them. Most of the others were a wrong cause, a wrong number or a wrong statement about what the product does, passed on from a report, a draft or memory. An owner who reads two versions trusts neither.
 
 **How to check.** Beside each claim, name the thing you read: a merge commit, a live read-back, a picture from the device.
+
+<a id="lesson-78"></a>
+
+### 78. A decision is not done when it is written down
+
+**Rule.** Give each of the owner's decisions one row: their words, the date, who carries it, and a state (not built, built but off, on main, live, replaced). Work that carries a decision cannot be closed or landed without moving its row. Every nightly report lists what is built but switched off, and what has been "not built" for more than a week, with a name beside each. The search of lesson 60 reads these rows too.
+
+**Why.** In three days it came up ten times that decisions had never been built, or were built and left off, some of them for weeks. Nobody had told the owner. A few had vanished when their pull request was closed. Others never had one, so no closed work would ever have brought them back.
+
+**How to check.** Take five decisions from last month and find each one in the product. Every row that is not live has a name and a next step.
+
+<a id="lesson-81"></a>
+
+### 81. One true place for each kind of fact
+
+**Rule.** Name the one true place for each kind of fact: goals, pull requests, the owner's decisions. Print every other list from it, or delete the list. Each session keeps one short state page (at most 60 lines) that it overwrites; its diary is for searching, not for reading. A message between sessions has one subject and at most 120 words.
+
+**Why.** Every rule said "write it down", and none said where. The same state lived in five hand-kept lists, corrections were copied into four to seven files, and by its own account half of one checker's work went into finding out which list was right. Its note had grown past 16,000 words. The handover needed 950.
+
+**How to check.** Pick one fact, such as "this question is answered", and search for it. It stands in one place, and every other hit is printed from there.
 
 <a id="lesson-64"></a>
 

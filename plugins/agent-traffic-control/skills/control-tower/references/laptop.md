@@ -222,3 +222,18 @@ Give each a target. Name the one furthest above its target, with its cause, and 
 - **Count before you name a cause.** The same evening a list of failing test names looked like the main reason for lost test time. Counted as whole runs, it was 5 of 41 red ones.
 
 Lesson 27 fills a slot that is idle now. This one asks why the same slot keeps coming up idle.
+
+<a id="lesson-80"></a>
+
+### 80. Your own guards and helpers use memory too
+
+**Rule.** A guard that runs before tool calls reads a bounded part of any file, or reads it line by line and keeps only what it needs. Measure it with the longest chat you have and with many calls at once. Cap the whole machine in two ways: memory for helpers, builds and tests together, and free disk minus what the next build, clone or copy needs. In every helper's brief, set how many calls may run at once. After a crash or a freeze, find out what started the programs before you start the same helper again.
+
+**Why.** A helper sent 62 requests in one minute. Each one started a guard that read the whole chat file of the parent session (355 MB), about 1 GB each time, and a 24 GB laptop froze. The guard was this repository's own `resume-gate`; from version 2.1.1 it reads line by line, and an installed copy has to be replaced by hand. The same helper had very likely crashed the laptop about an hour before, and had been started again before anybody knew why. A helper runs under its parent's chat, so a short brief does not make it cheap.
+
+**How to check.** `ps` hides memory that has been swapped out. On macOS, `top` shows it:
+
+```bash
+top -l 1 -o mem -n 8 -stats pid,ppid,mem,command
+pgrep -f '<guard file name>' | wc -l
+```
