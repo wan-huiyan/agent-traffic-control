@@ -2,6 +2,12 @@
 
 ## Version history
 
+- **v2.9.0** (2026-12-26) — **A new hook keeps a copy of unsaved edits before a git command wipes them.** A helper that runs `git checkout <file>` to compare with the last commit throws away edits nobody committed, and it never reads the page that says not to. Off until you install it, like the other two hooks.
+
+  - *`save-a-copy`* acts before `checkout` and `restore` of files, `reset --hard`, `stash`, `clean -f`, `worktree remove --force`, `rebase --abort` and others. It stores the edits under `refs/save-a-copy/`, outside your branches and the stash list, with what was staged kept apart, and tells the session the command that brings them back. That command never overwrites newer edits.
+  - *It refuses nothing and never answers "allow".* It asks only when the command can wipe something that is in no copy, such as an ignored `.env`. In a run with nobody to ask, Claude Code then denies the command.
+  - *It works where `git stash create` does not:* in a merge conflict, before the first commit, without a name or email, and for new files. It runs no filter, hook or file watcher that the repository's config names.
+  - *What it does not cover* is in [its README](../plugins/agent-traffic-control/hooks/save-a-copy/README.md): `rm`, scripts that call git inside, edits made earlier in the same command. `git push --mirror` would publish the copies; the README says how to prevent it. It has not been tried in a live session yet.
 - **v2.6.0** (2026-12-26) — **One page now answers "the helper stopped, or says it is done: what is really there?"** Four pages answered it, each for one kind of result, and told the same stories. 28 skills become 25. No hook or program changed.
 
   - *Three names stop working when you type them:* `parallel-subagent-fanout-rate-limit-recover-from-disk`, `subagent-reports-complete-but-pr-unmerged` and `code-review-subagent-fabricates-specifics-to-inflate-severity`. All three are now part of `parallel-impl-agent-dies-mid-stream-verify-working-tree`. [MOVED.md](MOVED.md) and the symptom page lead to the right heading, also from the older names that pointed to them. The full old wording is at tag v2.3.1.
