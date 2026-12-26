@@ -132,7 +132,8 @@ def test_other_settings_file_and_a_link(home, tmp_path):
 
 
 @pytest.mark.parametrize("text", ["{not json", "[]", "{\"hooks\": []}", "{\"hooks\": {\"PreToolUse\": {}}}",
-                                  "{\"hooks\": {\"PreToolUse\": [\"x\"]}}"])
+                                  "{\"hooks\": {\"PreToolUse\": [\"x\"]}}",
+                                  "{\"model\": \"\\ud800\"}"])
 def test_a_file_it_does_not_understand_is_left_alone(home, text):
     home.settings.write_text(text)
     for args in ((), ("--uninstall",), ("--check",)):
@@ -167,3 +168,32 @@ def test_uninstall_says_how_to_reach_copies_without_the_program(home):
     home()
     home("--uninstall")
     assert "git for-each-ref refs/save-a-copy" in home.out and "git show <ref>:<path>" in home.out
+
+
+def test_the_program_stays_while_the_usual_settings_use_it(home, tmp_path):
+    other = tmp_path / "other.json"
+    other.write_text("{}")
+    home()
+    home("--uninstall", "--settings", str(other))
+    assert home.rc == 0 and home.program.exists() and "stays" in home.out
+    assert home("--check").startswith("CURRENT")
+    home("--settings", str(other))
+    home("--uninstall", "--settings", str(other))
+    assert home("--check").startswith("CURRENT") and "save_a_copy" not in other.read_text()
+    home("--settings", str(other))
+    home.settings.write_text("{not json")                       # unreadable: it may use the program
+    home("--uninstall", "--settings", str(other))
+    assert home.rc == 0 and home.program.exists() and "Traceback" not in home.out
+    assert "save_a_copy" not in other.read_text()
+
+
+def test_a_hook_with_a_longer_name_is_somebody_elses(home):
+    theirs = {"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [
+        {"type": "command", "command": "/x/autosave_a_copy.py --log"},
+        {"type": "command", "command": "python3 /me/dont_save_a_copy.py"}]}]}}
+    home.put(theirs)
+    assert home("--check").startswith("NOT INSTALLED")
+    home()
+    assert home("--check").startswith("CURRENT") and home.read()["hooks"]["PreToolUse"][0] == theirs["hooks"]["PreToolUse"][0]
+    home("--uninstall")
+    assert home.read() == theirs

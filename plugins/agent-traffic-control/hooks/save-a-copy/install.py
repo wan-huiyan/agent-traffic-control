@@ -46,7 +46,7 @@ SCRIPT = Path(__file__).resolve().parent / "save_a_copy.py"
 MATCHER = "^Bash$"                  # anchored: a bare "Bash" also matches BashOutput
 INTERPRETER = "/usr/bin/python3"    # absolute: hooks do not inherit a login PATH
 TIMEOUT_S = 40                      # above the hook's own limit, or it could not say NOT SAVED
-OURS = re.compile(r"save_a_copy\.py(?![\w.])")
+OURS = re.compile(r"(?<![\w.-])save_a_copy\.py(?![\w.])")    # not somebody's autosave_a_copy.py
 
 
 def command(deployed):
@@ -111,11 +111,12 @@ def read(path):
     """(settings, the file's text)."""
     if not path.exists():
         return {}, None
-    text = path.read_text(encoding="utf-8")
     try:
+        text = path.read_text(encoding="utf-8")
         settings = json.loads(text) if text.strip() else {}
+        json.dumps(settings, ensure_ascii=False).encode("utf-8")    # half a character could not be written back
     except ValueError as e:
-        sys.exit("refusing to touch %s: it is not valid JSON (%s)" % (path, e))
+        sys.exit("refusing to touch %s: it is not valid JSON in UTF-8 (%s)" % (path, e))
     if not isinstance(settings, dict):
         sys.exit("refusing to touch %s: it does not hold a JSON object" % path)
     return settings, text
@@ -166,6 +167,14 @@ def check(settings, deployed):
     return "CURRENT" if current else "STALE", notes
 
 
+def may_use(path, deployed):
+    """False only if this settings file can be read and has no entry for the program."""
+    try:
+        return check(read(path)[0], deployed)[0] != "NOT INSTALLED"
+    except (SystemExit, OSError):
+        return True
+
+
 def main(argv=None):
     home = Path(os.path.expanduser("~"))
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -190,14 +199,17 @@ def main(argv=None):
         if what == "removed":
             write(path, settings, before)
         print("%s: %s" % (what, path))
-        if deployed.exists() and check(read(path)[0], deployed)[0] == "NOT INSTALLED":
-            deployed.unlink()                   # only when nothing points at it
+        usual = home / ".claude" / "settings.json"      # another --settings file can share the program
+        if deployed.exists() and (what == "was not installed" or may_use(path, deployed) or may_use(usual, deployed)):
+            print("the program stays, because another settings file may use it. If none does, delete %s" % deployed)
+        elif deployed.exists():
+            deployed.unlink()
             try:
                 deployed.parent.rmdir()
             except OSError:
                 pass
             print("removed %s" % deployed)
-        print("Copies already made stay in their repositories. The restore command is gone with the program;")
+        print("Copies already made stay in their repositories. Without the program the restore command is gone;")
         print("  list them:  git for-each-ref refs/save-a-copy")
         print("  one file:   git show <ref>:<path> > <a new file>")
         return 0
