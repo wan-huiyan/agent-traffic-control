@@ -1,0 +1,169 @@
+"""install.py: only this hook's own entry changes, and the hook runs from a copy nothing
+else can move. Everything here has a throwaway HOME; the real one is never named."""
+import json
+import os
+import subprocess
+import sys
+
+import pytest
+
+import install as ins
+from conftest import HOOK
+
+OTHERS = {
+    "model": "x", "env": {"NAME": "é"}, "permissions": {"allow": ["Bash(ls:*)"]},
+    "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "echo one"}]},
+                             {"matcher": "Write", "hooks": [{"type": "command", "command": "echo two"}]}],
+              "Stop": [{"hooks": [{"type": "command", "command": "echo stop"}]}]}}
+
+
+@pytest.fixture
+def home(tmp_path):
+    h = tmp_path / "a home"
+    (h / ".claude").mkdir(parents=True)
+
+    def run(*args):
+        p = subprocess.run([sys.executable, str(HOOK / "install.py")] + list(args), env=dict(os.environ, HOME=str(h)),
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        run.rc, run.out = p.returncode, p.stdout.decode()
+        return run.out
+    run.settings = h / ".claude" / "settings.json"
+    run.program = h / ".claude" / "tools" / "save-a-copy" / "save_a_copy.py"
+    run.read = lambda: json.loads(run.settings.read_text(encoding="utf-8"))
+    run.put = lambda value, **kw: run.settings.write_text(json.dumps(value, **kw) + "\n", encoding="utf-8")
+    return run
+
+
+def test_there_and_back_leaves_the_file_as_it_was(home):
+    home.put(OTHERS, indent=4, ensure_ascii=False)
+    os.chmod(str(home.settings), 0o640)
+    before = home.settings.read_bytes()
+    assert home("--check").startswith("NOT INSTALLED") and not home.program.exists()
+    home()
+    assert home.rc == 0 and home("--check").startswith("CURRENT")
+    now = home.read()
+    assert now["hooks"]["PreToolUse"][:2] == OTHERS["hooks"]["PreToolUse"] and len(now["hooks"]["PreToolUse"]) == 3
+    assert now["hooks"]["Stop"] == OTHERS["hooks"]["Stop"]
+    assert home.program.read_bytes() == ins.SCRIPT.read_bytes()
+    assert oct(home.settings.stat().st_mode & 0o777) == "0o640"
+    home("--uninstall")
+    assert home.rc == 0 and home.settings.read_bytes() == before and not home.program.parent.exists()
+    assert home("--check").startswith("NOT INSTALLED")
+
+
+def test_the_entry(home, monkeypatch):
+    home()
+    (group,) = home.read()["hooks"]["PreToolUse"]
+    assert group["matcher"] == "^Bash$" and "if" not in group
+    (h,) = group["hooks"]
+    assert h["timeout"] == 40 and str(home.program) in h["command"] and str(HOOK) not in h["command"]
+    # Claude Code throws away what a hook says after its timeout, so the hook must give up sooner
+    monkeypatch.setenv("SAVE_A_COPY_SECONDS", "999")
+    p = subprocess.run([sys.executable, "-c", "import save_a_copy; print(save_a_copy.SECONDS)"], cwd=str(HOOK),
+                       stdout=subprocess.PIPE)
+    assert float(p.stdout) == 30 < h["timeout"] - 5
+
+
+def test_what_changed_after_the_installation_stays(home):
+    home.put(OTHERS)
+    home()
+    s = home.read()
+    s["model"] = "y"
+    s["hooks"]["PreToolUse"].insert(0, {"matcher": "Edit", "hooks": [{"type": "command", "command": "echo later"}]})
+    s["hooks"]["PreToolUse"][-1]["hooks"].append({"type": "command", "command": "echo joined our group"})
+    home.put(s)
+    home("--uninstall")
+    left = home.read()
+    assert left["model"] == "y"
+    commands = [h["command"] for g in left["hooks"]["PreToolUse"] for h in g["hooks"]]
+    assert commands == ["echo later", "echo one", "echo two", "echo joined our group"]
+
+
+def test_a_group_shared_with_others_keeps_its_matcher(home):
+    home.put({"hooks": {"PreToolUse": [{"matcher": "Bash|Write", "hooks": [
+        {"type": "command", "command": "echo one"},
+        {"type": "command", "command": "python3 /old/checkout/save_a_copy.py"}]}]}})
+    assert home("--check").startswith("STALE")
+    home()
+    first, second = home.read()["hooks"]["PreToolUse"]
+    assert first == {"matcher": "Bash|Write", "hooks": [{"type": "command", "command": "echo one"}]}
+    assert second["matcher"] == "^Bash$" and "/old/checkout" not in json.dumps(second)
+
+
+def test_again_writes_nothing(home):
+    home.put(OTHERS)
+    home()
+    stamp = home.settings.stat()
+    assert "unchanged" in home() and home.settings.stat().st_ino == stamp.st_ino
+    home("--uninstall")
+    stamp = home.settings.stat()
+    assert "was not installed" in home("--uninstall") and home.settings.stat().st_ino == stamp.st_ino
+
+
+def test_check_tells_what_is_stale(home):
+    home()
+    home.program.write_text("# older\n")
+    assert home("--check").startswith("STALE") and "differs" in home.out
+    home.program.unlink()
+    assert home("--check").startswith("STALE") and "missing" in home.out
+    home()
+    assert home("--check").startswith("CURRENT")
+    s = home.read()
+    s["hooks"]["PreToolUse"][0]["if"] = "Bash(git *)"       # there it disables the hook without a word
+    home.put(s)
+    assert home("--check").startswith("STALE")
+    s = home.read()
+    del s["hooks"]["PreToolUse"][0]["if"]
+    s["disableAllHooks"] = True
+    home.put(s)
+    assert "WARNING" in home("--check") and home.out.startswith("CURRENT")
+
+
+def test_other_settings_file_and_a_link(home, tmp_path):
+    real = tmp_path / "dotfiles.json"
+    real.write_text("{\n  \"model\": \"x\"\n}\n")
+    link = tmp_path / "settings.json"
+    link.symlink_to(real)
+    home("--settings", str(link))
+    assert home.rc == 0 and link.is_symlink() and "save_a_copy" in real.read_text()
+    assert not home.settings.exists()
+    home("--settings", str(link), "--uninstall")
+    assert link.is_symlink() and json.loads(real.read_text()) == {"model": "x"}
+
+
+@pytest.mark.parametrize("text", ["{not json", "[]", "{\"hooks\": []}", "{\"hooks\": {\"PreToolUse\": {}}}",
+                                  "{\"hooks\": {\"PreToolUse\": [\"x\"]}}"])
+def test_a_file_it_does_not_understand_is_left_alone(home, text):
+    home.settings.write_text(text)
+    for args in ((), ("--uninstall",), ("--check",)):
+        home(*args)
+        assert home.rc != 0 and "refusing" in home.out and "Traceback" not in home.out
+    assert home.settings.read_text() == text and not home.program.exists()
+
+
+def test_a_change_made_meanwhile_is_not_overwritten(tmp_path):
+    p = tmp_path / "settings.json"
+    p.write_text("{\"a\": 1}")
+    settings, before = ins.read(p)
+    p.write_text("{\"a\": 2}")
+    with pytest.raises(SystemExit):
+        ins.write(p, settings, before)
+    assert p.read_text() == "{\"a\": 2}"
+
+
+def test_a_failed_write_leaves_the_old_file(tmp_path, monkeypatch):
+    p = tmp_path / "settings.json"
+    p.write_text("{\"a\": 1}")
+
+    def full(*a):
+        raise OSError("disk full")
+    monkeypatch.setattr(os, "replace", full)
+    with pytest.raises(OSError):
+        ins.replace(p, b"half")
+    assert p.read_text() == "{\"a\": 1}" and os.listdir(str(tmp_path)) == ["settings.json"]
+
+
+def test_uninstall_says_how_to_reach_copies_without_the_program(home):
+    home()
+    home("--uninstall")
+    assert "git for-each-ref refs/save-a-copy" in home.out and "git show <ref>:<path>" in home.out

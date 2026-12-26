@@ -497,7 +497,8 @@ class Reader(object):
         old = sh.dirs
         args = [w for w in rest if not re.match(r"-[LPe@]+$|--$", w)]
         if base == "popd" or args[:1] == ["-"] or (base == "pushd" and not args):
-            sh.dirs, sh.back = list(dict.fromkeys(sh.back + old)), old
+            stack = [] if args[:1] == ["-"] else old    # popd can go back further than one step
+            sh.dirs, sh.back = list(dict.fromkeys(sh.back + stack)), old
             return
         values = expand(args[0], sh) if args else [os.path.expanduser("~")]
         if values is None:
@@ -549,7 +550,7 @@ class Reader(object):
                 else:
                     dirs, unknown = _folders(dirs, values), ""
             elif a in ("--git-dir", "--work-tree"):
-                place["GIT_" + a[2:].upper().replace("-", "_")] = expand(value, sh)
+                place["GIT_DIR" if a == "--git-dir" else "GIT_WORK_TREE"] = expand(value, sh)
         for n, v in list(place.items()):
             if v:
                 place[n] = v[0]
@@ -656,10 +657,11 @@ def risk_of(sub, args, folder):
         if sub == "checkout":
             if force:
                 risk, label = "tn" if elsewhere else "t", "git checkout --force"
-            elif paths is not None or len(ops) > 1 or shorts & set("pm23") or _has(
-                    longs, "--patch", "--merge", "--ours", "--theirs", "--pathspec-from-file"):
+            elif paths is not None or len(ops) > 1 or _has(longs, "--pathspec-from-file"):
                 risk = "tn" if elsewhere and not os.path.lexists(
                     os.path.join(folder, ops[0])) else "t"
+            elif shorts & set("pm23") or _has(longs, "--patch", "--merge", "--ours", "--theirs"):
+                risk = "t"
             elif ops and not shorts & set("bBd") and not _has(longs, "--orphan", "--detach"):
                 p = ops[0]                          # a branch, or a file?
                 if p == _ANY or re.search(r"[*?\[:]|/$|^\.\.?$", p) or os.path.lexists(
@@ -770,20 +772,23 @@ class Repo(object):
 
     def git(self, *args, **kw):
         """git's output as bytes. Raises OutOfTime or GitFailed."""
-        import signal
+        import shutil
         import subprocess
         import time
         left = min(self.until - time.monotonic(), kw.get("limit", SECONDS))
         if left <= 0:
             raise OutOfTime()
-        p = subprocess.Popen(["git"] + list(args), cwd=self.folder, env=dict(self.env, **kw.get("env", {})),
+        # An absolute program, -C instead of cwd, and close_fds=False: with these Python on a
+        # Mac starts git without copying itself first, which is most of the cost of a call.
+        p = subprocess.Popen([shutil.which("git") or "git", "-C", self.folder] + list(args),
+                             env=dict(self.env, **kw.get("env", {})), close_fds=False,
                              stdin=subprocess.PIPE if "stdin" in kw else subprocess.DEVNULL,
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         try:
             out, err = p.communicate(kw.get("stdin"), timeout=left)
         except subprocess.TimeoutExpired:
-            os.killpg(p.pid, signal.SIGKILL)
-            p.communicate()
+            p.kill()
+            p.wait()
             raise OutOfTime()
         if p.returncode != 0:
             said = [x for x in err.decode("utf-8", "replace").splitlines() if x.strip()]
@@ -1044,17 +1049,16 @@ def _record(repo, copy, tracked, have, scratch, label):
 
     import time
     refs = own_refs(repo)
-    mine = sorted(r for r in refs if r["folder"] == repo.folder_name)
-    if mine and time.time() - mine[-1]["when"] < 86400:
-        r = mine[-1]                        # a day at most, so that what is named now stays 13 days
-        if repo.git("rev-parse", r["oid"] + "^{tree}", r["oid"] + "^1", r["oid"] + "^2^{tree}"
-                    ).decode().split() == [disk, base, staged]:
+    # The staged part carries no time, so the same staged state on the same commit is the same id.
+    second = commit(staged, [base], "save-a-copy: what was staged\n", "2000-01-01T00:00:00Z")
+    for r in refs:
+        if r["folder"] == repo.folder_name and r["holds"] == [disk, base, second] \
+                and time.time() - r["when"] < 86400:    # a day at most, so that it stays 13 more
             copy.ref, copy.again = r["ref"], True
             return
     text = "save-a-copy: before %s\n\n" % label
     if conflicts:
         text += "In conflict at the time: the files are kept as they were, the merge itself is not.\n"
-    second = commit(staged, [base], "save-a-copy: what was staged\n")
     oid = commit(disk, [base, second], text)
     ref = "%s%s/%s-%s" % (NAMESPACE, repo.folder_name, time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()), oid[:10])
     try:
@@ -1078,14 +1082,15 @@ def own_refs(repo):
     import calendar
     import time
     found = []
-    for line in repo.git("for-each-ref", "--format=%(objectname) %(authoremail) %(committerdate:unix) %(refname)",
-                         NAMESPACE).decode("utf-8", "replace").splitlines():
+    for line in repo.git("for-each-ref", "--format=%(objectname) %(authoremail) %(committerdate:unix) %(refname)"
+                         " %(tree) %(parent)", NAMESPACE).decode("utf-8", "replace").splitlines():
         try:
-            oid, email, made, ref = line.split(" ", 3)
+            oid, email, made, ref, holds = line.split(" ", 4)
             m = re.match(r"([^/]+)/(\d{8}T\d{6})Z-([0-9a-f]{10})$", ref[len(NAMESPACE):])
             if m and email == "<%s>" % WHO and oid.startswith(m.group(3)):
                 named = calendar.timegm(time.strptime(m.group(2), "%Y%m%dT%H%M%S"))
-                found.append(_Ref(ref=ref, oid=oid, folder=m.group(1), when=named, made=int(made)))
+                found.append(_Ref(ref=ref, oid=oid, folder=m.group(1), when=named, made=int(made),
+                                  holds=holds.split()))
         except ValueError:
             continue
     return found
@@ -1096,8 +1101,9 @@ def tidy(repo, refs):
     must say so: the one in the name and the one in the commit."""
     import time
     newest = {}
-    for r in sorted(refs):
-        newest[r["folder"]] = r["ref"]
+    for r in sorted(refs):                  # a date in the future is a wrong clock, not the newest
+        if r["when"] <= time.time() or r["folder"] not in newest:
+            newest[r["folder"]] = r["ref"]
     limit = time.time() - KEEP_DAYS * 86400
     old = [r for r in refs if r["when"] < limit and r["made"] < limit and r["ref"] != newest[r["folder"]]]
     if old:
@@ -1133,7 +1139,7 @@ def _text(value, most=120):
     """A name from outside as one harmless line."""
     s = os.fsdecode(value).replace(_DOLLAR, "$").replace(_ANY, "?").encode("utf-8", "replace").decode("utf-8")
     s = "".join(c if c.isprintable() else "?" for c in s)
-    return s if len(s) <= most else s[:most] + "..."
+    return s if len(s) <= most else s[:most // 3] + "..." + s[-(most * 2 // 3):]     # the end tells most
 
 
 def _some(names, most=5):
@@ -1402,7 +1408,10 @@ def restore(folder, ref, wanted, to=None):
 
     head, tracked, _, _ = repo.status()
     dirty = {e.path for e in tracked}
-    known = set(repo.git("ls-files", "-z").split(b"\0"))
+    known = {}                              # what the index holds now
+    for line in repo.git("ls-files", "-s", "-z").split(b"\0")[:-1]:
+        info, _, p = line.partition(b"\t")
+        known[p] = tuple(info.decode().split()[:2])
     for p, entry in index.items():
         held.setdefault(p, set()).add(entry and entry[1])
     for line in repo.git("ls-files", "-u", "-z").split(b"\0")[:-1]:
@@ -1438,6 +1447,8 @@ def restore(folder, ref, wanted, to=None):
                 kept.append((p, e.strerror or "could not be written"))
     stays = {p for p, _ in kept}
     again = [p for p in every if p in index and p not in moved and p not in dirty and p not in stays]
+    kept += [(p, "its staged part: the file has changed since the copy") for p in every
+             if p in index and p not in again and p not in stays and known.get(p) != index[p]]
     if again:
         rows = b"".join(("%s %s\t" % (index[p] or ("0", repo.zero))).encode() + p + b"\0" for p in again)
         try:
