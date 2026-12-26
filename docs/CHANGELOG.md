@@ -2,6 +2,12 @@
 
 ## Version history
 
+- **v2.3.1** (2026-12-26) — **Sentences that were wrong are corrected.** An audit read every page and a second reader checked its findings. Only text changed; no program or hook did.
+
+  - *`control-tower` lessons:* 1 (compare opened with closed, not only merged), 21 (an error does not mean that no check is required), 28 (on macOS a `pgrep` loop finds the other loops, not itself), 38 (wait for a merge conflict, not for a shared file), 45 (the title said a batch already being tested) and 54 to 56 (neutral wording).
+  - *Git pages:* `git branch -d` deletes even a never-merged branch while the remote branch it tracks still holds the commits. Required checks do stop a direct push, except by administrators unless you include them. After a worktree was removed, `cd` does help when the message says `No such file or directory`.
+  - *Helper pages:* "was it already failing?" compares with the commit the branch started from as well as with main. A separate worktree holds no uncommitted edits, so commit before a review. Check that a helper has stopped before you finish its merge.
+  - *Recovering a killed session:* the `resume-gate` hook warns when that session itself is resumed, not when a new session picks up its work.
 - **v2.3.0** (2026-12-26) — **A coordinator now gets its wake-up answers from a program, and `control-tower` loads in under a third of the size.** Eleven of twelve repeated failures had a rule that was already loaded, so more text was not the answer.
 
   - *New program:* `control-tower/scripts/wake_check.py` prints OK, ACT or UNKNOWN for open pull requests, opened against closed, conflicts, armed auto-merge with a failed check, GitHub Actions runs since the last wake, this plugin's version, production, disk and memory. It only reads, uses the standard library and `gh`, and ends with the checks that no program can answer.
