@@ -28,6 +28,7 @@ CALL_SECONDS = 25    # the longest one call may take
 TOTAL_SECONDS = 50   # after this no new call starts, and a running one is stopped
 PAGE = 500           # most pull requests or runs read in one call; a full page is not a count
 RED = {"failure", "timed_out", "startup_failure", "action_required"}
+MEMINFO = "/proc/meminfo"
 SHA = re.compile(r"\b[0-9a-f]{7,40}\b")
 
 NOT_ANSWERED = """\
@@ -225,6 +226,7 @@ def check_runs(read, a, counts, prs):
     # No start-date filter: a run that began before the last wake may have finished after it.
     runs = read.json(["gh", "run", "list", "--repo", a.repo, "--limit", str(PAGE), "--json",
                       "databaseId,conclusion,createdAt,updatedAt,headBranch,status,workflowName"])
+    a.runs_read = True
     if not runs:
         return "UNKNOWN", "GitHub Actions lists no run at all, so nothing says that CI runs here"
     since = stamp(a.since)
@@ -298,7 +300,7 @@ def check_memory(read, a, counts, prs):
             raise Unread("memory_pressure or sysctl printed something new")
         free, swap = int(m.group(1)), s.group(1)
     elif sys.platform.startswith("linux"):
-        with open("/proc/meminfo", encoding="ascii") as fh:
+        with open(MEMINFO, encoding="ascii") as fh:
             kb = {k: int(v.split()[0]) for k, v in (line.split(":", 1) for line in fh)}
         free = round(100 * kb["MemAvailable"] / kb["MemTotal"])
         swap = "%.0fM" % ((kb["SwapTotal"] - kb["SwapFree"]) / 1024)
@@ -334,6 +336,7 @@ def arguments(argv):
         p.error("--repo must look like owner/name")
     a.now = dt.datetime.now(dt.timezone.utc)
     a.assumed = a.since is None
+    a.runs_read = False
     a.since = a.since or a.now - dt.timedelta(hours=2)
     return a
 
@@ -378,7 +381,9 @@ def main(argv=None):
         print("- " + line)
     states = [s for _, s, _ in results]
     print("\n%d OK, %d ACT, %d UNKNOWN. Next wake: --since %s" % (
-        states.count("OK"), states.count("ACT"), states.count("UNKNOWN"), stamp(a.now)))
+        states.count("OK"), states.count("ACT"), states.count("UNKNOWN"),
+        # runs that could not be read this time must still be new the next time
+        stamp(a.now if a.runs_read else a.since)))
     return EXIT_ACT if "ACT" in states else EXIT_UNKNOWN if "UNKNOWN" in states else EXIT_OK
 
 

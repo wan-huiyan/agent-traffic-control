@@ -114,7 +114,8 @@ class WakeCheck(unittest.TestCase):
             os.remove(self.state_file + ".calls")
         module, out = load(self.script), io.StringIO()
         module.CALL_SECONDS = getattr(self, "call_seconds", module.CALL_SECONDS)
-        with mock.patch.object(sys, "platform", "darwin"), contextlib.redirect_stdout(out):
+        module.MEMINFO = os.path.join(self.tmp, "meminfo")
+        with mock.patch.object(sys, "platform", getattr(self, "platform", "darwin")), contextlib.redirect_stdout(out):
             code = module.main(["--repo", "octo/app", "--since", "2026-01-01T09:00:00Z", "--retry-wait", "0",
                                 "--min-disk-gb", "0"] + list(args))
         lines = re.findall(r"(?m)^(OK|ACT|UNKNOWN) +([^:]+): (.*)$", out.getvalue())
@@ -224,6 +225,16 @@ class WakeCheck(unittest.TestCase):
         self.tool("memory_pressure", "#!/bin/sh\necho something else\n")
         self.assertEqual(self.one("free memory")[0], "UNKNOWN")
 
+    def test_memory_on_linux(self):
+        self.platform = "linux"
+        with open(os.path.join(self.tmp, "meminfo"), "w") as fh:
+            fh.write("MemTotal: 1000 kB\nMemFree: 10 kB\nMemAvailable: 250 kB\nSwapTotal: 4096 kB\nSwapFree: 1024 kB\n")
+        self.assertEqual(self.one("free memory"), ("ACT", "25% free (floor 30%), 3M swap used"))
+
+    def test_runs_that_could_not_be_read_are_still_new_at_the_next_wake(self):
+        self.assertNotIn("Next wake: --since 2026-01-01T09:00:00Z", self.wake()[2])
+        self.assertIn("Next wake: --since 2026-01-01T09:00:00Z", self.wake(runs={"fail": "HTTP 502"})[2])
+
     def test_a_failed_or_silent_gh_is_never_ok(self):
         for broken in ({"fail": "HTTP 502"}, {"raw": ""}, {"raw": "<html>"}, {"raw": "null"}):
             change = {k: broken for k in ("counts", "runs", "plugin")}
@@ -265,6 +276,8 @@ MUTATIONS = [
     ("    if not a.production_cmd:\n", "    if False:\n", "production_without_a_command"),
     ("os.killpg(p.pid, signal.SIGKILL)", "p.kill()", "a_command_that_hangs"),
     ("free < a.min_memory", "False", "disk_and_memory_floors"),
+    ('kb["MemAvailable"]', 'kb["MemFree"]', "memory_on_linux"),
+    ("a.now if a.runs_read else a.since", "a.now", "runs_that_could_not"),
     ("if p.returncode != 0:", "if False:", "a_failed_or_silent_gh"),
     ('            return "UNKNOWN", "the check itself failed', '            return "OK", "the check itself failed', "a_failed_or_silent_gh"),
     ("EXIT_OK, EXIT_ACT, EXIT_UNKNOWN = 0, 3, 4", "EXIT_OK, EXIT_ACT, EXIT_UNKNOWN = 0, 4, 3", "act_wins_over_unknown"),

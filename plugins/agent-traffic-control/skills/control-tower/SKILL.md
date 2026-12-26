@@ -16,7 +16,7 @@ You own some or all of: the queue of open pull requests and the order they land 
 python3 "<this skill's folder>/scripts/wake_check.py" --since <the time its last run printed> --production-cmd '<a command that prints the live commit>'
 ```
 
-It takes under a minute and only reads. Run it in the repository's folder, or add `--repo owner/name`. Each line says OK, ACT or UNKNOWN and what it read. Exit 3 means something to do, 4 means something unread, 0 means all OK. Write down the `--since` value it ends with: it stores nothing. `--help` lists the limits you can change, and `--by-design NAME` for a check that is red on purpose.
+It takes under a minute and only reads. Run it in the repository's folder, or add `--repo owner/name`. Each line says OK, ACT or UNKNOWN and what it read. Exit 3 means something to do, 4 means something unread, 0 means all OK. Write down the `--since` value it ends with: it stores nothing, and it repeats the old value when it could not read the runs. `--help` lists the limits you can change, and `--by-design NAME` for a check that is red on purpose.
 
 A program goes first because more words did not help: over three days with about 25 sessions, 12 failures repeated, and for 11 of them a rule existed and had been loaded.
 
@@ -25,7 +25,7 @@ A program goes first because more words did not help: over three days with about
 | open pull requests | Build a batch now, not one step on one pull request ([lesson 1](references/test-machine.md#lesson-1), [7](references/landing.md#lesson-7)), and close the members of landed ones ([34](references/landing.md#lesson-34)). |
 | opened against closed | The queue grows however hard you work: tell the owner both numbers, and batch ([1](references/test-machine.md#lesson-1)). |
 | conflicts and behind | A conflict starts no new CI run: push the resolution ([70](references/ci.md#lesson-70)) or put it in a batch ([45](references/batches.md#lesson-45)). Several behind: stop merging, land one at a time ([69](references/ci.md#lesson-69)). |
-| armed auto-merge | It will never land and nobody is told. Make it a draft, then fix it ([39](references/landing.md#lesson-39)). |
+| armed auto-merge | If the red check is required, it will never land and nobody is told; if not, it may land red. Make it a draft, then fix it ([39](references/landing.md#lesson-39)). |
 | GitHub Actions runs | Read each red run's log before you name a cause, red first ([44](references/test-machine.md#lesson-44), [63](references/laptop.md#lesson-63)). |
 | this plugin's version | You are reading old rules: update and reload ([62](references/installed-copy.md#lesson-62)). |
 | production | Merged is not live. The refused or skipped deploy is the next step ([65](references/landing.md#lesson-65)). |
