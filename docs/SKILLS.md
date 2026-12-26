@@ -1,9 +1,9 @@
 # All skills
 
-All 24 skills in the `agent-traffic-control` plugin, grouped by the moment they belong to. To search by
+All 23 skills in the `agent-traffic-control` plugin, grouped by the moment they belong to. To search by
 error message or by what you see on screen, use
 [the symptom page](../plugins/agent-traffic-control/skills/find-by-symptom/SYMPTOMS.md) instead. 18 are listed for Claude and
-6 are hidden; a hidden skill is reached by opening its file.
+5 are hidden; a hidden skill is reached by opening its file.
 
 Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old one went.
 
@@ -37,9 +37,8 @@ Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old o
 
 | Skill | Role |
 |---|---|
-| [**pr-conflict-from-mid-flight-merges**](../plugins/agent-traffic-control/skills/pr-conflict-from-mid-flight-merges/) | Mid-flight merges of unrelated PRs creating cascading conflicts on your branch — the rebase recipe, plus why a stated COUNT is the one reconciliation where taking either side of the conflict is wrong. |
+| [**pr-conflict-from-mid-flight-merges**](../plugins/agent-traffic-control/skills/pr-conflict-from-mid-flight-merges/) | Others landed while your pull request was open, and now it conflicts: merge `main` in, and why a rebase is the exception. Never settle a count by copying one side, never merge generated files by hand, and look at every branch before you take the next number: two files with one number merge without a conflict. |
 | [**check-a-stale-branch-is-not-undoing-newer-main-work**](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/) | Will this branch undo newer work on `main`, and did my work survive? Old files under a new parent pass every "am I behind" check and merge cleanly: the check for that, and how to put lost lines back. Also what is really on `main` after a squash merge, when git calls landed work missing. |
-| [**synthetic-id-collision-rebase**](../plugins/agent-traffic-control/skills/synthetic-id-collision-rebase/) | Two sessions both claimed the same numeric ID (tracker entry, ADR number, fixture row) — rename + propagate during rebase. |
 
 ### D. What agents report
 

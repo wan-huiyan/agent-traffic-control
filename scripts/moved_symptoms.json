@@ -288,7 +288,7 @@
  },
  {
   "old": "session-handoff-number-collision-with-unmerged-sibling",
-  "link": "synthetic-id-collision-rebase/SKILL.md",
+  "link": "pr-conflict-from-mid-flight-merges/references/same-number-twice.md#before-you-take-a-number",
   "area": "claim",
   "symptom": "Two sessions wrote the same handoff number because neither had merged.",
   "first_step": "Check all branches for the highest number before writing."
@@ -649,5 +649,12 @@
   "area": "git",
   "symptom": "After a squash merge: `git branch -d` refuses the branch once its remote copy is gone, `git merge-base --is-ancestor` says it is missing, or `untracked working tree files would be overwritten`.",
   "first_step": "Read the squash commit's files; history checks cannot see squashed work, and `git branch -d` succeeding proves nothing."
+ },
+ {
+  "old": "synthetic-id-collision-rebase",
+  "link": "pr-conflict-from-mid-flight-merges/references/same-number-twice.md",
+  "area": "git",
+  "symptom": "A rebase or merge conflicts because both branches took the same next number or id, or two files with one number merged without a conflict.",
+  "first_step": "The one that merged first keeps the number. Renumber yours; do not merge the two."
  }
 ]

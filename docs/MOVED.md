@@ -48,7 +48,7 @@ What each note taught is in the skill named on the right, rewritten shorter, in 
 | `reland-work-that-missed-a-squash-merge` | [`check-a-stale-branch-is-not-undoing-newer-main-work`](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/references/after-a-squash-merge.md#the-work-really-is-missing-from-main) |
 | `scheduled-fallback-check-cites-stale-task-id` | [`poll-loop-treats-an-unreadable-status-as-finished`](../plugins/agent-traffic-control/skills/poll-loop-treats-an-unreadable-status-as-finished/SKILL.md) |
 | `session-context-runs-out-mid-brief-measure-first-hand-back-early` | [`usage-limit-handoff-one-page-with-paste-in-starters`](../plugins/agent-traffic-control/skills/usage-limit-handoff-one-page-with-paste-in-starters/SKILL.md) |
-| `session-handoff-number-collision-with-unmerged-sibling` | [`synthetic-id-collision-rebase`](../plugins/agent-traffic-control/skills/synthetic-id-collision-rebase/SKILL.md) |
+| `session-handoff-number-collision-with-unmerged-sibling` | [`pr-conflict-from-mid-flight-merges`](../plugins/agent-traffic-control/skills/pr-conflict-from-mid-flight-merges/references/same-number-twice.md#before-you-take-a-number) |
 | `shared-file-redesign-parallel-author-serial-integrate` | [`check-a-stale-branch-is-not-undoing-newer-main-work`](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/SKILL.md) |
 | `shell-pinned-to-deleted-worktree-cwd-blocks-git` | [`safe-bulk-worktree-branch-cleanup`](../plugins/agent-traffic-control/skills/safe-bulk-worktree-branch-cleanup/SKILL.md) |
 | `stacked-pr-review-per-base-diff-and-attach` | [`stacked-pr-base-branch-deletion-auto-closes-dependent`](../plugins/agent-traffic-control/skills/stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md) |
@@ -158,3 +158,4 @@ Each was about the same moment as the page it is now part of. The full old wordi
 | Old name | Now part of |
 |---|---|
 | `verify-a-squash-merge-by-content-not-lineage` | [`check-a-stale-branch-is-not-undoing-newer-main-work`](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/references/after-a-squash-merge.md) |
+| `synthetic-id-collision-rebase` | [`pr-conflict-from-mid-flight-merges`](../plugins/agent-traffic-control/skills/pr-conflict-from-mid-flight-merges/references/same-number-twice.md) |

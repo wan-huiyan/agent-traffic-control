@@ -182,7 +182,7 @@ gh issue list --label wip --state open --limit 200 --json number,title,assignees
 
 ## Sister skills / memory entries
 
-- [`pr-conflict-from-mid-flight-merges`](../pr-conflict-from-mid-flight-merges/SKILL.md) — also covers rebase conflicts when parallel PRs collide on generated output files; its "tracker + site regen" worked example is this exact shape. Downstream of a missed claim; if this skill runs, that one fires less often.
+- [`pr-conflict-from-mid-flight-merges`](../pr-conflict-from-mid-flight-merges/SKILL.md) — also covers conflicts when parallel PRs collide on generated output files, and two branches that took the same number. Downstream of a missed claim; if this skill runs, that one fires less often.
 
 ## Related skills in this toolkit
 

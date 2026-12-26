@@ -179,13 +179,20 @@ class Commands(unittest.TestCase):
         self.assertEqual(wrong, [])
 
     def test_the_conflict_note_fetches_your_branch_before_resetting_to_it(self):
-        text = "\n".join(fences("pr-conflict-from-mid-flight-merges/SKILL.md", "bash"))
+        text = "\n".join(fences("pr-conflict-from-mid-flight-merges/references/rebasing.md", "bash"))
         self.assertNotIn("git reset --hard", text)
         reset = text.index("git reset --keep origin/<your-branch>")
         self.assertRegex(text[:reset], r"git fetch origin main <your-branch>")
         # The fetch moves the ref the lease compares with, so commits only the PR has must be looked for.
         rebase = text.index("git rebase origin/main")
         self.assertIn("git log --oneline HEAD..origin/<your-branch>", text[:min(reset, rebase)])
+
+    def test_the_conflict_note_merges_and_never_forces_a_push(self):
+        text = "\n".join(fences("pr-conflict-from-mid-flight-merges/SKILL.md", "bash"))
+        self.assertLess(text.index("git fetch origin main <your-branch>"),
+                        text.index("git log --oneline HEAD..origin/<your-branch>"))
+        self.assertLess(text.index("git log --oneline HEAD..origin/<your-branch>"), text.index("git merge origin/main"))
+        self.assertNotRegex(text, r"--force|git reset|git rebase")
 
     def test_no_note_shares_a_line_with_a_command(self):
         def caught(block):
@@ -210,7 +217,7 @@ class Commands(unittest.TestCase):
         self.assertEqual(bad, [], "put the note in the text, or on its own line without quotes or ( ) < > | & ;")
 
     def test_a_rebase_that_was_not_aborted_never_reaches_the_reset(self):
-        block, = [b for b in fences("synthetic-id-collision-rebase/SKILL.md", "bash") if "rebase --abort" in b]
+        block, = [b for b in fences("pr-conflict-from-mid-flight-merges/references/rebasing.md", "bash") if "rebase --abort" in b]
         self.assertRegex(block, r'git rebase --abort && git branch "\$bk" <branch> && ')
         self.assertLess(block.index("rebase --abort"), block.index("reset --keep"))
 

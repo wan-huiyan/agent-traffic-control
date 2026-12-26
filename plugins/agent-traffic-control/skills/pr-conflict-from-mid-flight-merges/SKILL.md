@@ -2,136 +2,127 @@
 name: pr-conflict-from-mid-flight-merges
 listing_tier: rich
 description: |
-  A pull request that was clean when you opened it now says on GitHub "This branch has conflicts
-  that must be resolved", because others landed on main over the days it sat open. Use when `gh pr
-  view N --json mergeable,mergeStateStatus` returns CONFLICTING and DIRTY, when your branch
-  carries commits you do not recognise, or when some of yours are already on main under a
-  different sha from a squash merge. Find which landed and which of yours are redundant, then
-  reset to the origin tip, rebase and force push with lease. Also: a stated test count both
-  sides added, or conflicts in generated files.
+  A pull request that was clean now has conflicts, because others landed on main while it sat open.
+  Use when GitHub says "This branch has conflicts that must be resolved", or `gh pr view` says
+  CONFLICTING or DIRTY. Merge main in; rebase and force push only as the exception. Also when both
+  sides changed a test count or total, when the conflict is in generated files, when two branches
+  took the same number or id (migration, ADR, handoff, tracker row) or before you take the next
+  one, and when CI fails on a file you did not change.
 author: Claude Code
-version: 1.3.0
-date: 2026-12-24
+version: 2.0.0
+date: 2026-12-26
 symptom_area: pr
 symptom: "\"This branch has conflicts that must be resolved\" on a pull request that was clean when opened."
-first_step: "Find which commits already landed, then rebase the rest and push with lease."
+first_step: "Fetch, see what landed, then merge `origin/main` in. Never settle a count or an id list by copying one side."
 ---
-# PR Conflict from Mid-Flight Merges
+# My pull request was clean. Why does it conflict now, and how do I bring `main` in?
 
-## When to use
+Others landed on `main` while it was open, in lines that you also changed. GitHub says "This branch has
+conflicts that must be resolved", and `gh pr view` says `CONFLICTING` and `DIRTY`.
 
-A PR was clean when opened or last pushed. Other PRs then landed on `main`, and GitHub now says
-"This branch has conflicts that must be resolved": `mergeable: "CONFLICTING"`,
-`mergeStateStatus: "DIRTY"`. A further sign is commits on your branch that you do not recognise.
-If the conflicting files are output a script generates, or another session is editing the same
-deliverable right now, use [references/generated-files.md](references/generated-files.md).
-
-Also covers: merge-conflict-generated-files, parallel-session-coedit-via-source-mtime-and-idempotent-rebuild.
-
-## The rule
-
-Rebase only your real work. Find what already landed (a squash merge puts it on main under another
-sha) and which local commits are redundant before you rebase. Never settle a stated count by copying
-either side. Never hand-merge generated output: resolve its sources, run the generator again and
-stage what it writes.
-
-## The check
+## What landed, and what would conflict?
 
 ```bash
-gh pr view <PR#> --json mergeable,mergeStateStatus,baseRefName,headRefName
-# both: a reset to an old copy of your branch loses pushed work
+gh pr view <n> --json mergeable,mergeStateStatus,baseRefName,headRefName
 git fetch origin main <your-branch>
-# what landed
-git log --oneline $(git merge-base HEAD origin/main)..origin/main
-# which files
-git diff --name-only $(git merge-base HEAD origin/main)..origin/main
-# does local HEAD hold more than the PR?
-git rev-parse origin/<your-branch> && git log --oneline -5
-# must be empty, see below
+# must be empty: commits on the pull request that you do not have
 git log --oneline HEAD..origin/<your-branch>
-git show <local-only-sha> --stat
-git log origin/main --oneline --grep="<keyword from that commit's message>"
+# what landed on main
+git log --oneline HEAD..origin/main
+# a trial merge that changes nothing, with the files that would conflict
+git merge-tree --write-tree --name-only HEAD origin/main
 ```
 
-If the PR holds commits your local HEAD lacks, somebody else pushed. Bring them in before you rebase:
-after the fetch, `--force-with-lease` no longer protects them.
+- If the first log is not empty, somebody else pushed to your pull request. Bring that in first
+  (`git merge origin/<your-branch>`), or your next push is refused, and a forced one deletes their work.
+- `UNKNOWN` means that GitHub is still working it out. Ask again in a few seconds.
+- `BEHIND` is not a conflict: [control-tower, lesson 69](../control-tower/references/ci.md#lesson-69).
+- The pull request shows commits that are not yours: `main` will not take them away. The branch was cut from
+  the wrong place: [wrong-base-branch.md](../check-a-stale-branch-is-not-undoing-newer-main-work/references/wrong-base-branch.md).
 
-A local-only commit whose content is already on main is redundant. Compare the content, not only
-the message.
+## Merge `main` in
 
-## Then
-
-First make a backup branch. It keeps every commit you have now, and the push below checks against it.
-It needs a new name each time: an old backup does not hold today's commits.
+Commit your own edits first. Then:
 
 ```bash
-bk="backup/<your-branch>-$(date +%Y%m%d-%H%M%S)"; git branch "$bk" && echo "backup: $bk"
+git merge origin/main
 ```
 
-If local HEAD holds commits the PR does not, reset to the PR's tip, but only when every one of them is
-confirmed redundant. If any of them is not, skip the reset and rebase as is.
+**Merge; do not rebase, unless you have to.** A merge needs no forced push, so it cannot delete what
+somebody else pushed. You settle each conflict once, not once for every commit. And if your branch was built on
+another one that was squash-merged since, a merge is often clean where a rebase conflicts: in a test with
+such a branch it was. For the exception, read [rebasing.md](references/rebasing.md) first.
+
+| The conflict is in | Do this |
+|---|---|
+| text or code that people write | Keep what both sides wanted. Read the other pull request if you cannot tell |
+| a count: tests, skills, coverage, a total | [Copy neither side](#a-count-copy-neither-side) |
+| a list that only grows | Keep every entry of both sides |
+| entries or files with the same number or id | Keep both, and [give yours a new number](#two-branches-took-the-same-number) |
+| a file that a script writes | Never merge it by hand. Settle its source, then run the script again: [generated-files.md](references/generated-files.md) |
+
+**Taking one whole side drops the other without a word.** And the names swap: in a merge `--ours` is your branch
+and `--theirs` is `main`; in a rebase `--ours` is `main` and `--theirs` is your own commit.
+
+Before you push:
 
 ```bash
-[ "$(git rev-parse "<backup name printed above>")" = "$(git rev-parse HEAD)" ] \
-  && git reset --keep origin/<your-branch>
+# no output: no conflict marker is left
+git grep -nE '^(<<<<<<<|>>>>>>>)' -- :/
+# only files that you meant to change
+git diff --stat origin/main...HEAD
+git push origin <your-branch>
 ```
 
-`--keep` stops if it would overwrite an uncommitted edit; `--hard` would discard it. It does not protect an
-ignored file that the other commit tracks, or a staged version of a file you edited again: look at
-`git status --short --ignored` first, and copy or commit those.
+- Run the tests, or at least load every file you settled. A conflict can
+  [split one call in two](references/same-number-twice.md#a-conflict-that-splits-one-call-in-two).
+- Files or lines missing that others landed? A conflict settled with the old side undoes their work, and
+  merging `main` again will not bring it back:
+  [check-a-stale-branch-is-not-undoing-newer-main-work](../check-a-stale-branch-is-not-undoing-newer-main-work/SKILL.md).
+- A recorded test pass can survive a clean merge, but never a conflict that somebody settled:
+  [control-tower, lesson 76](../control-tower/references/landing.md#lesson-76).
+- Wait for `MERGEABLE` and `CLEAN`. Then correct the description if a claim in it is no longer true, such as
+  "builds on an unmerged branch".
 
-Then rebase and push:
+## A count: copy neither side
 
-```bash
-git rebase origin/main
-# the push at the end: never --force
-git merge-base --is-ancestor origin/<your-branch> "<backup name printed above>" \
-  && git push --force-with-lease origin <your-branch>
-# wait for MERGEABLE, CLEAN
-gh pr view <PR#> --json mergeable,mergeStateStatus
-```
+Your number is the start plus what you added. Theirs is the start plus what they added. The merged files hold a
+third number that nobody has measured. In one stack three such conflicts were settled as 459, 461 and 476, and
+the real counts were 461, 476 and 480. The larger number is no safe choice either: counts also go down.
 
-- No push: the PR has commits you lack, or that is not today's backup.
-- `warning: skipped previously applied commit <sha>` is expected: that change is already on main.
-  Do not use `--reapply-cherry-picks` unless you have checked the two really differ.
-- Far more commits replaying than you expect: check the branch, and `git rebase --abort`.
-- Content a sibling PR added that yours now lacks goes in a small follow-up commit.
-- Refresh the PR description (`gh pr edit <PR#> --body "..."`): the rebase, the sibling PRs, and
-  any claim that is no longer true.
+1. Write `PENDING-REMEASURE` in place of the number. A number that looks right is never checked again.
+2. Finish the merge.
+3. Measure once, on the merged files, for example `pytest docs -q --co | tail -1`. Write that number in and commit.
+4. `git grep -n PENDING-REMEASURE HEAD -- :/` must print nothing before you push.
 
-## Reconciling a count
+## Two branches took the same number
 
-A test total, skill count or coverage figure can be wrong on **both** sides: the merged tree has a
-third number nobody has measured. Resolve to a placeholder, finish the rebase, then measure once.
-During the rebase the row reads:
+**The dangerous case shows no conflict.** `0017-a.md` and `0017-b.md` are two files, so git merges both without a
+word, and two migrations or decisions now have one number. So look in two places:
 
-```text
-| `pytest docs` | **PENDING-REMEASURE** collected |
-```
+- **Before you take the next number, look at every branch,** not only `main` or your folder. An unmerged branch
+  may have it already. The commands are in [same-number-twice.md](references/same-number-twice.md).
+- **Before you merge, look for doubles** in the trial-merged result. The same page has the command.
 
-```bash
-git add README.md && git rebase --continue
-# AFTER the rebase completes, not between steps
-pytest docs -q --co 2>&1 | tail -1
-# put the measured number in and commit it, then:
-# must be empty before you push
-git grep -n "PENDING-REMEASURE" HEAD -- :/
-```
+If there is a clash, the one that merged first keeps the number. Renumber yours, together with every reference to
+it, and leave the references to the other one alone. Keeping two rows with one id is no solution: most programs
+show the first and hide the second.
 
-## Example
+## CI fails on a file you did not change
 
-A one-commit README PR went DIRTY after two PRs landed. Local HEAD was one commit ahead of the PR,
-a changelog entry already on main through a release PR. Resetting to the PR's tip and rebasing ran
-cleanly, git skipping one already-applied commit. A follow-up commit added the missing version row.
+On `pull_request`, CI tests your branch **merged with the current `main`**. If the same commit passes on your
+machine, `main` has moved. Fetch, and merge it in.
 
-CI on `pull_request` tests your branch **merged with the current `main`**. A failure in a file you did
-not change, which passes locally on the same commit, usually means `main` moved: fetch and rebase.
+## More
 
-## Read more
+- [rebasing.md](references/rebasing.md): when a rebase is right, and how to do it without losing commits
+- [same-number-twice.md](references/same-number-twice.md): free numbers, doubles, renumbering, handoffs
+- [generated-files.md](references/generated-files.md): also for a built page that another session is editing now
+- [control-tower, lesson 68](../control-tower/references/batches.md#lesson-68): the old branch is a batch of
+  several pull requests. Build it again from its members.
+- [control-tower, lesson 70](../control-tower/references/ci.md#lesson-70): no CI run starts while there is a
+  conflict, so push the settled merge before your long local tests end.
 
-[references/generated-files.md](references/generated-files.md): generated output in a conflict, and
-editing a built deliverable beside a live session.
-
-[references/recipe-detail.md](references/recipe-detail.md): when you cannot tell whether a local
-commit is redundant, when a count is in dispute, or when the real problem is a neighbour of this one
-(work that missed a squash merge, a stale batch, a queue where branches are only `BEHIND`).
+Also covers: gha-pr-merge-ref-shows-upstream-changes, merge-conflict-generated-files,
+parallel-session-coedit-via-source-mtime-and-idempotent-rebuild,
+session-handoff-number-collision-with-unmerged-sibling, synthetic-id-collision-rebase.
