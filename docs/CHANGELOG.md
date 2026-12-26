@@ -2,6 +2,14 @@
 
 ## Version history
 
+- **v2.8.0** (2026-12-26) — **Seven pages about git and pull requests become three.** Each of the three starts with a question: will this branch undo newer work on `main`; how do I bring `main` in; did it merge, and may I delete the branch? 26 skills become 22. No hook or program changed.
+
+  - *Four names stop working when you type them.* `verify-a-squash-merge-by-content-not-lineage` is now part of `check-a-stale-branch-is-not-undoing-newer-main-work`, `synthetic-id-collision-rebase` of `pr-conflict-from-mid-flight-merges`, and `gh-pr-merge-worktree-checkout-trap` and `prep-pr-close-keyword-auto-closes-issue` of `stacked-pr-base-branch-deletion-auto-closes-dependent`. [MOVED.md](MOVED.md) and the symptom page lead to the right heading, also from the older names that pointed to them. The full old wording is at tag v2.6.0.
+  - *Shorter:* 173,138 bytes with their references become 64,779. The warnings about losing or undoing work, closing a pull request or an issue, and deleting files that are in no commit stay, each with its reason.
+  - *New warning:* since version 2.99.0, `gh pr merge --delete-branch` removes another worktree that holds the branch, together with ignored files such as `.env`. It also deletes the remote branch without looking for pull requests that are based on it. Read in the source of `gh` 2.102.0.
+  - *Changed advice:* on a conflict, merge `main` in. Rebasing is the exception, because it needs a forced push, and that can delete what somebody else pushed. In one test with a stacked branch, the merge was clean where the rebase conflicted; in another, both conflicted.
+  - *Corrected:* two files with one number merge without any conflict, and separate worktrees do not prevent that. Whether a pull request can be reopened after its base branch was deleted is not known; the page said "cannot". GitHub's documentation says that it moves such pull requests by itself, but two were closed, so move them first.
+  - *The overnight skill* gives the same advice now: move the upper pull request to `main` before the lower branch goes, and merge without `--delete-branch`.
 - **v2.7.0** (2026-12-26) — **The overnight skill lives here now.** `overnight-multi-issue-implementation` takes a group of related issues to reviewed pull requests by morning. It was the last skill left in the overnight-workflows repository, on the same subject as this one, so that repository is archived. 25 skills become 26. No hook or program changed.
 
   - *If you installed it from there:* install this plugin instead, then `/plugin uninstall overnight-multi-issue-implementation@wan-huiyan-overnight-workflows`.
