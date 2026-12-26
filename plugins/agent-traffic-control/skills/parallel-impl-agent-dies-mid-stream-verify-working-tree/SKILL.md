@@ -4,8 +4,8 @@ listing_tier: short
 description: |
   Use when a subagent, fan-out or workflow run stalled, hit a rate limit, came back empty or says completed: find what it really left (edits, commits, files, pull request, review) before you rerun, finish or merge. Also when a reviewer's blocking finding cites lines you don't know.
 author: Claude Code
-version: 1.4.0
-date: 2026-12-24
+version: 2.0.0
+date: 2026-12-26
 symptom_area: sub
 symptom: "`API Error: Response stalled mid-stream`, or an agent marked completed whose file is untouched."
 first_step: "Check that it has stopped, then `git status` and a search for each expected change, before committing anything."

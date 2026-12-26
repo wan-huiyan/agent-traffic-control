@@ -2,6 +2,11 @@
 
 ## Version history
 
+- **v2.6.0** (2026-12-26) — **One page now answers "the helper stopped, or says it is done: what is really there?"** Four pages answered it, each for one kind of result, and told the same stories. 28 skills become 25. No hook or program changed.
+
+  - *Three names stop working when you type them:* `parallel-subagent-fanout-rate-limit-recover-from-disk`, `subagent-reports-complete-but-pr-unmerged` and `code-review-subagent-fabricates-specifics-to-inflate-severity`. All three are now part of `parallel-impl-agent-dies-mid-stream-verify-working-tree`. [MOVED.md](MOVED.md) and the symptom page lead to the right heading, also from the older names that pointed to them. The full old wording is at tag v2.3.1.
+  - *The page* starts with one table: unsaved edits, commits, files, a pull request, a message or review, a workflow run; how to find out what is there, and what to do then. The four pages were 58,024 bytes with their references and are now 20,897. The warnings about losing work, doing it twice and damaging production stay.
+  - *Corrected in the move:* check that a helper has stopped before you take over any of its work, not only its merge. One page said never to resume a workflow run and another said when to; now there is one rule: only when the failure was at the end. "At most 5 at a time" is what worked on one account, not a published limit. The check for missing files now works for files that are not JSON.
 - **v2.5.0** (2026-12-26) — **Two parts that did not earn their place are retired: the `research-lanes` plugin and the context-routing experiment.** Both are in `archive/`, still readable. No hook changed.
 
   - *`research-lanes`*, the optional second plugin with `research-lane-coordinator` and `learning-loop`, is no longer in the marketplace. It was mostly general advice. **If you installed it,** it gets no more updates, and it stops loading once Claude Code refreshes this marketplace. `/plugin` then says that it was removed from the marketplace. To take your copy away: `/plugin uninstall research-lanes@wan-huiyan-agent-traffic-control`. To go on using the two skills, copy both folders from `archive/research-lanes/skills/`, side by side, into your own skills folder (`~/.claude/skills/`).
