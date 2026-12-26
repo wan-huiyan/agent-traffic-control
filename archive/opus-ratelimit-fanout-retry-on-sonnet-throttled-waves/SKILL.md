@@ -18,7 +18,7 @@ symptom_area: wf
 symptom: "A fan-out mostly dies with \"Server is temporarily limiting requests (not your usage limit)\"."
 first_step: "Run the missing ones again in small waves, on a smaller model if it is enough for the task."
 ---
-> **Retired on 2026-12-24 (version 2.0.0):** model capacity behaviour changes, and the separate-pool claim was never shown. The part worth keeping is in [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md). The plugin no longer installs this page.
+> **Retired on 2026-12-24 (version 2.0.0):** model capacity behaviour changes, and the separate-pool claim was never shown. The part worth keeping is in [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/SKILL.md#before-you-run-anything-again). The plugin no longer installs this page.
 
 # Opus rate-limit on a fan-out → retry on Sonnet, throttled into waves
 

@@ -19,7 +19,7 @@ symptom_area: sub
 symptom: "A review agent comes back blocked because it has no shell, or it reviewed `main` instead of the pull request."
 first_step: "Make the diff and a checkout yourself and hand the agent the files."
 ---
-> **Retired on 2026-12-24 (version 2.0.0):** it is about one agent type's tool list, which changes between releases. The part worth keeping is in [`code-review-subagent-fabricates-specifics-to-inflate-severity`](../../plugins/agent-traffic-control/skills/code-review-subagent-fabricates-specifics-to-inflate-severity/SKILL.md). The plugin no longer installs this page.
+> **Retired on 2026-12-24 (version 2.0.0):** it is about one agent type's tool list, which changes between releases. The part worth keeping is in [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/SKILL.md#give-a-checker-the-full-source-and-the-diff). The plugin no longer installs this page.
 
 # Code-reviewer subagents have no Bash — blocked when told to `gh pr diff`
 

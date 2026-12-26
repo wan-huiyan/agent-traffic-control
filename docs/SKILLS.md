@@ -1,9 +1,9 @@
 # All skills
 
-All 28 skills in the `agent-traffic-control` plugin, grouped by the moment they belong to. To search by
+All 25 skills in the `agent-traffic-control` plugin, grouped by the moment they belong to. To search by
 error message or by what you see on screen, use
-[the symptom page](../plugins/agent-traffic-control/skills/find-by-symptom/SYMPTOMS.md) instead. 21 are listed for Claude and
-7 are hidden; a hidden skill is reached by opening its file.
+[the symptom page](../plugins/agent-traffic-control/skills/find-by-symptom/SYMPTOMS.md) instead. 19 are listed for Claude and
+6 are hidden; a hidden skill is reached by opening its file.
 
 Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old one went.
 
@@ -45,10 +45,8 @@ Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old o
 
 | Skill | Role |
 |---|---|
-| [**subagent-reports-complete-but-pr-unmerged**](../plugins/agent-traffic-control/skills/subagent-reports-complete-but-pr-unmerged/) | Subagent's "✅ done" doesn't mean the PR landed — verify merge state, not report state. |
 | [**owner-judges-two-versions-blind**](../plugins/agent-traffic-control/skills/owner-judges-two-versions-blind/) | Somebody will compare two versions without knowing which is which, while several sessions write to them all day. Agree the size first, lock the rules before any result, and give every session the list of what nobody may say. |
-| [**parallel-impl-agent-dies-mid-stream-verify-working-tree**](../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/) | A dispatched parallel impl subagent can die leaving ZERO output while the harness still reports "completed" — verify the working tree, don't trust the status. |
-| [**code-review-subagent-fabricates-specifics-to-inflate-severity**](../plugins/agent-traffic-control/skills/code-review-subagent-fabricates-specifics-to-inflate-severity/) | A review subagent reports a HIGH/BLOCKING finding citing specific evidence (line numbers, call counts) that doesn't exist — verify the cited specifics before gating a merge; demote on fabrication. |
+| [**parallel-impl-agent-dies-mid-stream-verify-working-tree**](../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/) | A subagent or workflow run stopped, or says it is done: one table for finding what it really left (edits, commits, files, a pull request, a review), and the checks before you rerun, finish or merge it. *Merged from four skills on 2026-12-26.* |
 | [**design-subagent-with-plan-schema-executes-and-deploys-live-infra**](../plugins/agent-traffic-control/skills/design-subagent-with-plan-schema-executes-and-deploys-live-infra/) | A "design/judge" subagent handed a plan schema can execute it and deploy live infrastructure — constrain it to proposing. |
 | [**prove-test-failures-pre-existing-via-clean-worktree**](../plugins/agent-traffic-control/skills/prove-test-failures-pre-existing-via-clean-worktree/) | Before panic-debugging (or waving off) test failures in files your diff never touched, prove they're pre-existing by replaying against a clean worktree. |
 
@@ -67,7 +65,6 @@ Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old o
 | Skill | Role |
 |---|---|
 | [**control-tower**](../plugins/agent-traffic-control/skills/control-tower/) | The coordinator's playbook for one session that runs the pull request queue, a serial shared test machine, a shared laptop and many peer agents: batch small pull requests, drop duplicate test jobs, probe candidates against current main, stack batches one deep, take a census when a batch is built and refresh it at the flip, copy results off self-deleting cloud machines as they land, take turns on the laptop in writing, and end each turn with a status tally. It opens with one command, `wake_check.py`, that answers the wake-up checks a program can answer, then what to do for each ACT, the checks that need judgement, and a map of the lessons. |
-| [**parallel-subagent-fanout-rate-limit-recover-from-disk**](../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/) | Large parallel subagent fan-outs hit a server-side rate limit AND the return status lies about what got written — recover the produced files from disk. |
 | [**poll-loop-treats-an-unreadable-status-as-finished**](../plugins/agent-traffic-control/skills/poll-loop-treats-an-unreadable-status-as-finished/) | A watch loop on a long-running remote job decides "finished" by taking one field out of the status reply and testing that it is not empty — so an error line, a truncated reply, or the first reading after the machine slept passes the test and a still-running job is reported terminal. Parse a completion fact from a closed set, keep UNKNOWN as its own state, and re-read the job itself before acting on the verdict. |
 
 ## When NOT to reach for this toolkit

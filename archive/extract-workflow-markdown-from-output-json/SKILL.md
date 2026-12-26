@@ -18,7 +18,7 @@ symptom_area: wf
 symptom: "A workflow returned a long document that is cut off and escaped in the notification."
 first_step: "Read the `.output` file it names and write the field out with a JSON parser."
 ---
-> **Retired on 2026-12-24 (version 2.0.0):** parsing the JSON needs no skill of its own. The part worth keeping is in [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md). The plugin no longer installs this page.
+> **Retired on 2026-12-24 (version 2.0.0):** parsing the JSON needs no skill of its own. The part worth keeping is in [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/references/workflow-failures.md#a-run-that-looks-finished-and-is-not). The plugin no longer installs this page.
 
 # Persist a Workflow's large markdown field by parsing its output JSON — never retype it
 

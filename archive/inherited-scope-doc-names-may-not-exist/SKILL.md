@@ -12,7 +12,7 @@ symptom_area: claim
 symptom: "A plan from an earlier session names datasets, tables or columns for a long batch run."
 first_step: "Check each name exists before starting the run."
 ---
-> **Retired on 2026-12-24 (version 2.0.0):** it is database schema checking. The part worth keeping is in [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md). The plugin no longer installs this page.
+> **Retired on 2026-12-24 (version 2.0.0):** it is database schema checking. The part worth keeping is in [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/references/workflow-failures.md#before-a-long-fan-out). The plugin no longer installs this page.
 
 # Pre-Dispatch Schema Probe
 

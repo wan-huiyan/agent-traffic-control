@@ -1,48 +1,47 @@
 # Agents that froze, and wake up beside their replacements
 
-Short version in [../SKILL.md](../SKILL.md). Use when two or more agents froze together (billing,
-network, an MCP server, a hook) and the cause is now fixed.
+Short version in [../SKILL.md](../SKILL.md). For agents that froze together (billing, credit, network, an
+MCP server, a hook) when the cause is fixed.
 
-## Why replacements collide
+A frozen agent goes on from the tool call it stopped at. With a replacement running, both work on one
+branch: force pushes back and forth, two "no issues found" reviews, a second pull request. In one run all
+three originals woke up about two hours later. Two saw that the work was merged and stopped. The third
+created the deleted remote branch again and opened a duplicate pull request before it checked.
 
-A frozen agent continues from the tool call it stopped at. If you started a replacement meanwhile,
-both work on one branch: force pushes back and forth, two "no issues found" review comments, or a
-second pull request. In one run of three agents all three originals woke up about two hours later:
+## Is it alive?
 
-| The original woke up | It did | Left behind |
-|---|---|---|
-| in the middle of the work | saw the merged PR and stopped | nothing |
-| before any change | compared with `origin/main`, found no difference, stopped | nothing |
-| after the push, before opening the PR | recreated the deleted remote branch and opened a duplicate PR before checking | one PR and one branch to clean up |
+```bash
+# macOS. On Linux use stat -L -c with the format %y %s
+stat -L -f "%Sm  %z bytes" "<the agent's output file>"
+```
 
-## What the worktree tells you
+Changed in the last 2 minutes: alive, wait. No change for more than 5 minutes: probably stalled, unless
+its last call is a long command such as a test run. A row of `completed` notices is no progress: a
+finished agent can keep sending them. Unmerged `UU` files are a normal step of a rebase, not a stall.
 
-| State | The agent had | Do |
-|---|---|---|
-| clean, no commits, no remote branch | only started reading | start again |
-| changed files, no commits | been half way | give the replacement the exact state |
-| committed, not pushed | finished the code | "push and open the PR" |
-| pushed, no PR | pushed | "open the PR" |
-| PR open | finished | do not relaunch; check it yourself |
-| PR merged | finished everything | do not relaunch |
+## What it had reached
 
-A run of `completed` notices is not progress: a finished agent can keep sending them. Unmerged `UU`
-files are a normal step of a rebase, not a stall.
+Read the remote, the pull request and the folder with the commands under "Commits" in the skill.
 
-## The brief for a replacement
+| State | Do |
+|---|---|
+| clean, no commits, no remote branch | start again |
+| changed files, no commits | give the replacement the exact state |
+| committed, not pushed | "push and open the pull request" |
+| pushed, no pull request | "open the pull request" |
+| pull request open | do not start another; check it yourself |
+| merged | nothing to redo |
 
-Stop the original first if your tools can (stop the task by its id), so that it cannot wake up.
+## The replacement
 
-1. State the measured state: "1 commit, pushed, no PR", not "the agent stalled".
-2. Tell it to check that state again before it does anything.
-3. Tell it what to do if the work is already done: stop, or named follow-up work.
-4. No force push if the branch has a PR. If the original may still hold the branch, use a new one,
-   `resume/<original-branch>`.
+Stop the original first, by its task id, so that it cannot wake up. With one or two simple steps left, do
+them yourself. Otherwise the brief says:
 
-With one or two simple steps left (merge a green PR, check a deploy), do them yourself.
+1. The measured state: "1 commit, pushed, no pull request", not "the agent stalled".
+2. Check that state again before doing anything. If the work is already done, stop.
+3. No force push if the branch has a pull request. If the original may still hold the branch, use a new
+   one, `resume/<original-branch>`.
 
-## Afterwards
-
-Look for late duplicates for a few hours: open PRs with the title or branch of one that has merged.
-Read the duplicate's diff, then close it with a link to the merged PR. Delete its branch only after
-checking that nothing in it is missing from `main`.
+For a few hours afterwards, look for open pull requests with the title or branch of a merged one. Read the
+diff, then close the duplicate with a link to the merged one. Delete its branch only after checking that
+nothing in it is missing from `main`.

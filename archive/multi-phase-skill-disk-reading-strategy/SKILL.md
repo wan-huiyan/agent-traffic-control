@@ -18,7 +18,7 @@ symptom_area: wf
 symptom: "The last agent of a long multi-phase skill fails to launch or returns nothing useful."
 first_step: "Have late agents read earlier output from files instead of receiving it in the prompt."
 ---
-> **Retired on 2026-12-24 (version 2.0.0):** it is advice for people writing skills. The part worth keeping is in [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md). The plugin no longer installs this page.
+> **Retired on 2026-12-24 (version 2.0.0):** it is advice for people writing skills. The part worth keeping is in [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/references/workflow-failures.md#a-run-that-looks-finished-and-is-not). The plugin no longer installs this page.
 
 # Multi-Phase Skill: Disk-Reading Strategy for Late-Pipeline Subagents
 

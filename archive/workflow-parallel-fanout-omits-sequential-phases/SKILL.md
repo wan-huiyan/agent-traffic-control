@@ -24,7 +24,7 @@ symptom_area: wf
 symptom: "You asked for a debate and the run shows only review, verify and judge."
 first_step: "Feed one round's output into the next, or run the skill without workflow framing."
 ---
-> **Retired on 2026-12-24 (version 2.0.0):** workflow scripts can wait for a round and feed it into the next; its first wording said otherwise. The part worth keeping is in [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md). The plugin no longer installs this page.
+> **Retired on 2026-12-24 (version 2.0.0):** workflow scripts can wait for a round and feed it into the next; its first wording said otherwise. The part worth keeping is in [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/references/workflow-failures.md#a-run-that-looks-finished-and-is-not). The plugin no longer installs this page.
 
 # Running a sequential multi-agent process as a Workflow silently drops its sequential phases
 

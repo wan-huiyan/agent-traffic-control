@@ -23,7 +23,7 @@ symptom_area: other
 symptom: "You are about to repeat \"nothing does X\" from somebody's summary."
 first_step: "Read the original sentence; two people quoting one source are one witness."
 ---
-> **Retired on 2026-12-24 (version 2.0.0):** it is fact-checking discipline, not session traffic. The part worth keeping is in [`code-review-subagent-fabricates-specifics-to-inflate-severity`](../../plugins/agent-traffic-control/skills/code-review-subagent-fabricates-specifics-to-inflate-severity/SKILL.md). The plugin no longer installs this page.
+> **Retired on 2026-12-24 (version 2.0.0):** it is fact-checking discipline, not session traffic. The part worth keeping is in [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/SKILL.md#two-sessions-that-repeat-one-summary-are-one-witness). The plugin no longer installs this page.
 
 # A Relayed Claim Widens, and Two Relays Are One Witness
 
@@ -160,6 +160,6 @@ earlier writing.
   invented rather than a claim that widened in transit, settled by asking for the
   source page.
 - **Sister skill**:
-  [`factcheck-subagent-needs-complete-sources`](../../plugins/agent-traffic-control/skills/code-review-subagent-fabricates-specifics-to-inflate-severity/SKILL.md)
+  [`factcheck-subagent-needs-complete-sources`](../../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/SKILL.md)
   — a verifier given complete originals is what catches the figure-shaped half of
   this; the negative-universal half has to be asked for explicitly.
