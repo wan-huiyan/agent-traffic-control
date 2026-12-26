@@ -354,7 +354,7 @@ def test_a_file_that_a_filter_encrypts_is_not_stored_as_plain_text(repo):
     assert repo.git("cat-file", "-t", oid, may_fail=True) == ""
 
 
-def test_the_same_edits_again_make_no_second_copy(repo, monkeypatch):
+def test_the_same_edits_again_make_no_second_copy(repo):
     repo.write("a.txt", "edited\n")
     first = repo.hook("git reset --hard")[0]
     again = repo.hook("git stash")[0]
@@ -367,8 +367,10 @@ def test_the_same_edits_again_make_no_second_copy(repo, monkeypatch):
     repo.hook("git reset --hard")
     assert len(repo.refs()) == 2
     # one that is older than a day would be deleted sooner than the message suggests
-    now = time.time()
-    monkeypatch.setattr(time, "time", lambda: now + 90000)
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(time.time() - 90000))
+    for ref in repo.refs():                         # the same copies, under names from yesterday
+        repo.git("update-ref", ref.replace(ref.split("/")[3][:16], stamp), ref)
+        repo.git("update-ref", "-d", ref)
     said = repo.hook("git reset --hard")[0]
     assert "earlier copy" not in said and len(repo.refs()) == 3
 

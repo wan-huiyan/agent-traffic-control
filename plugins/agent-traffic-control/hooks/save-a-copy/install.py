@@ -52,7 +52,7 @@ OURS = re.compile(r"save_a_copy\.py(?![\w.])")
 def command(deployed):
     """The settings entry's command line: input to sh, and to Python only if it names git."""
     at = shlex.quote(str(deployed))
-    return ('in=$(cat); case $in in *git*|*"gh pr checkout"*) if [ -f %s ]; then printf %%s "$in" | %s %s; '
+    return ('in=$(cat); case $in in *git*|*"pr checkout"*) if [ -f %s ]; then printf %%s "$in" | %s %s; '
             'else echo "save-a-copy: its program is missing, no copies are made" >&2; exit 1; fi;; esac'
             % (at, INTERPRETER, at))
 
