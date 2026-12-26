@@ -2,6 +2,7 @@
 
 ## Version history
 
+- **v2.1.0** (2026-12-25) — **A coordinator now asks every few hours what the bottleneck is, from numbers, and has to act on the answer.** New lesson 77 in `control-tower`, linked from the short list that is read on every wake-up. It came from an owner's question, "are the machines fully used?", that nobody could answer from what was on screen: a warning had shown one moment and no cause, so it was ignored. The lesson says what to measure, that free places have a cause, that an unreadable source is UNKNOWN and not fine, and that the third time the same bottleneck comes up it becomes a hook, a queue-tool change or a lesson. The `research-lanes` plugin only gets the new number.
 - **v2.0.1** (2026-12-24) — **Notes no longer break commands pasted into zsh, the Mac's default shell.** Typed or pasted there, `#` does not start a comment, so a note at the end of a command line became part of the command. 235 notes moved off the end of a command line. 63 that already had their own line were reworded, because zsh trips over quotes, brackets and semicolons there too. A test keeps it so. zsh still prints `command not found: #` for a note on its own line; to stop that, put `setopt interactivecomments` in `~/.zshrc`. The test also rejects a note where that failed line would matter: before a command that prints `$?`, inside `case`, in a chain, or with a `!`, which zsh replaces with an earlier command.
 
   Two cases were worse than an error message:
