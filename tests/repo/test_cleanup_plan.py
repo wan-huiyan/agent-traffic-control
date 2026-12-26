@@ -715,7 +715,7 @@ MUTATIONS = [
     ("return any(n in self.a.keep for n in names)", "return False", "names_to_keep"),
     ('return [line for line in out.split("\\n") if line]', "return out.splitlines()", "odd_branch_names"),
     ("if verdict == SAFE and twins:", "if False:", "names_that_differ"),
-    ('| set(self.used_by)}', "}", "names_that_differ"),
+    ("(*self.heads, *self.used_by)", "self.heads", "names_that_differ"),
     ('update-ref \\"$keep/commits/$sha\\" \\"$sha\\"\\n"', 'rev-parse -q HEAD >/dev/null\\n"', "names_that_differ"),
     ('            return KEEP, "the trunk"\n        if name == self.default:\n            return KEEP, "the remote\'s default branch"\n'
      "        if self.live is None:", '            return KEEP, "the trunk"\n        if self.live is None:', "the_remotes_default"),

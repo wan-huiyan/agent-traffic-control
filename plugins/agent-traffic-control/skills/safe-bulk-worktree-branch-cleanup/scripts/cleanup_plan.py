@@ -508,7 +508,7 @@ class Plan:
                 verdict, why = judge(name)
             except Unread as e:
                 return CANNOT, str(e)
-            twins = [n for n in self.names[kind] if n != name and fold(n) == fold(name)]
+            twins = self.names[kind][fold(name)] - {name}
             if verdict == SAFE and twins:
                 return ASK, "another branch differs only in capitals: %s. On a disk that ignores them, deleting one can " \
                             "delete the other. Apart from that: %s" % (few(twins), why)
@@ -546,7 +546,10 @@ class Plan:
 
         def remote_title(name):
             return "%s/%s [%s]" % (self.a.remote, shown(name), sha(name)[:12])
-        self.names = {"remote": set(self.live or {}) | set(self.tracking), "local": set(self.heads) | set(self.used_by)}
+        self.names = {"remote": {}, "local": {}}  # which names are one file on a disk that ignores capitals
+        for kind, name in [("remote", n) for n in (*(self.live or {}), *self.tracking)] + [
+                ("local", n) for n in (*self.heads, *self.used_by)]:
+            self.names[kind].setdefault(fold(name), set()).add(name)
         live = sorted(self.live if self.live is not None else self.tracking)
         self.each("remote", live, self.remote_branch, remote_title)
         gone = sorted(set(self.tracking) - set(live) - self.not_branches)
