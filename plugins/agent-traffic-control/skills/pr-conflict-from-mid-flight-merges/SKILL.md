@@ -67,7 +67,7 @@ Before you push:
 
 ```bash
 # no output: no conflict marker is left
-git grep -nE '^(<<<<<<<|>>>>>>>)' -- :/
+git grep -nIE '^(<<<<<<<|>>>>>>>)' -- :/
 # only files that you meant to change
 git diff --stat origin/main...HEAD
 git push origin <your-branch>

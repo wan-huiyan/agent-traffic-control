@@ -1,13 +1,20 @@
-# Agent Traffic Control
+<h1 align="center"><img src="docs/readme/banner.svg" width="100%" alt="Agent Traffic Control"/></h1>
 
-For people who run several [Claude Code](https://claude.com/claude-code) sessions or agents on one
-repository. It helps stop them colliding: two test runs at once, a push on work nobody reviewed, two
-sessions taking one issue, work lost in a squash merge. It is two hooks you can install and 21 skills
-written from failures met while doing this.
+<p align="center">
+  <img src="docs/readme/how-it-works.svg" width="720" alt="A small film. Two robots, one in a scarf and one in a beanie, stand for two Claude sessions on one project. Both run for issue 7. A penguin with headphones and a flag, the traffic controller, lets the one in the scarf have it: Claimed, go ahead. The other hears: Stop, number 7 is taken. Then their test runs go one after the other. Last, after a crash, a box of work nobody checked waits while the penguin asks you: push it anyway? You choose yes or not yet."/>
+  <br/><sub>A drawn story of three real parts: the issue claim, then the two hooks. Their real output is below.</sub>
+</p>
 
-[![license](https://img.shields.io/github/license/wan-huiyan/agent-traffic-control)](LICENSE)
-[![last commit](https://img.shields.io/github/last-commit/wan-huiyan/agent-traffic-control)](https://github.com/wan-huiyan/agent-traffic-control/commits)
-[![Claude Code](https://img.shields.io/badge/Claude_Code-plugin-orange)](https://claude.com/claude-code)
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/wan-huiyan/agent-traffic-control" alt="license"/></a>
+  <a href="https://github.com/wan-huiyan/agent-traffic-control/commits"><img src="https://img.shields.io/github/last-commit/wan-huiyan/agent-traffic-control" alt="last commit"/></a>
+  <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/Claude_Code-plugin-orange" alt="Claude Code plugin"/></a>
+</p>
+
+> **Run several [Claude Code](https://claude.com/claude-code) sessions on one repository without them colliding:** two test runs at once, a push on
+> work nobody reviewed, two sessions taking one issue, work lost in a squash merge.
+
+It is two hooks you can install and 22 skills written from failures met while doing this.
 
 ## See it work: two sessions, one issue
 
@@ -39,6 +46,8 @@ of one run. The other session and the interrupted session in it are toys made fo
 Claude Code's own [worktrees](https://code.claude.com/docs/en/worktrees.md) keep sessions' files apart.
 This is about what is left over: the shared machine, the pull request queue, and what agents report.
 If you only ever run one session, you will get little from it.
+
+<img src="docs/readme/paper-plane.svg" width="100%" alt=""/>
 
 ## Hook 1: `leg-guard`, one heavy test run at a time
 
@@ -105,6 +114,8 @@ python3 ~/.claude/tools/resume-gate/install.py
 Commits are not gated. The condition for `git -C <path> push` has not been confirmed to fire.
 More, including how to uninstall: [resume-gate](plugins/agent-traffic-control/hooks/resume-gate/README.md).
 
+<img src="docs/readme/paper-plane.svg" width="100%" alt=""/>
+
 ## The skills
 
 ```bash
@@ -119,7 +130,7 @@ The plugin does **not** install the hooks; they run only if you install them as 
 
 **Check that the installed copy is the latest.** A marketplace added from a personal GitHub repo, like this one, does not update by default, so an install can sit months behind while new lessons land here. Compare `claude plugin details agent-traffic-control | head -1` with the `version` in [`plugin.json`](plugins/agent-traffic-control/.claude-plugin/plugin.json). If it is behind, run `claude plugin marketplace update wan-huiyan-agent-traffic-control` and then `claude plugin update agent-traffic-control@wan-huiyan-agent-traffic-control`. To keep it current, run `/plugin`, open the Marketplaces tab, select this marketplace and switch auto-update on (an administrator can set `"autoUpdate": true` on its `extraKnownMarketplaces` entry in managed settings).
 
-Of the skills, 18 are listed for Claude, so it can pick them up by itself. The other 3 are hidden to
+Of the skills, 19 are listed for Claude, so it can pick them up by itself. The other 3 are hidden to
 keep the skill list short. One page, which you can search by error message or by what you see, leads to
 the hidden ones and to single parts of the longer ones:
 **[What are you seeing?](plugins/agent-traffic-control/skills/find-by-symptom/SYMPTOMS.md)**.
@@ -135,6 +146,7 @@ been retired to `archive/` as well.
 |---|---|
 | `find-by-symptom` | something odd happened and no name below fits |
 | `control-tower` | one session runs the pull request queue and shared machines for the others |
+| `overnight-multi-issue-implementation` | a group of issues should become reviewed pull requests while you sleep |
 | `gh-issue-claim-coordination` | another session might take the same issue |
 | `pre-dispatch-agent-isolation-parameter-not-prompt` | you are about to send agents that will commit |
 | `design-subagent-with-plan-schema-executes-and-deploys-live-infra` | an agent with cloud access is asked only to decide |
@@ -159,6 +171,8 @@ answers marked without saying which was which. Out of 20: Opus 5.6 scored 20.0 w
 Sonnet 5.6 20.0 and 18.5. Shown the output, a current model already reads most of these correctly. The test
 gave them the moment to judge; it does not show whether they would notice it in a real session, and it does
 not test the hooks. [Situations, answers and scores](docs/with-and-without/).
+
+<img src="docs/readme/paper-plane.svg" width="100%" alt=""/>
 
 ## Check it yourself
 
