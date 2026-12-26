@@ -42,8 +42,6 @@ agent-review-panel                                      # wan-huiyan/agent-revie
 claude-plugin-repo-ci-release                           # wan-huiyan/claude-ecosystem-hygiene (public)
 dispatching-parallel-agents                             # wan-huiyan/superpowers (public)
 overnight-insight-discovery                             # wan-huiyan/overnight-workflows (public)
-overnight-multi-issue-implementation                    # wan-huiyan/overnight-workflows (public)
-overnight-review-panel-blocked-reviewer-reads-as-clean  # wan-huiyan/overnight-workflows (public)
 schedule-poll-orchestrator-pattern                      # wan-huiyan/overnight-workflows (public)
 subagent-driven-development                             # wan-huiyan/superpowers (public)
 test-effectiveness-auditor                              # wan-huiyan/test-effectiveness-auditor (public)

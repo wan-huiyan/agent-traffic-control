@@ -149,3 +149,15 @@ it now. The full old wording is at tag v2.3.1, in `plugins/agent-traffic-control
 | `parallel-subagent-fanout-rate-limit-recover-from-disk` | [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/SKILL.md#files-decide-reruns-from-the-disk), and its `references/workflow-failures.md` |
 | `subagent-reports-complete-but-pr-unmerged` | [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/SKILL.md#finish-its-pull-request) |
 | `code-review-subagent-fabricates-specifics-to-inflate-severity` | [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/SKILL.md#is-what-a-checker-says-true) |
+
+## Moved here on 2026-12-26 (version 2.7.0): the overnight skill
+
+It came from the [overnight-workflows](https://github.com/wan-huiyan/overnight-workflows) repository, which is archived.
+Its version there was 1.7.0. The last two names were written for that repository in August 2026 and never released.
+
+| Old name | Now part of |
+|---|---|
+| `overnight-review-panel-blocked-reviewer-reads-as-clean` | [`overnight-multi-issue-implementation`](../plugins/agent-traffic-control/skills/overnight-multi-issue-implementation/references/reviewer-inputs.md) |
+| `subagent-review-tier-calibration-for-overnight-pr-chains` | [`overnight-multi-issue-implementation`](../plugins/agent-traffic-control/skills/overnight-multi-issue-implementation/references/review-tiers.md) |
+| `plant-the-failure-before-you-trust-the-check` | [`overnight-multi-issue-implementation`](../plugins/agent-traffic-control/skills/overnight-multi-issue-implementation/references/make-the-check-fail-first.md) |
+| `cross-lane-audit-quote-verbatim-and-pin-the-commit` | [`overnight-multi-issue-implementation`](../plugins/agent-traffic-control/skills/overnight-multi-issue-implementation/references/two-lanes-that-check-each-other.md) |

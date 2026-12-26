@@ -1,8 +1,8 @@
 # All skills
 
-All 25 skills in the `agent-traffic-control` plugin, grouped by the moment they belong to. To search by
+All 26 skills in the `agent-traffic-control` plugin, grouped by the moment they belong to. To search by
 error message or by what you see on screen, use
-[the symptom page](../plugins/agent-traffic-control/skills/find-by-symptom/SYMPTOMS.md) instead. 19 are listed for Claude and
+[the symptom page](../plugins/agent-traffic-control/skills/find-by-symptom/SYMPTOMS.md) instead. 20 are listed for Claude and
 6 are hidden; a hidden skill is reached by opening its file.
 
 Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old one went.
@@ -65,6 +65,7 @@ Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old o
 | Skill | Role |
 |---|---|
 | [**control-tower**](../plugins/agent-traffic-control/skills/control-tower/) | The coordinator's playbook for one session that runs the pull request queue, a serial shared test machine, a shared laptop and many peer agents: batch small pull requests, drop duplicate test jobs, probe candidates against current main, stack batches one deep, take a census when a batch is built and refresh it at the flip, copy results off self-deleting cloud machines as they land, take turns on the laptop in writing, and end each turn with a status tally. It opens with one command, `wake_check.py`, that answers the wake-up checks a program can answer, then what to do for each ACT, the checks that need judgement, and a map of the lessons. |
+| [**overnight-multi-issue-implementation**](../plugins/agent-traffic-control/skills/overnight-multi-issue-implementation/) | A group of related issues to reviewed pull requests by morning: triage an old backlog first, stack the pull requests, choose a review level for each, never cut a finding short, hand over in the morning. It merges only what you allowed at the start. Its reference pages: what a reviewer must be given, how much review each pull request needs, making a check fail before you trust it, and two lanes that check each other. |
 | [**poll-loop-treats-an-unreadable-status-as-finished**](../plugins/agent-traffic-control/skills/poll-loop-treats-an-unreadable-status-as-finished/) | A watch loop on a long-running remote job decides "finished" by taking one field out of the status reply and testing that it is not empty — so an error line, a truncated reply, or the first reading after the machine slept passes the test and a still-running job is reported terminal. Parse a completion fact from a closed set, keep UNKNOWN as its own state, and re-read the job itself before acting on the verdict. |
 
 ## When NOT to reach for this toolkit
@@ -75,5 +76,4 @@ Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old o
 ## Related
 
 - **[dashboard-audit-toolkit](https://github.com/wan-huiyan/dashboard-audit-toolkit)** — synchronous end-to-end audit for live data dashboards. Pairs naturally with this toolkit when you ship audit fix-bundles via parallel PRs.
-- **[overnight-workflows](https://github.com/wan-huiyan/overnight-workflows)** — autonomous overnight loops for review polishing and insight discovery.
 - **`superpowers`** (Anthropic) — the `dispatching-parallel-agents` skill there pairs naturally with `gh-issue-claim-coordination` here.
