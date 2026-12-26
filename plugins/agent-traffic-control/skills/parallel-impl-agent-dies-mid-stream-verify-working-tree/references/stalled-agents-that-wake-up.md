@@ -25,7 +25,7 @@ Read the remote, the pull request and the folder with the commands under "Commit
 
 | State | Do |
 |---|---|
-| clean, no commits, no remote branch | start again |
+| clean, no commits on any branch or on none, no remote branch | start again |
 | changed files, no commits | give the replacement the exact state |
 | committed, not pushed | "push and open the pull request" |
 | pushed, no pull request | "open the pull request" |

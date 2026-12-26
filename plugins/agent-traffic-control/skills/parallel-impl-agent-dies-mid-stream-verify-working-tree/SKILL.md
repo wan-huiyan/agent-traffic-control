@@ -24,7 +24,8 @@ up, and one that says completed can leave a loop behind that still pushes or mer
 branch overwrite each other, open a second pull request, or release twice.
 
 - Look at your list of running agents and background tasks. If the helper, or anything it started, is
-  there, wait for it or stop it by its task id. If you cannot tell, ask the helper.
+  there, wait for it or stop it by its task id. If you cannot tell, ask the helper, unless it froze: a
+  message can wake it, so stop it by its task id first.
 - Did several freeze together (billing, network, an MCP server)? Read
   [stalled-agents-that-wake-up.md](references/stalled-agents-that-wake-up.md) before you start replacements.
 
@@ -32,10 +33,10 @@ branch overwrite each other, open a second pull request, or release twice.
 
 | It was making | Find out | Then |
 |---|---|---|
-| unsaved edits | `git status --short`, and search each file for every expected change. `git diff` alone misses new, staged and committed work | None there: [send one message](#one-message-to-a-helper-that-stopped-early), else do it yourself. More lines gone than planned: [replace-edit-deleted-blocks.md](references/replace-edit-deleted-blocks.md) |
-| commits | the remote, then unpushed commits, then the folder: [commands](#commits-look-at-the-remote-too) | Send out only the missing steps, and say what is already committed |
+| unsaved edits | In its folder: `git status --short`, search each file for every expected change, and compare the deletions in `git diff --stat <commit before it ran>` with the plan. Plain `git diff` misses new, staged and committed work | None there: [send one message](#one-message-to-a-helper-that-stopped-early), else do it yourself. More lines gone than planned: [replace-edit-deleted-blocks.md](references/replace-edit-deleted-blocks.md) |
+| commits | the remote, then unpushed commits, then the folder: [commands](#commits-look-at-the-remote-too) | Send out only the missing steps, and say what is already committed. Not with `resumeFromRunId`: it runs everything after the failed step again |
 | files | which expected files are missing, empty or broken: [commands](#files-decide-reruns-from-the-disk) | Rerun only those |
-| a pull request | `gh pr view <n> --json state,mergedAt,mergeable,statusCheckRollup` | Still open: [finish it](#finish-its-pull-request) |
+| a pull request | `gh pr view <n> --json state,mergedAt,mergeable,statusCheckRollup` | Still open: [finish it](#finish-its-pull-request). CLOSED without `mergedAt`: not landed; find out who closed it and why before you redo it |
 | a message or a review | the partial `<result>` in the failure notice, then its transcript | [Send one message](#one-message-to-a-helper-that-stopped-early); then [check its details](#check-the-details-of-a-blocking-finding) |
 | a workflow result | `journal.jsonl` in the run's `Transcript dir:` | [workflow-failures.md](references/workflow-failures.md) |
 
@@ -53,11 +54,13 @@ git log --oneline origin/main..origin/<branch>
 gh pr list --head <branch> --state all
 # committed here, never pushed
 git log --oneline <branch> --not --remotes=origin
-git -C "<its folder>" status --short
+# what its folder holds, also on no branch or on a branch with another name
+git -C "<its folder>" status -sb
+git -C "<its folder>" log --oneline HEAD --not --remotes=origin
 ```
 
 If `origin/<branch>` does not exist, it was never pushed, or it was deleted after a merge. The pull request
-list says which.
+list says which. If its folder is on a branch with another name, ask again with that name.
 
 ### Files: decide reruns from the disk
 
@@ -136,7 +139,8 @@ Open every cited line, name and count in the commit that was reviewed. One findi
 because of calls at three line numbers, and those lines held unrelated code. Zero search hits prove
 nothing until the search covers both quote styles and calls split over lines.
 
-- Details wrong, point right: lower the severity, and fix it if it is worth it. Say so in the pull request.
+- Details wrong, point right: lower the severity if it rested on those details. A real bug with one wrong
+  line number stays as serious as it was. Say in the pull request what you changed.
 - Details right: fix those cases, and claim no more than you found. Both wrong: drop it.
 
 ### Give a checker the full source and the diff

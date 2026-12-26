@@ -1,7 +1,7 @@
 # A replace edit that deleted neighbouring blocks
 
-Short version in [../SKILL.md](../SKILL.md). For an agent's edit to a large file with similar blocks
-(views, handlers, routes, test classes, config) when far more lines are gone than planned.
+Short version in [../SKILL.md](../SKILL.md). Use after any agent edit to a large file with similar blocks
+(views, handlers, routes, test classes, config), and always when more lines are gone than planned.
 
 The text that the agent matched began in one block and ended at a near-identical line in another, so the
 replace removed everything in between. The edit tool reports success, the agent's report is true for the
