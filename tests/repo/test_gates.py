@@ -38,25 +38,46 @@ class Gates(unittest.TestCase):
         with open(path, "w") as fh:
             json.dump(data, fh)
 
+    def add_second_plugin(self):
+        """A small, valid second plugin. The repository ships one; the gates must hold for two."""
+        with open(os.path.join(self.root, "VERSION")) as fh:
+            version = fh.read().strip()
+        home = os.path.join(self.root, "plugins", "second-plugin")
+        os.makedirs(os.path.join(home, ".claude-plugin"))
+        os.makedirs(os.path.join(home, "skills", "small-example"))
+        with open(os.path.join(home, ".claude-plugin", "plugin.json"), "w") as fh:
+            json.dump({"name": "second-plugin", "version": version}, fh)
+        with open(os.path.join(home, "skills", "small-example", "SKILL.md"), "w") as fh:
+            fh.write("---\nname: small-example\ndescription: An example.\n---\n# Example\n")
+        self.edit_json(".claude-plugin/marketplace.json", lambda market: market["plugins"].append(
+            {"name": "second-plugin", "source": "./plugins/second-plugin", "version": version}))
+
     def test_the_untouched_copy_passes(self):
         for script in (".github/scripts/validate_plugins.py", "scripts/check_skill_routes.py"):
             code, out = self.run_gate(script)
             self.assertEqual(code, 0, out)
 
     def test_a_second_plugin_cannot_drift_from_VERSION(self):
+        self.add_second_plugin()
+        code, out = self.run_gate(".github/scripts/validate_plugins.py")
+        self.assertEqual(code, 0, out)
+
         def bump(market):
             for p in market["plugins"]:
-                if p["name"] == "research-lanes":
+                if p["name"] == "second-plugin":
                     p["version"] = "9.9.9"
         self.edit_json(".claude-plugin/marketplace.json", bump)
-        self.edit_json("plugins/research-lanes/.claude-plugin/plugin.json",
+        self.edit_json("plugins/second-plugin/.claude-plugin/plugin.json",
                        lambda pj: pj.update(version="9.9.9"))
         code, out = self.run_gate(".github/scripts/validate_plugins.py")
         self.assertNotEqual(code, 0, out)
-        self.assertIn("`research-lanes` plugin version (9.9.9)", out)
+        self.assertIn("`second-plugin` plugin version (9.9.9)", out)
 
     def test_links_that_would_be_dead_after_an_install_fail(self):
-        for link in ("../../../research-lanes/skills/learning-loop/SKILL.md",
+        self.add_second_plugin()
+        code, out = self.run_gate("scripts/check_skill_routes.py")
+        self.assertEqual(code, 0, out)
+        for link in ("../../../second-plugin/skills/small-example/SKILL.md",
                      "../../../../docs/MOVED.md"):
             path = os.path.join(self.root, MAIN)
             with open(path) as fh:
