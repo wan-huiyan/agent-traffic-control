@@ -35,7 +35,7 @@ gh pr view <n> --json state,mergedAt,autoMergeRequest
 | `CLOSED`, `mergedAt` null | Not merged. Often its branch was deleted: [bring it back](references/closed-by-a-deleted-branch.md) |
 
 `fatal: 'main' is already used by worktree at ...` after `gh pr merge` comes from a `gh` before 2.99.0 with
-`--delete-branch`: it had merged, and then could not switch your folder to `main`. The remote branch is usually still there.
+`--delete-branch`. It usually had merged, and then could not switch your folder to `main`. Read the state. The remote branch is usually still there.
 
 ## Merge without `--delete-branch`
 
@@ -84,6 +84,9 @@ gh pr list --base <lower branch> --state open
 gh pr edit <upper> --base main && gh pr update-branch <upper>
 ```
 
+- **Does the repository delete branches by itself after a merge?** Then there is no "before". Ask first with
+  `gh repo view --json deleteBranchOnMerge`. If it says `true`, move the upper ones to `main` before you merge the lower
+  one. (That case was not tried here.)
 - **Do not count on GitHub to do it.** Its documentation says that it moves such pull requests when you delete the
   branch of a merged one. In May 2026 it closed them, twice: once after `gh pr merge --delete-branch`, once after a
   delete through the API. We have not tried it again since. A closed one could be neither reopened nor moved.
@@ -99,7 +102,7 @@ GitHub closes issue `#N` when a pull request or commit that says `closes #N` rea
 `close`, `closes`, `closed`, `fix`, `fixes`, `fixed`, `resolve`, `resolves` and `resolved`, in capitals too and with or
 without a colon.
 
-- **It reads the words, not the sentence.** "Does not close #190" in a commit message closed 190. So "does not fix #n"
+- **It reads the words, not the sentence.** "Does not close" before an issue number, in a commit message, closed that issue. So "does not fix #n"
   and "closes #n later" are no protection.
 - **It does not look at the work.** A plan, a prompt or half of the work closes the issue just the same, and whoever comes
   next sees `CLOSED` and skips it.

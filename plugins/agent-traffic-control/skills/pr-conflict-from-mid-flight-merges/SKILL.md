@@ -82,7 +82,7 @@ git push origin <your-branch>
 - A recorded test pass can survive a clean merge, but never a conflict that somebody settled:
   [control-tower, lesson 76](../control-tower/references/landing.md#lesson-76).
 - Wait for `MERGEABLE` and `CLEAN`. Then correct the description if a claim in it is no longer true, such as
-  "builds on an unmerged branch".
+  "builds on an unmerged branch". `gh pr edit --body` replaces the whole text, so start from the old one.
 
 ## A count: copy neither side
 

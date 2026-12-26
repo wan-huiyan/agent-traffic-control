@@ -51,7 +51,7 @@ Git lets only one worktree hold a branch.
 
 | Message | It means |
 |---|---|
-| `failed to run git: fatal: 'main' is already used by worktree at` | A `gh` before 2.99.0, with `--delete-branch`. It merged, then failed to switch to `main`, and left the remote branch. `gh pr checkout` can print it too |
+| `failed to run git: fatal: 'main' is already used by worktree at` | A `gh` before 2.99.0, with `--delete-branch`. It usually had merged, and then failed to switch to `main`, and left the remote branch. `gh pr checkout` can print it too |
 | `cannot delete branch '<branch>' used by worktree at` | The same, one step later: the branch's own worktree must go first |
 | `skipping local delete` | A `gh` since 2.99.0. It left your copy alone, but **goes on to delete the remote branch** |
 
