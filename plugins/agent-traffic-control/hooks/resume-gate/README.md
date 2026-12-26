@@ -105,6 +105,19 @@ retrying. **The gate is escapable on purpose.** An earlier design cleared itself
 written by the party being gated, which *looked* unevadable and was not. That is worse than an
 honest prompt. Anything that must be unevadable belongs in CI.
 
+## How it reads the transcript
+
+Line by line, once, keeping only what the detector needs: the segment marks, the `Agent`/`Task`
+calls (id and description), the results that carry the harness's partial-output notice, and the
+task-notifications (id, status, enqueue or remove). Long texts are cut down to the part a rule looks
+at. Memory therefore follows the longest lines, not the size of the file.
+
+Before 2.1.1 the hook kept every line, twice. It starts once per gated call, so many calls at the same
+moment meant many copies of a long transcript: 62 at once froze a machine with 24 GB. The rules
+themselves did not change. `load()` drops only what no rule could use, every rule is still applied in
+one place, and `tests/test_reading.py` compares each reading with the old reader's on 2,500 generated
+transcripts, on the fixtures, and on a file cut off at every byte of its last rows.
+
 ## If a session has no transcript, the gate allows and says so
 
 A session started by another Claude Code process inherits `CLAUDE_CODE_CHILD_SESSION`, and an
@@ -230,7 +243,7 @@ python3 -m pytest tests/ -q
 python3 tests/mutation_check.py
 ```
 
-108 tests, stdlib plus pytest only.
+124 tests, stdlib plus pytest only. One of them writes a 200 MB transcript and deletes it again.
 
 `tests/test_install.py` exercises the installer's **pure functions only** — `build_config()`,
 `unstable_install_reason()` and `missing_script_reason()`, all given fake paths. Nothing in the

@@ -289,6 +289,29 @@ order of a second" this section claimed before anyone timed it. Ship actions are
 either number to be fine — the incident session ran 6 in 181 Bash calls — but a cost used to justify
 a design should be measured rather than estimated.
 
+**That paragraph measured time and not memory, and memory was the cost that hurt.** `load()` kept
+every line twice, so one run on a 379 MB transcript took 1.7 GB. "Ship actions are rare" was wrong
+as well: a publish tool is gated too, and one session called it 62 times at the same moment. Since
+2.1.1 `load()` keeps only what the rules read, and the same file takes 50 MB.
+
+Measured over 154 stored transcripts, the highest peak is 117 MB (a 773 MB file) and the median 25 MB.
+What is left is the longest lines: unpacking one costs several times its size, and macOS does not give
+all of that back between lines. A made-up file with 60 lines of 5 MB, all full of escapes and with an
+emoji in each, still peaks at 0.9 GB. Avoiding that needs another JSON parser, which nothing real has
+asked for.
+
+What was kept fixed, because this is a guard and a faster guard that decides differently is a
+different guard:
+
+- **Every line is still unpacked.** Looking for the matched string in the raw text first would be
+  quicker and wrong: JSON may spell any letter as an escape, and the fixtures here do.
+- **`load()` applies no rule.** It shortens. The prefix anchor, the balance, the status gate and the
+  resolution to an `Agent` call are all still applied once, in the functions below it, so the
+  mutation check keeps testing the code that runs.
+- **It fails where the old one failed.** An id that cannot be looked up, or a text part that is not
+  text, is an error only if a rule reaches it. Those blocks are handed on, not judged early.
+- **Nothing is cached between runs.** A saved position would be faster still, and a new way to be wrong.
+
 One documented caveat, benign here: the transcript file is written asynchronously and may lag the
 in-memory conversation, so it may not yet include the current turn's most recent messages. This
 design only ever looks for a string written **before** the interruption, many turns back, so the
@@ -488,8 +511,9 @@ Two transcript properties the parser must tolerate, both measured on the real fi
 
 - **Rows are not sorted by timestamp** — 177 non-monotonic adjacent pairs in the interrupted file,
   84 in the clean one.
-- **Transcripts are large** — 11.4 MB for one parent, ~35 MB across its 19 subagent files. Stream
-  them line by line; never read one wholesale.
+- **Transcripts are large** — 11.4 MB for one parent, ~35 MB across its 19 subagent files; hundreds
+  of MB since. Stream them line by line; never read one wholesale. (This line was here from the
+  start, and until 2.1.1 the code read line by line and then kept every line.)
 
 ---
 
