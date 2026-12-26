@@ -21,7 +21,7 @@ symptom_area: wf
 symptom: "A review workflow reports \"0 confirmed / 0 refuted\" although its verify agents ran."
 first_step: "Your collector drops array-shaped results; handle both shapes."
 ---
-> **Retired on 2026-12-24 (version 2.0.0):** it is one JavaScript shape bug in one kind of script. The part worth keeping is in [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md). The plugin no longer installs this page.
+> **Retired on 2026-12-24 (version 2.0.0):** it is one JavaScript shape bug in one kind of script. The part worth keeping is in [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/references/workflow-failures.md#a-run-that-looks-finished-and-is-not). The plugin no longer installs this page.
 
 # Workflow pipeline(): a stage returning parallel() is a bare array the collector silently drops
 

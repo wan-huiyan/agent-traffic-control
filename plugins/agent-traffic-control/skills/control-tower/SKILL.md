@@ -77,4 +77,4 @@ After Claude Code compacts a conversation it keeps only the first 5,000 tokens o
 - `stacked-pr-base-branch-deletion-auto-closes-dependent`: review and merge a stack of pull requests.
 - `poll-loop-treats-an-unreadable-status-as-finished`: a peer or runner that has gone quiet, and waits that mislead.
 - `usage-limit-handoff-one-page-with-paste-in-starters`: hand the whole desk to another account or agent family.
-- `parallel-impl-agent-dies-mid-stream-verify-working-tree`: check an agent's edit to a large shared file.
+- `parallel-impl-agent-dies-mid-stream-verify-working-tree`: an agent stopped or says it is done; find what it really left before you rerun, finish or merge.

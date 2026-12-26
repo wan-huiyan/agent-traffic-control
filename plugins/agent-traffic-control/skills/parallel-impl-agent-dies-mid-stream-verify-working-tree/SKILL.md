@@ -1,185 +1,168 @@
 ---
 name: parallel-impl-agent-dies-mid-stream-verify-working-tree
-listing_tier: name-led
+listing_tier: short
 description: |
-  An agent ends with a stalled or empty reply yet shows completed, or before committing work from parallel agents.
+  Use when a subagent, fan-out or workflow run stalled, hit a rate limit, came back empty or says completed: find what it really left (edits, commits, files, pull request, review) before you rerun, finish or merge. Also when a reviewer's blocking finding cites lines you don't know.
 author: Claude Code
-version: 1.4.0
-date: 2026-12-24
+version: 2.0.0
+date: 2026-12-26
 symptom_area: sub
 symptom: "`API Error: Response stalled mid-stream`, or an agent marked completed whose file is untouched."
-first_step: "Check `git status` and grep for each expected change before committing anything."
+first_step: "Check that it has stopped, then `git status` and a search for each expected change, before committing anything."
 ---
 
-# Parallel impl agent dies mid-stream — verify the working tree, not "completed"
+# The helper stopped, or says it is done: what is really there?
 
-## When to reach for this
+A helper is any subagent, background agent or workflow run. `completed` only means that its turn ended:
+some were marked completed with no file touched, others failed with everything written. Look at what it
+left, not at its status or its summary.
 
-A dispatched parallel implementation subagent can die mid-stream and leave ZERO durable output while the harness still reports the task "completed". Use when: (1) you fanned out 2+ foreground impl agents (Agent/Task tool) to edit code in one repo, (2) one returns `API Error: Response stalled mid-stream` / an empty or truncated final message, possibly alongside a background "<task> completed (exit code 0)" notification, (3) you're about to integrate or commit their combined work. The "completed" status is a LIE here — the agent may have written nothing (target file untouched, no test created, its self-made todos all still pending). ALWAYS reconcile each agent's CLAIMED work against the actual working tree (`git status`, grep the target file for the expected change) before integrating; the healthy sibling's work is usually intact, so finish the dead agent's task yourself if one finalize-only message to it brings nothing. Sister to subagent-reports-complete-but-pr-unmerged (work done, integration skipped) and to a stall that later resolves, where the original wakes up and races its replacement (see "Also covers" below). Pairs with agents that do not commit while one integrator adds their work path by path, which is what makes this degrade gracefully. ALSO covers the INVERSE outcome — see "Variant: the agent died but the work SURVIVED" — where a long single-owner pipeline agent commits+pushes per stage, so a mid-stream death leaves finished stages already on the remote. There, redoing the task from scratch duplicates landed work: reconcile against `origin/<branch>` and open PRs BEFORE the working tree, re-dispatch only the missing stages, never `resumeFromRunId` (it re-runs everything downstream), and after the SAME stage dies 3 times do it in the main loop. AND the REVIEWER/ANALYST variant — see "Variant: the dead agent's product was its final MESSAGE" — where the right move is neither redo nor re-dispatch: the agent's transcript survives, the failure notification carries its partial result, and a SendMessage resume ("finalize from what you have; no advisor consults; no re-reading") recovers the complete deliverable in one cheap turn.
+## Has it really stopped?
 
-## Problem
-You dispatch N foreground implementation agents in parallel (disjoint files). One comes
-back with `API Error: Response stalled mid-stream` (or an empty/truncated report), and the
-harness may even emit a background "<task> completed (exit code 0)" line. If you trust that
-and integrate, you ship a hole: the agent wrote NOTHING — its target route is untouched, no
-test file exists, the todos it created for itself are all still `pending`.
+Check this before you take over, finish its last step or start a replacement. A frozen helper can wake
+up, and one that says completed can leave a loop behind that still pushes or merges. Two workers on one
+branch overwrite each other, open a second pull request, or release twice.
 
-## Context / Trigger Conditions
-- 2+ parallel `Agent`/`Task` impl agents editing code in one repo.
-- One returns a stall/timeout/empty final message; `subagent_tokens` ~0; a "completed" status.
-- You're about to run a combined `git add`/commit or a whole-repo check across both outputs.
+- Look at your list of running agents and background tasks. If the helper, or anything it started, is
+  there, wait for it or stop it by its task id. If you cannot tell, ask the helper, unless it froze: a
+  message can wake it, so stop it by its task id first.
+- Did several freeze together (billing, network, an MCP server)? Read
+  [stalled-agents-that-wake-up.md](references/stalled-agents-that-wake-up.md) before you start replacements.
 
-## Solution
-1. **Reconcile claimed-vs-actual before integrating.** For each agent: `git status --short`
-   and grep its target for the expected change (e.g. `grep -n buildResponse handler.ts`).
-   A missing edit + no new test file = the agent died; "completed (exit 0)" was the harness
-   reporting the shell wrapper exited, NOT the work landing.
-2. **Try one message, then finish the task yourself.** A mid-stream API death may leave nothing
-   to resume. If you still have the agent's id, send one finalize-only message and leave its files
-   alone until it answers or fails. Otherwise you have full context: do it in the main loop (or
-   redispatch a fresh agent with the same brief).
-3. **It degrades gracefully because of the orchestration guardrails:** agents do NOT commit
-   and do NOT run whole-repo type-check (avoids git-index races + cross-agent `tsc`
-   false-positives on half-written files); the orchestrator does path-scoped
-   `git add <exact files>` per unit + the full check at integration. So the survivor's work
-   is clean and committable independent of the casualty.
+## What is really there?
 
-## Variant: the agent died but the work SURVIVED (checkpointed pipelines)
-
-The headline case above is the *shared-file* orchestration, where agents deliberately don't
-commit — so a death means zero durable output. The **inverse** case is just as common and the
-recovery is completely different: a long, single-owner pipeline agent whose stages each
-`git commit && git push` before moving on. When that agent dies mid-stream, the finished stages
-are **already on the remote**. Treating it like the headline case — redoing the task from
-scratch — duplicates work and can clobber pushed commits.
-
-**So the reconcile step (Solution 1) has to look in the right place.** Working-tree-only checks
-lie here in the other direction: the agent's worktree may be gone or reset while its commits sit
-safely on `origin`. Check, in this order:
-
-```sh
-git fetch origin
-# which stages actually landed?
-git log --oneline origin/main..origin/<branch>
-# did it get as far as opening a PR?
-gh pr list --head <branch> --state all
-# committed on this machine, never pushed?
-git log --oneline <branch> --not --remotes=origin
-# only NOW look at the tree
-git -C "<the agent's worktree>" status --short
-```
-
-Then **re-dispatch only the missing stages**, with a brief that states what's already committed.
-
-**Do not use workflow resume.** `resumeFromRunId` re-runs everything downstream of the first
-changed call, not just the failed stage — for a checkpointed pipeline that means re-doing landed
-work. A targeted mini-workflow covering only the gap is correct.
-
-**The 3-strike escalation rule.** If the *same stage* dies three times, stop re-dispatching and do
-it in the main loop in small, individually-verified steps. Three failures on one stage is evidence
-the stage is too large for one agent context (oversized payload, long tool chains, big file
-rewrites), and a fourth dispatch will fail the same way. Breaking the stage into individually verified steps can recover progress
-without repeating the same oversized dispatch.
-
-**Design implication — pick the guardrail that matches the work.** Neither pattern is universally
-right:
-
-| Work shape | Guardrail | Failure mode it buys |
+| It was making | Find out | Then |
 |---|---|---|
-| N agents editing SHARED files in parallel | agents do NOT commit; orchestrator integrates path-scoped | death = no output, but no index races or half-written cross-checks |
-| ONE agent, long serial pipeline, stall-prone | agent commits + pushes per stage | death = partial-but-durable progress; resume by re-dispatching the gap |
+| unsaved edits | In its folder: `git status --short`, search each file for every expected change, and compare the deletions in `git diff --stat <commit before it ran>` with the plan. Plain `git diff` misses new, staged and committed work | None there: [send one message](#one-message-to-a-helper-that-stopped-early), else do it yourself. More lines gone than planned: [replace-edit-deleted-blocks.md](references/replace-edit-deleted-blocks.md) |
+| commits | the remote, then unpushed commits, then the folder: [commands](#commits-look-at-the-remote-too) | Send out only the missing steps, and say what is already committed. Not with `resumeFromRunId`: it runs everything after the failed step again |
+| files | which expected files are missing, empty or broken: [commands](#files-decide-reruns-from-the-disk) | Rerun only those |
+| a pull request | `gh pr view <n> --json state,mergedAt,mergeable,statusCheckRollup` | Still open: [finish it](#finish-its-pull-request). CLOSED without `mergedAt`: not landed; find out who closed it and why before you redo it |
+| a message or a review | the partial `<result>` in the failure notice, then its transcript | [Send one message](#one-message-to-a-helper-that-stopped-early); then [check its details](#check-the-details-of-a-blocking-finding) |
+| a workflow result | `journal.jsonl` in the run's `Transcript dir:` | [workflow-failures.md](references/workflow-failures.md) |
 
-Choose per-stage commits whenever the work is long enough that a mid-stream death is likely and
-the agent owns its files exclusively.
+**Empty is not "nothing found".** A missing, empty, `null` or "blocked" result means that you do not know
+yet. Counted as "no problems", it hides both the finding and the work.
 
-## Verification
-`git status` + a grep of each target shows exactly the expected edits from the SURVIVING
-agents and nothing from the dead one; after you finish the dead one's task, the full suite +
-type-check pass before any commit.
+### Commits: look at the remote too
 
-## Variant: the dead agent's product was its final MESSAGE (reviewer/critic/analyst) — resume-finalize, don't redo
-
-When the stalled agent is a REVIEWER, CRITIC, or ANALYST — its deliverable is a structured
-final message, not file edits — the impl-agent playbook (verify tree, redo the task) wastes
-the whole review: there is no working tree to check, and re-dispatching re-pays the full
-read-and-reason cost. The recovery is different and nearly free:
-
-1. **Read the failure notification's `<result>` before deciding anything.** A mid-stream
-   stall often lands AFTER the analysis is done and BEFORE the write-up — the partial result
-   in the notification can already contain findings that matter to the result.
-2. **SendMessage the SAME agent id** — it resumes from its full transcript — with a
-   finalize-only prompt: "Your run stalled mid-stream. FINALIZE now from what you already
-   have — do NOT consult any advisor, spawn subagents, or re-read files; write the findings
-   list directly in the specified format." Closing the expensive paths matters: the stall
-   often happened INSIDE one of them (an advisor consult), and an unconstrained resume can
-   stall the same way again.
-3. **Name the specific partial-result threads you want finalized** ("include your positions
-   on X, Y, Z from your interrupted notes") so nothing silently drops between the partial
-   and the final.
-
-Synthetic example: a reviewer finishes its analysis but stalls while writing
-its final report. A finalize-only message to the same resumable agent asks it to
-write from its existing notes. This recovers the deliverable without repeating
-its reading. This is distinct from `resumeFromRunId`, a workflow-level operation
-that can repeat downstream work.
-
-**Sub-variant — interrupted by a session or credit limit:** if the platform retains
-the agent transcript, it may be possible to resume after the limit resets. Inspect
-the partial result first. Use "finalize" when analysis is complete and "continue"
-when an identified computation or verification step remains. Specify the missing
-step and avoid unnecessary re-reading or additional delegation.
-
-If the branch or input artifacts changed during the interruption, state that delta
-in the resume message. Re-check affected conclusions against the changed inputs.
-Transcript recovery depends on platform support; when no resumable transcript
-exists, redispatch only the missing work from the recovered evidence.
-
-## Notes
-- The lie is specifically "completed (exit 0)" on the shell *wrapper*, not on the agent's
-  work. Same family as subagent-reports-complete-but-pr-unmerged — different gap: there the
-  code exists but the PR isn't merged; here the code was never written.
-
-## References
-- See also: subagent-reports-complete-but-pr-unmerged.
-
-## Also covers
-
-Also covers: agent-replace-edit-silently-deletes-neighbouring-blocks, credit-stall-mid-orchestration-revive-collision.
-
-### An agent's edit deleted blocks you never mentioned
-
-An agent's diff deletes far more lines than planned, or a function you never mentioned is gone. In a
-large file with similar blocks, its search-and-replace matched text that starts in one block and ends
-in another. The edit tool reports success and the file may still compile.
+A helper that pushes after each stage can die with most of its work on the remote and an empty folder.
+Whoever checks only the folder does the work twice and can overwrite the pushed commits.
 
 ```bash
-f="<large file, relative to this folder>"; base=<commit before the agent ran>
-decl='^[[:space:]]*([[:alnum:]_@()]+[[:space:]]+)*(struct|class|enum|protocol|extension|func|def|function|interface|type) '
-# an error here means nothing was compared
-git cat-file -e "${base}:./$f" && {
-  diff <(git show "${base}:./$f" | grep -E "$decl") <(grep -E "$decl" "$f")
-  # deletions should match the plan’s size
-  git diff --stat "$base" -- "$f"
-}
+git fetch origin || echo "FETCH FAILED: the remote is unknown"
+git log --oneline origin/main..origin/<branch>
+gh pr list --head <branch> --state all
+# committed here, never pushed
+git log --oneline <branch> --not --remotes=origin
+# what its folder holds, also on no branch or on a branch with another name
+git -C "<its folder>" status -sb
+git -C "<its folder>" log --oneline HEAD --not --remotes=origin
 ```
 
-In the first list, every line that starts with `<` is a declaration that is gone, and must be a planned removal.
-Anything missing that the plan did not remove is a stop: copy the file aside, restore it, and redo the
-change with a match that occurs once. Steps and the measured case: [references/replace-edit-deleted-blocks.md](references/replace-edit-deleted-blocks.md).
+If `origin/<branch>` does not exist, it was never pushed, or it was deleted after a merge. The pull request
+list says which. If its folder is on a branch with another name, ask again with that name.
 
-### Agents froze on a billing or connection failure
+### Files: decide reruns from the disk
 
-Do not start replacements yet. Agents frozen by a credit, network or MCP failure can wake up when it
-clears, and then two agents work on one branch. For each old agent, check three things first:
+A helper usually writes its file first and dies on its last message. In one run 20 helpers reported a
+failure, and more than half of them had written their file.
 
 ```bash
-# macOS. On Linux use stat -L -c with the format %y %s
-stat -L -f "%Sm  %z bytes" "<the agent's output file>"
-git -C "<worktree>" status -sb; git -C "<worktree>" log --oneline origin/main..HEAD
-gh pr list --state all --head <branch> --json number,state,mergedAt
+# how many you sent out
+N=28
+for n in $(seq -w 1 "$N"); do
+  f="<folder of this run>/chunk_$n.json"
+  [ -s "$f" ] || { echo "MISSING $n"; continue; }
+  # for JSON files only
+  python3 -m json.tool "$f" >/dev/null 2>&1 || echo "BROKEN $n"
+done
 ```
 
-Changed in the last 2 minutes: it is alive, wait. No change for more than 5 minutes: probably stalled,
-unless its last call is a long command such as a test run. Stop the old agent before you start a
-replacement. Merged: nothing to redo. Which state means what, and the brief for a replacement:
-[references/stalled-agents-that-wake-up.md](references/stalled-agents-that-wake-up.md).
+- Give each helper a fixed absolute path, in a new folder for each run: an old file would count as done.
+- Look inside very small files. They can be stubs.
+- Commit the files if the session may end before the rest is there.
+
+## Before you run anything again
+
+- **"Server is temporarily limiting requests (not your usage limit) · Rate limited"**: too many at once.
+  Rerun only what is missing, at most 5 at a time (what worked on one account, not a published limit), on
+  a smaller model if it can do the task. Next time send one small group first, to prove the prompt.
+- **"You've hit your session limit · resets ..."**: until that time every retry dies at once. Wait, then
+  rerun only what is missing.
+- **One step died three times**: do not send it a fourth time. It is too big for one helper. Split it, or
+  do it yourself in small checked steps.
+- **Several helpers in one folder** do not commit, or they race for git's index. You add the exact files
+  of each. Run the full tests when nobody is writing, and before you commit.
+- **One helper with a long job** commits and pushes after each stage, so that a death costs one stage.
+
+## One message to a helper that stopped early
+
+After `API Error: Response stalled mid-stream` or an empty last message, write to the same agent, by its id.
+It still has all it read; a new one pays for that again. Leave its files alone until it answers or fails.
+
+> Your run was cut off. Finalize now from what you have, as <format>. Include your position on <points from
+> the partial result>. Do not consult an advisor, start helpers or read files again.
+
+It often stalled in one of those three, and would again. If one named check is still missing, write
+"continue with <that check>" instead. If the branch or the input has changed since, say what changed, and
+check the conclusions it touches. If the agent cannot be resumed, give a new one the partial result and
+only the missing part.
+
+## Finish its pull request
+
+Helpers often stop while checks run, after posting a finding, or after a push. First make sure that it
+[has stopped](#has-it-really-stopped) and that no review finding is open. Then:
+
+```bash
+gh pr checks <n> --watch --interval 20 &&
+  gh pr merge <n> --squash --match-head-commit <sha>
+# must say MERGED
+gh pr view <n> --json state,mergedAt
+```
+
+- The `&&` merges nothing after a red check, or when there is no check. `<sha>` is the full id of the
+  commit you reviewed, so a later push stops the merge.
+- Leave out `--delete-branch`. It also deletes the local branch, and it closes every open pull request
+  based on this one ([check first](../stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md#prevention-recommended-workflow)).
+- A label that starts the deploy goes on before the merge. Afterwards check that the issue is closed.
+- In the next brief: "Done means that `gh pr view` says MERGED. If you stop earlier, say what is left."
+- Your own status goes old too. One session wrote "still waiting to land" seven hours after the merge.
+  Read the state again before you mention it. Count merges with
+  `gh pr list --state merged --limit 200 --search "merged:>=<date>"`, not from reports: without a limit it
+  shows only 30.
+
+## Is what a checker says true?
+
+### Check the details of a blocking finding
+
+Open every cited line, name and count in the commit that was reviewed. One finding was called blocking
+because of calls at three line numbers, and those lines held unrelated code. Zero search hits prove
+nothing until the search covers both quote styles and calls split over lines.
+
+- Details wrong, point right: lower the severity if it rested on those details. A real bug with one wrong
+  line number stays as serious as it was. Say in the pull request what you changed.
+- Details right: fix those cases, and claim no more than you found. Both wrong: drop it.
+
+### Give a checker the full source and the diff
+
+A fact-checker that got a summary, or some of the files, says "unsupported" or "fabricated" when it means
+"I was not shown it". Read its caveats, and search the complete originals before you delete a claim.
+
+- Give complete originals, or paths it can open, never your notes about them. With several checkers, each
+  one needs every source for its claims, or the source written beside each number.
+- If you must cut a source, name what is missing and ask for UNVERIFIABLE there.
+- A reviewer without a shell cannot run `gh pr diff`. It comes back blocked, or reviews `main`. Blocked is
+  not clean. Write `git diff <base>...<branch>` (three dots) to a file, give it that file and a
+  checkout of the branch, and say that it has no shell.
+
+### Two sessions that repeat one summary are one witness
+
+- Before you pass on "nothing does X", search for X yourself.
+- "The platform does not allow it" needs a source. Ask for it before you drop the option.
+- After a run, check what happened (processes started, rows written), not what was asked for.
+
+Also covers: agent-replace-edit-silently-deletes-neighbouring-blocks, code-review-subagent-fabricates-specifics-to-inflate-severity,
+credit-stall-mid-orchestration-revive-collision, factcheck-subagent-needs-complete-sources,
+parallel-subagent-fanout-rate-limit-recover-from-disk, subagent-reports-complete-but-pr-unmerged,
+workflow-deterministic-compute-as-script-not-stall-prone-agent, workflow-schema-agent-retry-cap-oversized-payload,
+workflow-schema-agents-empty-loop-under-ratelimit, workflow-standalone-schema-agent-crash-and-args-string.

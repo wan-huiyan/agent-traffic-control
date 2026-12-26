@@ -29,7 +29,7 @@ symptom_area: other
 symptom: "A peer says an option is impossible on the platform and names no source."
 first_step: "Ask for the source or check the platform's own documentation before dropping the option."
 ---
-> **Retired on 2026-12-24 (version 2.0.0):** it is one incident; the lesson is to ask for the source. The part worth keeping is in [`code-review-subagent-fabricates-specifics-to-inflate-severity`](../../plugins/agent-traffic-control/skills/code-review-subagent-fabricates-specifics-to-inflate-severity/SKILL.md). The plugin no longer installs this page.
+> **Retired on 2026-12-24 (version 2.0.0):** it is one incident; the lesson is to ask for the source. The part worth keeping is in [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/SKILL.md#two-sessions-that-repeat-one-summary-are-one-witness). The plugin no longer installs this page.
 
 # A Peer's Cited Platform Limit May Be Their Own Conflation
 

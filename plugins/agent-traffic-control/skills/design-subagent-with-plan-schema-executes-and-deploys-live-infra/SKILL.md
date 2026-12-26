@@ -112,7 +112,7 @@ explicit **"READ-ONLY — do not mutate, report only"** clause, and it stayed re
 - A "plan"/"steps" output field is the most reliable trigger — models complete the
   pattern "here is a plan" with "…so I'll do it."
 - See also: `dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit` (a dispatched
-  bash agent mutating git unexpectedly), `code-review-subagent-fabricates-specifics-to-inflate-severity`
+  bash agent mutating git unexpectedly), `parallel-impl-agent-dies-mid-stream-verify-working-tree`
   (don't trust a subagent's self-report at face value).
 
 ## Also covers

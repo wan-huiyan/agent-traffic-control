@@ -2,7 +2,7 @@
 
 For people who run several [Claude Code](https://claude.com/claude-code) sessions or agents on one
 repository. It helps stop them colliding: two test runs at once, a push on work nobody reviewed, two
-sessions taking one issue, work lost in a squash merge. It is two hooks you can install and 28 skills
+sessions taking one issue, work lost in a squash merge. It is two hooks you can install and 25 skills
 written from failures met while doing this.
 
 [![license](https://img.shields.io/github/license/wan-huiyan/agent-traffic-control)](LICENSE)
@@ -119,7 +119,7 @@ The plugin does **not** install the hooks; they run only if you install them as 
 
 **Check that the installed copy is the latest.** A marketplace added from a personal GitHub repo, like this one, does not update by default, so an install can sit months behind while new lessons land here. Compare `claude plugin details agent-traffic-control | head -1` with the `version` in [`plugin.json`](plugins/agent-traffic-control/.claude-plugin/plugin.json). If it is behind, run `claude plugin marketplace update wan-huiyan-agent-traffic-control` and then `claude plugin update agent-traffic-control@wan-huiyan-agent-traffic-control`. To keep it current, run `/plugin`, open the Marketplaces tab, select this marketplace and switch auto-update on (an administrator can set `"autoUpdate": true` on its `extraKnownMarketplaces` entry in managed settings).
 
-Of the skills, 21 are listed for Claude, so it can pick them up by itself. The other 7 are hidden to
+Of the skills, 19 are listed for Claude, so it can pick them up by itself. The other 6 are hidden to
 keep the skill list short. One page, which you can search by error message or by what you see, leads to
 the hidden ones and to single parts of the longer ones:
 **[What are you seeing?](plugins/agent-traffic-control/skills/find-by-symptom/SYMPTOMS.md)**.
@@ -139,9 +139,7 @@ been retired to `archive/` as well.
 | `pre-dispatch-agent-isolation-parameter-not-prompt` | you are about to send agents that will commit |
 | `design-subagent-with-plan-schema-executes-and-deploys-live-infra` | an agent with cloud access is asked only to decide |
 | `dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit` | a review agent says your edit is missing |
-| `parallel-impl-agent-dies-mid-stream-verify-working-tree` | an agent shows completed but may have written nothing |
-| `parallel-subagent-fanout-rate-limit-recover-from-disk` | a fan-out hits rate limits |
-| `subagent-reports-complete-but-pr-unmerged` | an agent says done; the pull request may still be open |
+| `parallel-impl-agent-dies-mid-stream-verify-working-tree` | an agent stalled, or says it is done: what did it really leave? |
 | `check-a-stale-branch-is-not-undoing-newer-main-work` | an old branch may undo newer work on `main` |
 | `verify-a-squash-merge-by-content-not-lineage` | git says squash-merged work is missing |
 | `stacked-pr-base-branch-deletion-auto-closes-dependent` | you are about to delete the base of a stacked pull request |

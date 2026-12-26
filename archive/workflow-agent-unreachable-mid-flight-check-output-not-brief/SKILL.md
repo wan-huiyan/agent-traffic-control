@@ -26,7 +26,7 @@ symptom_area: wf
 symptom: "Something changed and a running workflow agent cannot be told."
 first_step: "Check its output against the new fact; next time use a plain subagent when the premise may move."
 ---
-> **Retired on 2026-12-24 (version 2.0.0):** it describes tool behaviour that changes with releases. The part worth keeping is in [`parallel-subagent-fanout-rate-limit-recover-from-disk`](../../plugins/agent-traffic-control/skills/parallel-subagent-fanout-rate-limit-recover-from-disk/SKILL.md). The plugin no longer installs this page.
+> **Retired on 2026-12-24 (version 2.0.0):** it describes tool behaviour that changes with releases. The part worth keeping is in [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/references/workflow-failures.md#a-running-workflow-agent-cannot-be-corrected). The plugin no longer installs this page.
 
 # A workflow agent has no address — check its output, not its brief
 

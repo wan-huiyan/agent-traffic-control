@@ -1,49 +1,45 @@
 # A replace edit that deleted neighbouring blocks
 
-Short version in [../SKILL.md](../SKILL.md). Use after any agent edit to a large file with repeated
-structure: views, handlers, routes, test classes, config sections.
+Short version in [../SKILL.md](../SKILL.md). Use after any agent edit to a large file with similar blocks
+(views, handlers, routes, test classes, config), and always when more lines are gone than planned.
 
-## What happens
+The text that the agent matched began in one block and ended at a near-identical line in another, so the
+replace removed everything in between. The edit tool reports success, the agent's report is true for the
+part it meant to change, and a build or test only notices if something still uses the lost blocks. One
+such edit removed about 240 unrelated lines, a whole second view included.
 
-The plan says "remove the old banner from view A and add the new one". The text the agent chose to
-match begins in view A and ends at a near-identical closing line further down. The replace removes
-everything in between. The agent's report ("removed the old banner, added the new one") is true, and
-it read back only the region it meant to change.
+## Compare the outline
 
-Measured on 30 November 2026: one such edit removed about 240 unrelated lines, including a whole
-second view. It was caught before the commit because the orchestrator compared the file's declared
-types and line count with the plan's intended removals. Two types the plan never named were missing.
+```bash
+f="<large file, relative to this folder>"; base=<commit before the agent ran>
+decl='^[[:space:]]*([[:alnum:]_@()]+[[:space:]]+)*(struct|class|enum|protocol|extension|func|def|function|interface|type) '
+# an error here means nothing was compared
+git cat-file -e "${base}:./$f" && {
+  diff <(git show "${base}:./$f" | grep -E "$decl") <(grep -E "$decl" "$f")
+  # the deletions should match the size in the plan
+  git diff --stat "$base" -- "$f"
+}
+```
 
-A build or a test finds this only if something still refers to the lost blocks.
+A line that starts with `<` is a declaration that is gone. If the plan did not remove it, stop.
 
-## Before you dispatch
+## Restore it
 
-1. Name every declaration that should disappear, and roughly how many lines should go. "Remove
-   `OldBanner` (about 30 lines)" can be checked. "Tidy up the banner code" cannot.
-2. Commit the file and note the commit id: that is the copy to compare with and to restore. If it
-   must stay uncommitted, save a full copy of the file outside the repo first.
-3. Tell the agent to paste the outline diff and the line count into its report. A pasted diff cannot
-   be produced without doing the check; "done" can.
-
-## If the outline lost something
-
-Restore the file from the commit before the agent ran. `git checkout <sha> -- <file>` discards every
-uncommitted edit in that file, so copy the file aside first. If your own edits were not committed,
-restore from the full copy you saved instead.
+`git checkout <sha> -- <file>` wipes every uncommitted edit in that file, so copy the file aside first. If
+your own edits were never committed, restore from the full copy you saved instead.
 
 ```bash
 f="<file>"; sha=<commit before the agent ran>
 copy=$(mktemp) && cp "$f" "$copy" && echo "damaged file kept in $copy" && git checkout "$sha" -- "$f"
 ```
 
-Then make the change yourself or dispatch again with a match that occurs once:
+Do not patch the damaged file by hand: you can put an old copy of a block over a newer one. Make the
+change again with a match that occurs once (`grep -cF '<one line of it>' "$f"` must print 1), then run the
+tests for the file's other blocks too.
 
-```bash
-# must print 1
-grep -cF '<one line of the text you will match>' "$f"
-```
+## Before the next one
 
-Do not patch the damaged file back together by hand: you can restore an old copy of a block over a
-newer one. Afterwards run the tests that cover the file's other blocks, not only the changed one.
-
-A separate worktree does not help. It protects other sessions from the agent, not the file.
+1. Commit the file and note the commit id. If it must stay uncommitted, save a full copy outside the repo.
+   A separate worktree does not help: it protects other sessions, not this file.
+2. Name every declaration that should go, and about how many lines: "remove `OldBanner`, about 30 lines".
+3. Ask for the outline diff itself in the report. "Done" can be written without looking.

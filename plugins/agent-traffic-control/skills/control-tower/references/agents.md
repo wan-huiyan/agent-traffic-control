@@ -43,7 +43,7 @@ A peer's agreement settles timing and ownership. It is not the owner's permissio
 
 **Why.** "Done" and "green" are easy to say and cannot be checked. A test count or a commit sha cannot be invented without doing the work. In one month three briefs carried the coordinator's own wrong claim.
 
-**How to check.** For each "done" you relay, you have looked at one of: the merged commit on main, the queue's result line, or the pasted tool output. See `subagent-reports-complete-but-pr-unmerged` for reports that say complete while the pull request is still open.
+**How to check.** For each "done" you relay, you have looked at one of: the merged commit on main, the queue's result line, or the pasted tool output. See `parallel-impl-agent-dies-mid-stream-verify-working-tree` for reports that say complete while the pull request is still open.
 
 <a id="lesson-17"></a>
 

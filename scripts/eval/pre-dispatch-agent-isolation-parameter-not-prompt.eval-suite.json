@@ -157,7 +157,7 @@
       "prompt": "The fact check agent got a partial source and called a claim fabricated",
       "should_trigger": false,
       "category": "negative",
-      "notes": "code-review-subagent-fabricates-specifics-to-inflate-severity (was factcheck-subagent-needs-complete-sources)"
+      "notes": "parallel-impl-agent-dies-mid-stream-verify-working-tree (was factcheck-subagent-needs-complete-sources)"
     },
     {
       "id": "neg-5",
@@ -199,7 +199,7 @@
       "prompt": "A subagent said the task was complete but the pull request is still open",
       "should_trigger": false,
       "category": "negative",
-      "notes": "subagent-reports-complete-but-pr-unmerged"
+      "notes": "parallel-impl-agent-dies-mid-stream-verify-working-tree (was subagent-reports-complete-but-pr-unmerged)"
     }
   ]
 }

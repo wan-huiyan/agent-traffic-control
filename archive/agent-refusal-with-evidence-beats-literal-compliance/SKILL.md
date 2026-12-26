@@ -83,7 +83,7 @@ refusals you can bank without re-checking.
 
 **Not for:** an agent that invented evidence to justify a conclusion. Confident,
 specific-looking numbers behind a strong claim need the 30-second check — that is
-[`code-review-subagent-fabricates-specifics-to-inflate-severity`](../../plugins/agent-traffic-control/skills/code-review-subagent-fabricates-specifics-to-inflate-severity/SKILL.md).
+[`code-review-subagent-fabricates-specifics-to-inflate-severity`](../../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/SKILL.md).
 This skill raises the value of evidence; that one is why you still verify it.
 
 ## Solution
@@ -206,13 +206,13 @@ conversation instead of an answer.
 
 ## References
 
-- [`code-review-subagent-fabricates-specifics-to-inflate-severity`](../../plugins/agent-traffic-control/skills/code-review-subagent-fabricates-specifics-to-inflate-severity/SKILL.md)
+- [`code-review-subagent-fabricates-specifics-to-inflate-severity`](../../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/SKILL.md)
   — why evidence still gets verified: a model can invent coherent specifics to justify
   a strong call
 - [`task-framing-claims-need-subagent-grep-verify`](../task-framing-claims-need-subagent-grep-verify/SKILL.md)
   — the dispatcher's own claims are the other thing an agent should check rather than
   accept
-- [`factcheck-subagent-needs-complete-sources`](../../plugins/agent-traffic-control/skills/code-review-subagent-fabricates-specifics-to-inflate-severity/SKILL.md)
+- [`factcheck-subagent-needs-complete-sources`](../../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/SKILL.md)
   — a verifier given a partial source will confidently declare good work unsupported;
   check "unsupported" verdicts against what you trimmed
 - [`orchestrator-rule-too-strict-stalls-agent-silently`](../../plugins/agent-traffic-control/skills/control-tower/SKILL.md)
