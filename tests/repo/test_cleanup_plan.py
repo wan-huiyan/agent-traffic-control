@@ -158,6 +158,11 @@ def build_branches(base):
                       ("disk", s.remote)):
         git(s.repo, "remote", "add", name, url)
     git(s.repo, "update-ref", "refs/remotes/old/in-trunk", s.first)
+    # this clone also fetches pull requests, into a folder among the remote's branches
+    git(s.repo, "config", "--add", "remote.origin.fetch", "+refs/pull/*/head:refs/remotes/origin/pr/*")
+    git(s.repo, "update-ref", "refs/remotes/origin/pr/9", tip["gone-lost"])
+    # a replacement makes nopr look merged; it stays in this clone, so it proves nothing
+    git(s.repo, "replace", "--graft", main, main + "^", tip["nopr"])
     return [pr(1, "MERGED", "squashed", tip["squashed"], squash["squashed"]),
             pr(2, "MERGED", "behind", tip["behind"], squash["behind"]),
             pr(3, "MERGED", "added", tip["added"], squash["added"]),
@@ -221,6 +226,25 @@ def build_trees(base):
     git(path, "commit", "-qm", "zoo")
     git(path, "update-index", "--skip-worktree", "zoo.txt")
     os.makedirs(os.path.join(path, "sub"), exist_ok=True)
+    path = branch("submodule-moved", "submodule")
+    git(path, "init", "-q", "sub")
+    git(os.path.join(path, "sub"), "commit", "-q", "--allow-empty", "-m", "newer")
+    os.makedirs(os.path.join(git(branch("submodule-before"), "rev-parse", "--absolute-git-dir"), "modules"))
+    path = branch("deep")
+    write(path, "lib/a/b.txt")
+    git(path, "add", ".")
+    git(path, "commit", "-qm", "deep")
+    for name, folder in (("repo-inside", "lib/a"), ("repo-inside-2", "lib")):
+        git(branch(name, "deep"), "init", "-q", folder)
+    path = branch("elsewhere")
+    git(s.repo, "config", "extensions.worktreeConfig", "true")
+    shutil.copytree(path, os.path.join(base, "copy"), ignore=shutil.ignore_patterns(".git"))
+    git(path, "config", "--worktree", "core.worktree", os.path.join(base, "copy"))
+    write(path, "kept.txt", "changed\n")
+    os.makedirs(os.path.join(git(branch("notes"), "rev-parse", "--absolute-git-dir"), "NOTES_MERGE_WORKTREE"))
+    path = branch("unborn")
+    git(path, "checkout", "-q", "--orphan", "no-commit-yet")
+    git(path, "rm", "-rfq", ".")
     branch("standing")
     branch("hanging")
     tree(ODD, "-b", "odd", first)
@@ -399,7 +423,54 @@ class CleanupPlan(unittest.TestCase):
         for name in ("-dash", "it's-\"quoted\"", ascii("line\u2028break")):
             self.assertEqual((rows["local " + name][0], rows["remote " + name][0]), ("SAFE", "SAFE"), name)
 
+    def test_names_that_differ_only_in_capitals(self):
+        """On a disk that ignores capitals both names are one file, and deleting one deletes the other."""
+        with tempfile.TemporaryDirectory(dir=BASE) as tmp:
+            s = Scene(tmp, "small")
+            work = s.commit(s.first)
+            for where, names in ((s.repo, "refs/heads/"), (s.remote, "refs/heads/"), (s.repo, "refs/remotes/origin/")):
+                if where == s.remote:
+                    s.push(main=s.second)
+                git(where, "update-ref", names + "fix", s.first)
+                git(where, "pack-refs", "--all")
+                if where == s.remote:
+                    s.push(spare=work)
+                git(where, "update-ref", names + "Fix", work)
+            git(s.repo, "fetch", "-q", "origin", "main")
+            for name in ("used", "gone", "Gone"):
+                git(s.repo, "update-ref", "refs/heads/" + name, s.first)
+            git(s.tree("one", "-b", "one", s.first), "symbolic-ref", "HEAD", "refs/heads/USED")
+            _, rows, out = self.plan(s.repo)
+            for name in ("local fix", "remote fix", "local used"):
+                self.assertEqual(rows[name][0], "ASK", (name, rows[name]))
+                self.assertIn("differs only in capitals", rows[name][1])
+            self.expect(rows, local__one=("SAFE", "in origin/main"))
+            for name in ("local Fix", "remote Fix"):
+                self.assertNotEqual(rows[name][0], "SAFE", (name, rows[name]))
+            subprocess.run(["sh"], input=out[out.index("\nkeep="):], capture_output=True, text=True, check=True)
+            for name in ("refs/heads/fix", "refs/heads/Fix"):
+                with contextlib.suppress(subprocess.CalledProcessError):
+                    git(s.repo, "update-ref", "-d", name)
+            held = git(s.repo, "for-each-ref", "--format=%(objectname) %(refname)", "refs/cleanup-backup")
+            for sha in (s.first, work):
+                self.assertRegex(held, r"(?m)^%s refs/cleanup-backup/[\d-]+/commits/%s$" % (sha, sha))
+
+    def test_the_remotes_default_branch_stays_when_another_is_the_trunk(self):
+        rows = self.branches("--trunk", "release")
+        self.expect(rows, remote__release=("KEEP", "the trunk"), local__main=("KEEP", "default branch"),
+                    remote__main=("KEEP", "default branch"))
+
+    def test_fetched_pull_requests_are_not_branches(self):
+        _, rows, out = self.shared("app")
+        self.assertNotIn("remote pr/9", rows)
+        self.assertIn("- 1 ref(s) under origin/ that are not its branches", out)
+
     # --- reading -------------------------------------------------------------------------------
+
+    def test_another_repository_in_the_environment_is_ignored(self):
+        with mock.patch.dict(os.environ, GIT_DIR=os.path.join(BASE, "octo/woods/.git")):
+            rows = self.plan("app")[1]
+        self.assertEqual(rows, self.branches())
 
     def test_a_trunk_that_is_not_here_makes_nothing_safe(self):
         code, _, out = self.plan("app", "--remote", "old")
@@ -510,7 +581,7 @@ class CleanupPlan(unittest.TestCase):
             for shell in filter(shutil.which, ("bash", "zsh")):
                 run = subprocess.run([shell], input=out[out.index("\nkeep="):], capture_output=True, text=True)
                 self.assertEqual(run.returncode, 0, run.stderr)
-                for sha, name in ((s.first, "heads/main"), (s.second, "remotes/origin/other"), (lost, "worktrees/" + lost)):
+                for sha, name in ((s.first, "heads/main"), (s.second, "remotes/origin/other"), (lost, "commits/" + lost)):
                     self.assertRegex(run.stdout, r"%s commit\s+refs/cleanup-backup/[\d-]+/%s\n" % (sha, name))
                     ref = re.search(r"\S+/%s\n" % name, run.stdout).group().strip()
                     git(s.repo, "update-ref", "-d", ref)
@@ -545,9 +616,21 @@ class CleanupPlan(unittest.TestCase):
     def test_another_worktree_inside(self):
         self.expect(self.trees(), worktree__outer=("KEEP", "another worktree is inside it"))
 
+    def test_another_repository_in_a_tracked_folder(self):
+        self.expect(self.trees(), worktree__repo_inside=("KEEP", "another repository is inside a tracked folder: 1 (lib/a)"),
+                    worktree__repo_inside_2=("KEEP", "another repository is inside a tracked folder: 1 (lib)"),
+                    worktree__deep=("SAFE", ""))
+
+    def test_a_worktree_whose_settings_point_elsewhere(self):
+        self.expect(self.trees(), worktree__elsewhere=("CANNOT READ", "core.worktree"))
+
+    def test_a_branch_without_a_commit(self):
+        self.expect(self.trees(), worktree__unborn=("SAFE", "the branch no-commit-yet has no commit yet"))
+
     def test_locked_missing_and_submodules(self):
         self.expect(self.trees(), worktree__locked=("ASK", "locked: on a USB stick"), worktree__submodule=("ASK", "submodules"),
-                    worktree__missing=("ASK", "git worktree repair"))
+                    worktree__missing=("ASK", "git worktree repair"), worktree__submodule_before=("ASK", "submodules"),
+                    worktree__submodule_moved=("KEEP", "changed, not committed: 1 (sub)"))
 
     def test_the_main_worktree_and_the_one_you_stand_in(self):
         rows = self.shared("trees/standing")[1]
@@ -556,7 +639,8 @@ class CleanupPlan(unittest.TestCase):
 
     def test_something_in_progress(self):
         self.expect(self.trees(), worktree__merging=("KEEP", "a merge is in progress"), worktree__busy=("KEEP", "index.lock"),
-                    worktree__rebasing=("KEEP", "a rebase is in progress"), worktree__bisecting=("KEEP", "a bisect is in"))
+                    worktree__rebasing=("KEEP", "a rebase is in progress"), worktree__bisecting=("KEEP", "a bisect is in"),
+                    worktree__notes=("KEEP", "a merge of notes is in progress"))
 
     def test_changed_in_the_last_hours(self):
         self.expect(self.trees(), worktree__recent=("KEEP", "changed 12.0 hours ago"))
@@ -604,8 +688,8 @@ MUTATIONS = [
     # branches
     ("sha in self.in_trunk_refs or self.holds(self.trunk_sha, sha)", "False", "merged_by_ancestry"),
     ('        for p in (p for p in about if p["state"] == "MERGED"):', "        for p in ():", "merged_by_ancestry"),
-    ("        if name == self.trunk:\n            return KEEP, \"the trunk\"\n        if name in", "        if name in",
-     "the_trunk_and"),
+    ('            return KEEP, "the trunk"\n        if name == self.default:\n            return KEEP, "the remote\'s default branch"\n'
+     "        if name in", "            pass\n        if name in", "the_trunk_and"),
     ("        if name in self.used_by:\n", "        if False:\n", "the_trunk_and"),
     ("self.used_by.setdefault(re.sub(\"^refs/heads/\", \"\", fh.read().strip()), path)\n        # every",
      "pass\n        # every", "the_trunk_and"),
@@ -626,11 +710,19 @@ MUTATIONS = [
     ('self.verdicts.get(("remote", n)) == KEEP and self.live.get(n)', "self.live.get(n)", "closed_without"),
     ("== KEEP and self.live.get(n) == self.tracking.get(n)]", "== KEEP]", "a_local_branch_and"),
     ("        if sha != here:\n", "        if False:\n", "a_local_branch_and"),
-    ("gone = sorted(set(self.tracking) - set(live))", "gone = []", "gone_from_the_remote"),
+    ("gone = sorted(set(self.tracking) - set(live) - self.not_branches)", "gone = []", "gone_from_the_remote"),
     ('if p["oid"] != sha and not self.has(p["oid"]):', "if False:", "a_merged_commit"),
     ("return any(n in self.a.keep for n in names)", "return False", "names_to_keep"),
     ('return [line for line in out.split("\\n") if line]', "return out.splitlines()", "odd_branch_names"),
+    ("if verdict == SAFE and twins:", "if False:", "names_that_differ"),
+    ('| set(self.used_by)}', "}", "names_that_differ"),
+    ('update-ref \\"$keep/commits/$sha\\" \\"$sha\\"\\n"', 'rev-parse -q HEAD >/dev/null\\n"', "names_that_differ"),
+    ('            return KEEP, "the trunk"\n        if name == self.default:\n            return KEEP, "the remote\'s default branch"\n'
+     "        if self.live is None:", '            return KEEP, "the trunk"\n        if self.live is None:', "the_remotes_default"),
+    (" - self.not_branches)", ")", "fetched_pull"),
+    ('"GIT_NO_REPLACE_OBJECTS": "1", ', "", "no_pull_request_ever"),
     # reading
+    ('"GIT_DIR GIT_WORK_TREE', '"GIT_WORK_TREE', "another_repository_in_the"),
     ("        if not self.has(self.trunk_sha):\n", "        if False:\n", "a_trunk_that_is_not"),
     ("        if trunk not in live:\n            raise", "        if False:\n            raise", "a_remote_without"),
     ('"--repo", repo, ', "", "pull_requests_are_asked"),
@@ -677,6 +769,12 @@ MUTATIONS = [
     ("if said and p.returncode == 0 and not warnings:", "if False:", "a_worktree_that_cannot"),
     ('"refs/worktree", ', "", "refs_of_its_own"),
     ("return text if text.isprintable() and text == text.strip() else ascii(text)", "return text", "a_name_with"),
+    ("--ignore-submodules=none", "--ignore-submodules=all", "locked_missing"),
+    ('if "modules" in there:', "if False:", "locked_missing"),
+    ("        if repos:\n", "        if False:\n", "another_repository_in_a"),
+    ("            while above and above not in folders:\n", "            if above:\n", "another_repository_in_a"),
+    ("if not os.path.samefile(top, path):", "if False:", "a_worktree_whose"),
+    ('if w["branch"] and not w["HEAD"].strip("0"):', "if False:", "a_branch_without"),
     # the call
     ('            print("- " + line)\n        if self.others:', "            pass\n        if self.others:", "everything_read"),
     ("EXIT_OK, EXIT_WRONG_CALL, EXIT_UNREAD = 0, 2, 4", "EXIT_OK, EXIT_WRONG_CALL, EXIT_UNREAD = 4, 2, 0", "everything_read"),

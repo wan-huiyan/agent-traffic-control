@@ -27,6 +27,7 @@ import signal
 import subprocess
 import sys
 import time
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
 SAFE, KEEP, ASK, CANNOT = "SAFE", "KEEP", "ASK", "CANNOT READ"
@@ -46,7 +47,7 @@ ADD = {"GIT_NO_LAZY_FETCH": "1", "GIT_NO_REPLACE_OBJECTS": "1", "GIT_TERMINAL_PR
 
 GOING_ON = {"MERGE_HEAD": "a merge", "rebase-merge": "a rebase", "rebase-apply": "a rebase", "BISECT_LOG": "a bisect",
             "CHERRY_PICK_HEAD": "a cherry-pick", "REVERT_HEAD": "a revert", "sequencer": "a cherry-pick or revert",
-            "index.lock": "a git command (index.lock)"}
+            "NOTES_MERGE_WORKTREE": "a merge of notes", "index.lock": "a git command (index.lock)"}
 SECRET = re.compile(r"(^|/)\.env|\.(pem|key|p12|tfvars)$|secret|credential", re.I)
 REBUILT = re.compile(r"(^|/)(node_modules|__pycache__|\.DS_Store|\.pytest_cache|\.venv|venv)(/|$)|\.pyc$")
 
@@ -59,6 +60,7 @@ inside folders that git ignores or does not track: only the folder is named
 what a clean filter strips on commit, such as notebook outputs: git calls the file clean
 commits that only a reflog remembers (amended, reset, or made on a detached HEAD and left)
 stashes: they belong to the whole clone and stay when a worktree or branch goes
+settings that go too: a worktree's own (`git config --worktree`) and a branch's description
 other clones and other computers
 whether a branch is still in use, for instance a develop or release branch with nothing new on it: --keep it
 a merge that was undone on the trunk later: its commits are in the history, the change is not"""
@@ -117,6 +119,11 @@ def few(names):
     return "%d (%s%s)" % (len(names), ", ".join(shown(n) for n in names[:3]), ", ..." if len(names) > 3 else "")
 
 
+def fold(name):
+    """The same for two names that are one file on a disk that ignores capitals, as on most Macs."""
+    return unicodedata.normalize("NFD", name).casefold()
+
+
 def inside(path, folder):
     return path == folder or path.startswith(folder.rstrip(os.sep) + os.sep)
 
@@ -162,8 +169,8 @@ class Plan:
                 ("worktrees", self.read_worktrees), ("open pull requests", self.read_open),
                 ("all pull requests", self.read_prs))]
             remote, refs, self.worktrees, self.open, prs = [j.result() for j in jobs]
-        self.live, self.trunk, self.trunk_sha = remote or (None, self.a.trunk, None)
-        self.heads, self.tracking, self.others = refs or ({}, {}, [])
+        self.live, self.default, self.trunk, self.trunk_sha = remote or (None, None, self.a.trunk, None)
+        self.heads, self.tracking, self.others, self.not_branches = refs or ({}, {}, [], set())
         self.prs, self.prs_complete = prs or ([], False)
         self.in_trunk_refs = None
         if self.trunk_sha:
@@ -171,18 +178,19 @@ class Plan:
 
     def read_remote(self):
         """What the remote has now, not what this clone remembers of it."""
-        live, trunk = {}, self.a.trunk
+        live, default = {}, None
         out = self.git("ls-remote", "--symref", "--", self.a.remote, "HEAD", "refs/heads/*")[1]
         for line in lines(out):
             sha, ref = line.split("\t")
             if sha.startswith("ref: refs/heads/") and ref == "HEAD":
-                trunk = trunk or sha[len("ref: refs/heads/"):]
+                default = sha[len("ref: refs/heads/"):]
             elif ref.startswith("refs/heads/"):
                 live[ref[len("refs/heads/"):]] = sha
+        trunk = self.a.trunk or default
         if trunk not in live:
             raise Unread("it does not say which branch is the trunk" if not trunk else
                          "it has no branch %s, the trunk" % shown(trunk))
-        return live, trunk, live[trunk]
+        return live, default, trunk, live[trunk]
 
     def read_trunk(self):
         if not self.has(self.trunk_sha):
@@ -191,7 +199,11 @@ class Plan:
                             "refs/heads", "refs/remotes")[1].split())
 
     def read_refs(self):
-        heads, tracking, others = {}, {}, []
+        heads, tracking, others, not_branches, places = {}, {}, [], set(), []
+        for spec in lines(self.git("config", "--get-all", "remote.%s.fetch" % self.a.remote, ok=(0, 1))[1]):
+            source, _, target = spec.lstrip("+").partition(":")
+            if source.startswith("refs/") and not source.startswith("refs/heads/") and target:
+                places.append(target.partition("*"))  # for instance pull requests, among the remote's branches
         out = self.git("for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)%00%(upstream:remotename)%00"
                        "%(upstream:remoteref)", "refs/heads", "refs/remotes")[1]
         for line in lines(out):
@@ -204,9 +216,11 @@ class Plan:
                 continue
             elif ref.startswith(self.mine):
                 tracking[ref[len(self.mine):]] = sha
+                if any(ref.startswith(start) and ref.endswith(end) for start, _, end in places):
+                    not_branches.add(ref[len(self.mine):])
             else:
                 others.append(ref)
-        return heads, tracking, others
+        return heads, tracking, others, not_branches
 
     def read_worktrees(self):
         rows = []
@@ -330,6 +344,8 @@ class Plan:
             return KEEP, "you said to keep it"
         if name == self.trunk:
             return KEEP, "the trunk"
+        if name == self.default:
+            return KEEP, "the remote's default branch"
         if self.live is None:
             return CANNOT, "the remote did not answer"
         if self.open is None:
@@ -351,6 +367,8 @@ class Plan:
             return KEEP, "you said to keep it"
         if name == self.trunk:
             return KEEP, "the trunk"
+        if name == self.default:
+            return KEEP, "the remote's default branch"
         if name in self.used_by:
             return KEEP, "in use by the worktree %s: remove that first, then run this again" % shown(self.used_by[name])
         if self.worktrees is None:
@@ -411,6 +429,9 @@ class Plan:
                 points = os.path.join(own, fh.read()[:-1])
         if os.path.realpath(points) != os.path.realpath(os.path.join(path, ".git")):
             return [(CANNOT, "git in this folder answers for another repository, so its own .git file is broken")]
+        top = self.git("-C", path, "rev-parse", "--show-toplevel")[1][:-1]
+        if not os.path.samefile(top, path):
+            return [(CANNOT, "its settings (core.worktree) make git look in another folder: " + shown(top))]
         real = os.path.realpath(path)
         if inside(self.here, real):
             found.append((KEEP, "you are standing in it"))
@@ -432,7 +453,9 @@ class Plan:
                 (ASK, "ignored, which git deletes without a word", [r[3:] for r in rows if r[:2] == "!!"])):
             if names:
                 found.append((verdict, "%s: %s" % (what, few(names))))
-        hidden = []
+        hidden, folders = [], set()
+        if "modules" in there:
+            found.append((ASK, "it has submodules"))
         for row in self.git("-C", path, "ls-files", "-v", "-s", "-z")[1].split("\0"):
             if row[2:8] == "160000" and (ASK, "it has submodules") not in found:
                 found.append((ASK, "it has submodules"))
@@ -441,6 +464,14 @@ class Plan:
                 name = row.split("\t", 1)[1]
                 if os.path.lexists(os.path.join(path, name)):
                     hidden.append(name)
+            above = os.path.dirname(row.partition("\t")[2])
+            while above and above not in folders:
+                folders.add(above)
+                above = os.path.dirname(above)
+        # git never lists a .git, so `status` is empty although a whole history would go
+        repos = [f for f in folders if os.path.lexists(os.path.join(path, f, ".git"))]
+        if repos:
+            found.append((KEEP, "another repository is inside a tracked folder: " + few(repos)))
         if hidden:
             found.append((KEEP, "git was told not to watch (skip-worktree or assume-unchanged), so changes do not show: "
                           + few(hidden)))
@@ -474,9 +505,14 @@ class Plan:
     def each(self, kind, names, judge, title):
         def one(name):
             try:
-                return judge(name)
+                verdict, why = judge(name)
             except Unread as e:
                 return CANNOT, str(e)
+            twins = [n for n in self.names[kind] if n != name and fold(n) == fold(name)]
+            if verdict == SAFE and twins:
+                return ASK, "another branch differs only in capitals: %s. On a disk that ignores them, deleting one can " \
+                            "delete the other. Apart from that: %s" % (few(twins), why)
+            return verdict, why
         with ThreadPoolExecutor(WORKERS) as pool:
             answers = list(pool.map(one, names))
         for name, (verdict, why) in zip(names, answers):
@@ -510,9 +546,10 @@ class Plan:
 
         def remote_title(name):
             return "%s/%s [%s]" % (self.a.remote, shown(name), sha(name)[:12])
+        self.names = {"remote": set(self.live or {}) | set(self.tracking), "local": set(self.heads) | set(self.used_by)}
         live = sorted(self.live if self.live is not None else self.tracking)
         self.each("remote", live, self.remote_branch, remote_title)
-        gone = sorted(set(self.tracking) - set(live))
+        gone = sorted(set(self.tracking) - set(live) - self.not_branches)
         self.each("remote", gone, self.remote_branch, remote_title)
         self.each("local", sorted(self.heads), self.local_branch,
                   lambda name: "%s [%s]" % (shown(name), self.heads[name][0][:12]))
@@ -538,7 +575,9 @@ class Plan:
                     continue
             if (verdict, why) not in reasons:
                 reasons.append((verdict, why))
-        if w["branch"]:
+        if w["branch"] and not w["HEAD"].strip("0"):
+            good += "; the branch %s has no commit yet" % shown(w["branch"])
+        elif w["branch"]:
             good += "; its commits stay on the branch " + shown(w["branch"])
         rank = [KEEP, CANNOT, ASK]
         reasons.sort(key=lambda r: rank.index(r[0]))
@@ -570,13 +609,17 @@ class Plan:
             print("- " + line)
         if self.others:
             print("- %d branch(es) of other remotes: run this again with --remote <name>" % len(self.others))
+        others = len(self.not_branches - set(self.live or {}))
+        if others:
+            print("- %d ref(s) under %s/ that are not its branches, such as fetched pull requests" % (others, self.a.remote))
         print("\nBefore you delete anything, make backup refs. Read the list that the last command prints:\n")
         repo = "git -C " + shlex.quote(self.common)
         print("keep=refs/cleanup-backup/%s" % time.strftime("%Y-%m-%d-%H%M%S"))
         print("%s for-each-ref --format='%%(objectname) %%(refname:lstrip=1)' refs/heads refs/remotes |\n"
-              "  while read -r sha name; do %s update-ref \"$keep/$name\" \"$sha\"; done" % (repo, repo))
+              "  while read -r sha name; do %s update-ref \"$keep/commits/$sha\" \"$sha\"\n"
+              "    %s update-ref \"$keep/$name\" \"$sha\"; done" % (repo, repo, repo))
         print("%s worktree list --porcelain | sed -n 's/^HEAD //p' |\n"
-              "  while read -r sha; do %s update-ref \"$keep/worktrees/$sha\" \"$sha\"; done" % (repo, repo))
+              "  while read -r sha; do %s update-ref \"$keep/commits/$sha\" \"$sha\"; done" % (repo, repo))
         print("%s for-each-ref \"$keep\"" % repo)
 
 
