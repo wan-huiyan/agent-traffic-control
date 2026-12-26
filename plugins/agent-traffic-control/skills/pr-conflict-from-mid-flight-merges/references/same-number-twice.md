@@ -32,11 +32,29 @@ if t=$(git merge-tree --write-tree origin/main HEAD); then
   git ls-tree -r --name-only "$t" -- <folder> | sed 's|.*/||' | grep -oE '^V?[0-9]+' | sort | uniq -d
   git show "$t:<file>" | grep -oE '<pattern of a row that defines an id>' | sort | uniq -d
 else
-  echo "CONFLICT: settle it first, then look again"
+  echo "NOT CHECKED: a conflict, which you settle first, or git printed an error above"
 fi
 ```
 
-This sees `main` and your branch, not the other open ones. Run it again just before the merge.
+**No output proves something only if the folder and the pattern are right.** `^V?[0-9]+` fits `0017-a.md` and
+`V025__a.sql`. For other names change it, for example `^ADR-[0-9]+`. Run it once without `| uniq -d`: if no
+numbers come out, it checked nothing.
+
+One session writes several files with its number, so for handoffs list the names and see whose they are:
+
+```bash
+git fetch origin
+if t=$(git merge-tree --write-tree origin/main HEAD); then
+  git ls-tree -r --name-only "$t" -- docs/handoffs | grep -E 'session_<N>[^0-9a-z]'
+else
+  echo "NOT CHECKED: a conflict, which you settle first, or git printed an error above"
+fi
+```
+
+Your own handoff must be in the list. If it is not, nothing was checked: the folder or the pattern is wrong, or the
+file is not committed.
+
+Both see `main` and your branch, not the other open ones. Run it again just before the merge.
 
 ## Give yours a new number
 
@@ -49,7 +67,7 @@ The one that merged first keeps the number. If neither has merged, agree with th
 3. Change every reference to **your** number: inside the files, in the index, the tracker, the pull request's title and
    text. Leave references to the other one alone.
 4. Run the script that builds the site or index again, after the merge and not before.
-5. Check that both entries are there and that the clash check prints nothing.
+5. Check that both entries are there and that the clash check, with a pattern that fits, finds no clash.
 
 For a handoff, also rename the prompt that you wrote for the next session, and add one line to each handoff that names
 the other: neither replaces the other. A renamed branch needs a new pull request, so keep the branch name if you can.

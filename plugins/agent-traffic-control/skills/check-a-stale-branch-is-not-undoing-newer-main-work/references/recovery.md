@@ -7,10 +7,13 @@ git fetch origin
 # work in a new folder, because the restores below overwrite files
 git worktree add --no-track -b fix/restore-<topic> <new folder> origin/main && cd <new folder>
 # what the lost pull request had changed
-git show <its merge commit> -- <file>
+git show --first-parent <its merge commit> -- <file>
 # what the suspect commit took away
-git show <suspect commit> -- <file>
+git show --first-parent <suspect commit> -- <file>
 ```
+
+Keep `--first-parent`. Without it, a merge commit with two parents can print nothing, although it took lines away
+or deleted the file.
 
 1. List each lost line: what `main` says now, and what it should say.
 2. **Some lines went back:** edit those lines, and keep the newer wording around them. Do not run
@@ -37,7 +40,7 @@ and then it contradicts itself.
 ```bash
 git fetch origin
 # take the search text from the commit that landed
-git show <your merge commit> -- <file> | grep '^+'
+git show --first-parent <your merge commit> -- <file> | grep '^+'
 # was it there after the suspect commit
 git show <suspect commit>:<file> | grep -cF '<text>'
 # is it there now

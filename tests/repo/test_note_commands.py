@@ -219,5 +219,127 @@ class Commands(unittest.TestCase):
         self.assertLess(block.index("rebase --abort"), block.index("reset --keep"))
 
 
+class PageCommandsInARealRepository(unittest.TestCase):
+    """Checks whose silence means "all is well" must speak up in the case they are there for."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.repo = os.path.join(self.tmp, "clone")
+        self.git("init", "-q", "--bare", "origin.git", cwd=self.tmp)
+        self.git("clone", "-q", "origin.git", "clone", cwd=self.tmp)
+        self.git("checkout", "-q", "-b", "main")
+        self.commit("base", **{"f.txt": "one\ntwo\n"})
+        self.git("push", "-q", "origin", "main")
+
+    def git(self, *args, cwd=None):
+        return subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.com",
+                               "-c", "core.hooksPath=/dev/null", *args],
+                              cwd=cwd or self.repo, check=True, capture_output=True, text=True).stdout.strip()
+
+    def commit(self, message, **files):
+        for name, text in files.items():
+            path = os.path.join(self.repo, name)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w") as fh:
+                fh.write(text)
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", message)
+        return self.git("rev-parse", "HEAD")
+
+    def run_block(self, rel, having, **fill):
+        """Run the one block that holds `having`, with its <placeholders> filled in; `gh` is not called."""
+        block, = [b for b in fences(rel, "bash") if having in b]
+        block = "\n".join(line for line in block.split("\n") if not line.startswith(("gh ", "git worktree ")))
+        for name, value in fill.items():
+            block = block.replace("<%s>" % name.replace("_", " "), value)
+        self.assertNotRegex(block, r"(?m)^[^#\n]*<[a-z][^>\n]*>", "a placeholder was not filled in")
+        return subprocess.run(["bash", "-c", block], cwd=self.repo, capture_output=True, text=True, timeout=30).stdout
+
+    def test_did_it_land_shows_work_that_came_after_the_squash(self):
+        self.git("checkout", "-q", "-b", "feat")
+        self.commit("in the pull request", **{"f.txt": "one\ntwo\nlanded\n"})
+        self.git("checkout", "-q", "main")
+        self.git("merge", "-q", "--squash", "feat")
+        self.git("commit", "-q", "-m", "squash")
+        squash = self.git("rev-parse", "HEAD")
+        self.git("push", "-q", "origin", "main")
+        self.git("checkout", "-q", "feat")
+        rel = "check-a-stale-branch-is-not-undoing-newer-main-work/references/after-a-squash-merge.md"
+
+        def look():
+            return self.run_block(rel, "git show --stat", merge_commit=squash, your_files="f.txt", your_branch="feat")
+        self.assertNotIn("+landed", look())
+        self.commit("too late", **{"f.txt": "one\ntwo\nlanded\nlate commit\n"})
+        with open(os.path.join(self.repo, "f.txt"), "a") as fh:
+            fh.write("never committed\n")
+        with open(os.path.join(self.repo, "new.txt"), "w") as fh:
+            fh.write("new\n")
+        out = look()
+        for missing in ("+late commit", "+never committed", "?? new.txt"):
+            self.assertIn(missing, out)
+        # gh can leave the folder on main, where its files hide the late commit
+        self.git("checkout", "-q", "--", "f.txt")
+        self.git("checkout", "-q", "main")
+        out = look()
+        self.assertIn("## main", out)
+        self.assertIn("+late commit", out)
+
+    def test_recovery_shows_what_a_merge_with_two_parents_took_away(self):
+        old = self.git("rev-parse", "HEAD")
+        self.commit("good work", **{"f.txt": "one\nNEW\n", "added.txt": "x\n"})
+        self.git("checkout", "-q", "-b", "stale")
+        self.git("checkout", "-q", old, "--", "f.txt")
+        self.git("rm", "-q", "added.txt")
+        self.git("commit", "-q", "-m", "old files under a new parent")
+        self.git("checkout", "-q", "main")
+        self.git("merge", "-q", "--no-ff", "-m", "merge", "stale")
+        merge = self.git("rev-parse", "HEAD")
+        out = self.run_block("check-a-stale-branch-is-not-undoing-newer-main-work/references/recovery.md",
+                             "<suspect commit> -- <file>", its_merge_commit=merge, suspect_commit=merge,
+                             file="f.txt added.txt")
+        self.assertEqual(out.count("-NEW\n"), 2, out)
+        self.assertEqual(out.count("deleted file mode"), 2, out)
+
+    def two_branches(self, folder, *names, conflict=False):
+        for branch, name in zip(("ours", "main"), names):
+            self.git("checkout", "-q", "-B", branch, "origin/main")
+            self.commit(name, **{folder + "/" + name: branch}, **({"f.txt": branch} if conflict else {}))
+        self.git("push", "-q", "origin", "main")
+        self.git("checkout", "-q", "ours")
+
+    def test_the_clash_check_finds_two_files_with_one_number(self):
+        rel = "pr-conflict-from-mid-flight-merges/references/same-number-twice.md"
+        self.two_branches("docs/adr", "0017-a.md", "0017-b.md")
+        out = self.run_block(rel, "uniq -d", folder="docs/adr", file="f.txt",
+                             pattern_of_a_row_that_defines_an_id="[0-9]+")
+        self.assertEqual(out.split(), ["0017"])
+
+    def test_the_handoff_check_lists_both_sessions_with_one_number(self):
+        self.two_branches("docs/handoffs", "session_170_a_handoff.md", "session_170_b_handoff.md")
+        self.commit("another number", **{"docs/handoffs/session_170b_c.md": "", "docs/handoffs/session_1701_d.md": ""})
+        out = self.run_block("pr-conflict-from-mid-flight-merges/references/same-number-twice.md",
+                             "session_<N>", N="170")
+        self.assertEqual([os.path.basename(x) for x in out.split()],
+                         ["session_170_a_handoff.md", "session_170_b_handoff.md"])
+
+    def test_neither_number_check_is_silent_on_a_conflict(self):
+        self.two_branches("docs/handoffs", "session_170_a_handoff.md", "session_170_b_handoff.md", conflict=True)
+        rel = "pr-conflict-from-mid-flight-merges/references/same-number-twice.md"
+        self.assertIn("NOT CHECKED", self.run_block(rel, "session_<N>", N="170"))
+        self.assertIn("NOT CHECKED", self.run_block(rel, "uniq -d", folder="docs/handoffs", file="f.txt",
+                                                    pattern_of_a_row_that_defines_an_id="[0-9]+"))
+
+    def test_the_closing_word_search_finds_every_way_to_name_an_issue(self):
+        with open(os.path.join(SKILLS, "stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md"),
+                  encoding="utf-8") as fh:
+            search, = re.findall(r"^  (grep -inE '.*')$", fh.read(), re.M)
+        lines = {"closes #5": 1, "Fixes: o/r#5": 1, "does not fix #5": 1, "closes GH-5": 1,
+                 "closes https://github.com/o/r/issues/5": 1, "prefix #5": 0, "part of #5": 0}
+        for line, hits in lines.items():
+            out = subprocess.run(["bash", "-c", search], input=line + "\n", capture_output=True, text=True).stdout
+            self.assertEqual(bool(out), bool(hits), line)
+
+
 if __name__ == "__main__":
     unittest.main()

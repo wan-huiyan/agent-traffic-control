@@ -84,9 +84,15 @@ Then run the check again.
 your own commits never get there. `--is-ancestor`, `git branch --merged` and `git log origin/main..<branch>`
 call the work missing when it landed, and `git branch -d` proves nothing either way.
 
-1. `gh pr view <n> --json state,mergeCommit`, then `git show --stat <merge commit>`: is your last version in it?
-2. If it is, it landed. Do not push it again, and revert nothing.
-3. If it is not, the work was never committed, was pushed after the merge, or sat on no branch. Cherry-pick
+1. In the folder that holds the work: `git fetch origin`, then `git status -sb` and
+   `git diff origin/main -- <your files>`. If the first line of the status does not name your branch, the folder
+   has left it (`gh pr merge --delete-branch` does that). Then also run
+   `git diff origin/main <your branch> -- <your files>`, or its late commits stay hidden. A `+` line, or a new file with `??`, is in your folder and not on
+   `main`. A `-` line is only on `main`. Read each one: it is your missing work, or somebody has changed that
+   place since. `gh pr view <n>` and `git show --stat <merge commit>` do not settle it: they show that something
+   merged and the names of the files, but not a commit or an edit that came too late.
+2. If nothing of yours is missing, it landed. Do not push it again, and revert nothing.
+3. If something is, it was never committed, was pushed after the merge, or sat on no branch. Cherry-pick
    it onto a **new** branch from `origin/main`. Never go on building on the merged branch.
 4. If git says `untracked working tree files would be overwritten`, move those files to a backup folder and
    compare them. No `rm`, `git clean` or `reset --hard`: yours may be the only copy of an edit.

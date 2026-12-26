@@ -5,14 +5,26 @@
 ```bash
 git fetch origin
 gh pr view <n> --json state,mergeCommit -q '.state, .mergeCommit.oid'
-# what landed
+# which files it brought, but not whether your last version is in it
 git show --stat <merge commit>
-# no output: main still has these files as the pull request left them
-git fetch origin refs/pull/<n>/head && git diff FETCH_HEAD origin/main -- <your files>
+# the next two in the folder that holds the work, to find late commits and edits that were never committed
+git status -sb
+# a line with + is in your folder and not on main
+git diff origin/main -- <your files>
+# the same for the commits of your branch, because the folder may have left it
+git diff origin/main <your branch> -- <your files>
 ```
 
 - Read the merge commit, not the newest commit on `main`: that one may be somebody else's.
-- Output from the last line is not a loss by itself. Somebody may have edited the file since. Read it.
+- The first line of `git status -sb` names the branch that the folder is on. After `gh pr merge --delete-branch` that
+  can be `main`, and then only the last command shows a late commit. If the branch is gone, find its last commit
+  with `git reflog` and use that id.
+- Output from the last two is not a loss by itself: somebody may have edited the file since. Read it. A line
+  with `-` is only on `main`: somebody added it, or you deleted it too late.
+- **No output proves something only if the path is right.** A mistyped path prints nothing too. New files that
+  git does not track appear only in `git status`.
+- Do not compare `main` with the pull request's own last commit instead. That says "no difference" while a
+  commit or an edit that never reached the pull request is missing.
 - `gh pr merge` can print files that you never touched as `create mode`. Usually they are other people's,
   landed since you branched. The pull request carried them only if `git show --stat <merge commit>` lists
   them too.

@@ -50,8 +50,7 @@ git merge origin/main
 
 **Merge; do not rebase, unless you have to.** A merge needs no forced push, so it cannot delete what
 somebody else pushed. You settle each conflict once, not once for every commit. And if your branch was built on
-another one that was squash-merged since, a merge is often clean where a rebase conflicts: in a test with
-such a branch it was. For the exception, read [rebasing.md](references/rebasing.md) first.
+another one that was squash-merged since, a merge can be clean where a rebase conflicts. For the exception, read [rebasing.md](references/rebasing.md) first.
 
 | The conflict is in | Do this |
 |---|---|
@@ -102,7 +101,8 @@ word, and two migrations or decisions now have one number. So look in two places
 
 - **Before you take the next number, look at every branch,** not only `main` or your folder. An unmerged branch
   may have it already. The commands are in [same-number-twice.md](references/same-number-twice.md).
-- **Before you merge, look for doubles** in the trial-merged result. The same page has the command.
+- **Before you merge, look for doubles** in the trial-merged result. The same page has the command. Its pattern must fit
+  your file names, or it finds nothing.
 
 If there is a clash, the one that merged first keeps the number. Renumber yours, together with every reference to
 it, and leave the references to the other one alone. Keeping two rows with one id is no solution: most programs
@@ -111,7 +111,7 @@ show the first and hide the second.
 ## CI fails on a file you did not change
 
 On `pull_request`, CI tests your branch **merged with the current `main`**. If the same commit passes on your
-machine, `main` has moved. Fetch, and merge it in.
+machine, `main` has usually moved. Fetch, merge it in, and run the test again.
 
 ## More
 

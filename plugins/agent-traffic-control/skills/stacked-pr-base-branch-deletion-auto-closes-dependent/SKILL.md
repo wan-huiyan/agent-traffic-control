@@ -113,8 +113,10 @@ Look before you merge, and read the text of the squash commit as well, because i
 
 ```bash
 gh pr view <n> --json title,body,commits -q '.title, .body, (.commits[] | .messageHeadline, .messageBody)' |
-  grep -inE '\b(close[sd]?|fix(e[sd])?|resolve[sd]?):?[[:space:]]*[[:alnum:]_./-]*#[0-9]+'
+  grep -inE '\b(close[sd]?|fix(e[sd])?|resolve[sd]?):?[[:space:]]*([[:alnum:]_./-]*#|GH-|https?://[^[:space:]]*/issues/)[0-9]+'
 ```
+
+It also finds `GH-5` and full links. GitHub's page on closing words does not say whether those close an issue.
 
 Closed by mistake: `gh issue reopen <N> --comment "<which pull request closed it, and what is still to do>"`. How to find
 what closed it: [closing-words.md](references/closing-words.md).
