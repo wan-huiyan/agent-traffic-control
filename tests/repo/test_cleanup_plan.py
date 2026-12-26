@@ -135,7 +135,7 @@ def build_branches(base):
     s.push_all(dict(both, main=main, release=release, **{n: s.first for n in odd}, **{
         "twin-a": tip["twins"], "twin-b": tip["twins"], "gone-merged": tip["gone-merged"], "gone-lost": tip["gone-lost"],
         "behind-whole": tip["behind"]}))
-    s.heads(dict(both, ahead=ahead, behind=parent, mine=s.second, **{n: s.first for n in odd}, **{
+    s.heads(dict(both, ahead=ahead, behind=parent, mine=s.first, **{n: s.first for n in odd}, **{
         "twin-c": tip["local-twins"], "twin-d": tip["local-twins"]}))
     git(s.repo, "config", "branch.mine.remote", "origin")
     git(s.repo, "config", "branch.mine.merge", "refs/heads/open")
@@ -195,7 +195,7 @@ def build_trees(base):
     tree("on-a-branch", "--detach", "work^")
     nested = branch("outer")
     git(s.repo, "worktree", "add", "-q", "-b", "inner", os.path.join(nested, "out/inner"), first)
-    tree("outer-2", "-b", "outer-2", first)  # the same letters, but not inside
+    branch("clean-2")  # the same letters as clean, but not inside it
     git(s.repo, "worktree", "lock", "--reason", "on a USB stick", branch("locked"))
     missing = branch("missing")
     for name, sign in (("merging", "MERGE_HEAD"), ("bisecting", "BISECT_LOG"), ("busy", "index.lock")):
@@ -497,7 +497,7 @@ class CleanupPlan(unittest.TestCase):
 
     def test_a_clean_worktree_is_safe(self):
         self.expect(self.trees(), worktree__clean=("SAFE", "stay on the branch clean"), worktree__absent=("SAFE", ""),
-                    worktree__outer_2=("SAFE", ""))
+                    worktree__clean_2=("SAFE", ""))
 
     def test_files_that_are_in_no_commit(self):
         self.expect(self.trees(), worktree__modified=("KEEP", "changed, not committed: 1 (kept.txt)"),
@@ -589,7 +589,10 @@ MUTATIONS = [
     ("if later and not exact:", "if later:", "a_branch_name_used"),
     ('p["own"] and p["head"] in names', 'p["head"] in names', "a_fork_with"),
     ('"own": not r["isCrossRepository"] or login.lower() == owner', '"own": True', "a_fork_with"),
-    ("return self.judge(sha, {name}, False)", "return self.judge(sha, {name}, True)", "two_branches_never"),
+    ('        if lean:\n            kept = [n for n in (r[len(self.mine):] for r in self.containing(sha, self.mine))\n'
+     '                    if self.verdicts.get(("remote", n)) == KEEP and',
+     '        if True:\n            kept = [n for n in (r[len(self.mine):] for r in self.containing(sha, self.mine))\n'
+     '                    if n not in names and', "two_branches_never"),
     ('self.verdicts.get(("remote", n)) == KEEP and self.live.get(n)', "self.live.get(n)", "closed_without"),
     ("== KEEP and self.live.get(n) == self.tracking.get(n)]", "== KEEP]", "a_local_branch_and"),
     ("        if sha != here:\n", "        if False:\n", "a_local_branch_and"),
@@ -606,7 +609,9 @@ MUTATIONS = [
      "self.protected(sha or here", "        self.open = self.open or []\n        guard = self.protected(sha or here",
      "open_pull_requests_that"),
     ("if len(prs) >= OPEN_LIMIT:", "if False:", "open_pull_requests_that"),
-    ("prs or ([], False)", "prs or ([], True)", "no_gh_is_never"),
+    ("prs or ([], False)", "prs or ([], True)", "a_full_page"),
+    ("    except OSError as e:\n        raise Unread(\"%s did", "    except KeyError as e:\n        raise Unread(\"%s did",
+     "no_gh_is_never"),
     ("return prs, False", "return prs, True", "a_full_page"),
     ("if p.returncode not in ok:", "if False:", "a_full_page"),
     ("os.killpg(p.pid, signal.SIGKILL)", "p.kill()", "a_folder_that_hangs"),
@@ -667,7 +672,7 @@ class EachTestCanFail(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(2) as pool:
             answers = list(pool.map(try_one, enumerate(MUTATIONS)))
-        self.assertEqual([wrong for _, wrong in answers if wrong], [])
+        self.assertEqual("\n".join(wrong for _, wrong in answers if wrong), "")
         self.assertEqual(sorted(set(tests) - {t for t, _ in answers}), [], "no mutation proves that these can fail")
 
 

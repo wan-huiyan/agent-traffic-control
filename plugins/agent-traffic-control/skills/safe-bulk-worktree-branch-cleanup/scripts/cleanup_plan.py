@@ -376,8 +376,6 @@ class Plan:
         nested = [o["path"] for o in self.worktrees if o is not w and inside(o["path"], path)]
         if nested:
             found.append((KEEP, "another worktree is inside it and would go too: " + few(nested)))
-        if inside(self.here, path):
-            found.append((KEEP, "you are standing in it"))
         if "detached" in w:
             found.append((KEEP, w["HEAD"]))  # judged after the branches, in detached()
         if "locked" in w:
