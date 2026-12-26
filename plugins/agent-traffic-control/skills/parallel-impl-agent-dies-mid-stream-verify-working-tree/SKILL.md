@@ -2,7 +2,7 @@
 name: parallel-impl-agent-dies-mid-stream-verify-working-tree
 listing_tier: short
 description: |
-  Use when a subagent, fan-out or workflow run stalled, hit a rate limit, came back empty or says completed: find what it really left (edits, commits, files, pull request, review) before you rerun, finish or merge it. Also when a reviewer's blocking finding cites lines you don't recognise.
+  Use when a subagent, fan-out or workflow run stalled, hit a rate limit, came back empty or says completed: find what it really left (edits, commits, files, pull request, review) before you rerun, finish or merge. Also when a reviewer's blocking finding cites lines you don't know.
 author: Claude Code
 version: 1.4.0
 date: 2026-12-24
@@ -23,8 +23,8 @@ Check this before you take over, finish its last step or start a replacement. A 
 up, and one that says completed can leave a loop behind that still pushes or merges. Two workers on one
 branch overwrite each other, open a second pull request, or release twice.
 
-- Nothing of its may be in your list of running agents and background tasks. If something is, wait for it
-  or stop it by its task id. If you cannot tell, ask the helper.
+- Look at your list of running agents and background tasks. If the helper, or anything it started, is
+  there, wait for it or stop it by its task id. If you cannot tell, ask the helper.
 - Did several freeze together (billing, network, an MCP server)? Read
   [stalled-agents-that-wake-up.md](references/stalled-agents-that-wake-up.md) before you start replacements.
 

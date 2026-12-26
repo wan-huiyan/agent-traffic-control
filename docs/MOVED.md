@@ -139,7 +139,7 @@ It was never a skill, and nothing switched it on. It sat in the plugin's `contex
 |---|---|---|
 | `context-routing` | [archive/context-routing](../archive/context-routing/README.md), with its tests and its GitHub workflow file | nowhere |
 
-## Merged on 2026-12-26 (version 2.6.0): three pages about helpers
+## Merged after version 2.5.0: three pages about helpers
 
 They answered one question: a helper stopped, or says it is done, and what is really there? One page answers
 it now. The full old wording is at tag v2.3.1, in `plugins/agent-traffic-control/skills/`.
