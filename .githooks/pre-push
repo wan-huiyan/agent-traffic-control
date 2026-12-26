@@ -43,7 +43,7 @@
 #  7. Blocks a push whose listing is over budget by the vendored gate's OWN json
 #     verdict. Step 2's text report and this disagree on purpose: the text exit code
 #     covers only model-invocable skills, --json covers every skill.
-#  8. The resume-gate and leg-guard hooks' test suites.
+#  8. The resume-gate, leg-guard and save-a-copy hooks' test suites.
 #  9. Each hook's mutation check: breaks its guards in turn and fails if the suite
 #     does not notice.
 # 10. The issue-claim tests and the symptom-page and README tests (stdlib only).
@@ -59,6 +59,7 @@ set -e
 ROOT="$(git rev-parse --show-toplevel)"
 HOOKDIR="$ROOT/plugins/agent-traffic-control/hooks/resume-gate"
 LEGDIR="$ROOT/plugins/agent-traffic-control/hooks/leg-guard"
+COPYDIR="$ROOT/plugins/agent-traffic-control/hooks/save-a-copy"
 
 python3 "$ROOT/.github/scripts/validate_plugins.py"
 python3 "$ROOT/scripts/check_skill_descriptions.py" "$ROOT" --no-color --triggers
@@ -92,8 +93,12 @@ if [ -n "$PYTEST_PY" ]; then
     # blocked: exit 1, "the suite does not pass on the RESTORED file".
     $PYTEST_PY -m pytest "$LEGDIR/tests" -q
     $PYTEST_PY "$LEGDIR/tests/mutation_check.py"
+    # save-a-copy. Its mutation check refuses without pytest and counts only "a test
+    # failed", never "pytest could not run", so it cannot report a false green.
+    $PYTEST_PY -m pytest "$COPYDIR/tests" -q
+    $PYTEST_PY "$COPYDIR/tests/mutation_check.py"
 else
-    echo "pre-push: SKIPPED the resume-gate and leg-guard tests and mutation checks --" >&2
+    echo "pre-push: SKIPPED the resume-gate, leg-guard and save-a-copy tests and mutation checks --" >&2
     echo "          no pytest and" >&2
     echo "          no uv on this machine, and the mutation check reports a false green" >&2
     echo "          without pytest rather than an error. CI runs both." >&2

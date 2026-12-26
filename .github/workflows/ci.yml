@@ -66,6 +66,17 @@ jobs:
       - name: leg-guard hook — mutation check
         run: python3 plugins/agent-traffic-control/hooks/leg-guard/tests/mutation_check.py
 
+      # save-a-copy writes into people's repositories and says that their edits are safe.
+      # A wrong "copied" is worse than no hook, so each guard has a planted fault, and the
+      # check fails unless the test named for that fault really ran and failed.
+      - name: save-a-copy hook — tests
+        run: |
+          python3 -m pip install --quiet pytest
+          python3 -m pytest plugins/agent-traffic-control/hooks/save-a-copy/tests -q
+
+      - name: save-a-copy hook — mutation check
+        run: python3 plugins/agent-traffic-control/hooks/save-a-copy/tests/mutation_check.py
+
       # The issue claim is a script two sessions trust not to both say yes, and the
       # symptom page is the only route to most skills. Neither is covered above.
       - name: Issue-claim tests (against a stand-in gh)
