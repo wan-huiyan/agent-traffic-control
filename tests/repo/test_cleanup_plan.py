@@ -411,6 +411,14 @@ class CleanupPlan(unittest.TestCase):
         rows = self.branches("--keep", "origin/moved")
         self.expect(rows, remote__moved=("KEEP", "you said"), local__moved=("CANNOT READ", "another commit"))
 
+    def test_a_clone_of_one_branch_is_told_how_to_get_the_others(self):
+        url = git(os.path.join(BASE, "octo/app"), "config", "remote.origin.url").strip()
+        one = os.path.join(self.gh_state, "one")
+        git(self.gh_state, "clone", "-q", "--single-branch", url, one)
+        _, rows, _ = self.plan(one)
+        self.expect(rows, remote__squashed=("CANNOT READ", "run `git remote set-branches origin '*'` first, then `git fetch"))
+        self.assertNotIn("set-branches", str(self.branches()))
+
     def test_gone_from_the_remote_but_still_remembered_here(self):
         self.expect(self.branches(), remote__gone_merged=("SAFE", "already gone from the remote"),
                     remote__gone_lost=("KEEP", "`git fetch --prune` would drop it"))
@@ -695,6 +703,7 @@ class CleanupPlan(unittest.TestCase):
 # (text in the program, what replaces it, the test that must then fail)
 MUTATIONS = [
     # branches
+    ('in ("refs/heads/*", "refs/*") for s in specs', '!= "" for s in specs', "a_clone_of_one_branch"),
     ("sha in self.in_trunk_refs or self.holds(self.trunk_sha, sha)", "False", "merged_by_ancestry"),
     ('        for p in (p for p in about if p["state"] == "MERGED"):', "        for p in ():", "merged_by_ancestry"),
     ('            return KEEP, "the trunk"\n        if name == self.default:\n            return KEEP, "the remote\'s default branch"\n'

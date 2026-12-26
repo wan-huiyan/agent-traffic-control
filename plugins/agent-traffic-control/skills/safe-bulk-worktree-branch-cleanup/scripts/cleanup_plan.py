@@ -197,7 +197,7 @@ class Plan:
 
     def read_trunk(self):
         if not self.has(self.trunk_sha):
-            raise Unread("the remote has it at %s, which this clone does not have: %s" % (self.trunk_sha[:12], FETCH))
+            raise Unread("the remote has it at %s, which this clone does not have: %s" % (self.trunk_sha[:12], self.fetch()))
         return set(self.git("for-each-ref", "--merged=" + self.trunk_sha, "--format=%(objectname)",
                             "refs/heads", "refs/remotes")[1].split())
 
@@ -275,6 +275,15 @@ class Plan:
     def has(self, sha):
         return self.once(sha, lambda: self.git("cat-file", "-e", sha + "^{commit}", ok=(0, 1, 128))[0] == 0)
 
+    def fetch(self):
+        """What brings this clone up to date. A clone of one branch never gets the others by fetching."""
+        specs = self.once("specs", lambda: lines(self.git(
+            "config", "--get-all", "remote.%s.fetch" % self.a.remote, ok=(0, 1))[1]))
+        if any(s.lstrip("+").partition(":")[0] in ("refs/heads/*", "refs/*") for s in specs):
+            return FETCH
+        return "this clone follows only some branches: run `git remote set-branches %s '*'` first, then %s" % (
+            shown(self.a.remote), FETCH[len("run "):])
+
     def holds(self, newer, older):
         """Is every commit of `older` also in `newer`? Both must be here."""
         return newer == older or self.once((newer, older), lambda: self.git(
@@ -284,7 +293,7 @@ class Plan:
         """Would the work in this commit survive? `lean` lets it count on a remote branch that is KEEP.
         Remote branches never do that, so two branches can't make each other SAFE."""
         if self.in_trunk_refs is None:
-            return CANNOT, "the trunk was not read"
+            return CANNOT, "the trunk was not read: the end says why"
         if sha in self.in_trunk_refs or self.holds(self.trunk_sha, sha):
             return SAFE, "all its commits are in %s/%s" % (self.a.remote, shown(self.trunk))
         elsewhere, missing, later = [], [], []
@@ -363,7 +372,7 @@ class Plan:
                 gone, would = "no branch on the remote has this name", "may"
             return verdict, "%s%s; %s" % (gone, "" if verdict == SAFE else ", and `git fetch --prune` %s drop it" % would, why)
         if sha != here:
-            return CANNOT, "the remote has %s, this clone has %s: %s" % (sha[:12], (here or "nothing")[:12], FETCH)
+            return CANNOT, "the remote has %s, this clone has %s: %s" % (sha[:12], (here or "nothing")[:12], self.fetch())
         return self.judge(sha, {name}, False)
 
     def local_branch(self, name):
@@ -391,7 +400,7 @@ class Plan:
         if copy and copy != sha:
             why += " (%s/%s is at another commit, %s)" % (self.a.remote, shown(name), copy[:12])
             if verdict != SAFE and copy != self.tracking.get(name):
-                return CANNOT, "%s; %s" % (why, FETCH)
+                return CANNOT, "%s; %s" % (why, self.fetch())
         return verdict, why
 
     def kept(self, *names):
