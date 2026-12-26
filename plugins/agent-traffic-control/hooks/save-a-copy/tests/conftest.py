@@ -19,6 +19,8 @@ _real = subprocess.run(["git", "--exec-path"], stdout=subprocess.PIPE).stdout.de
 if os.path.exists(os.path.join(_real, "git")):
     os.environ["PATH"] = _real + os.pathsep + os.environ["PATH"]
 GIT = shutil.which("git")
+# what install.py names; 3.9 on a Mac, and not the one that runs pytest
+PYTHON = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable
 ME = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@invalid",
       "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@invalid"}
 
@@ -72,7 +74,7 @@ class Folder(object):
 
     def restore(self, ref, *files, **kw):
         """(exit status, text) of the restore command, run the way a session runs it."""
-        r = subprocess.run([sys.executable, str(HOOK / "save_a_copy.py"), "restore", str(kw.get("folder", self.path)),
+        r = subprocess.run([PYTHON, str(HOOK / "save_a_copy.py"), "restore", str(kw.get("folder", self.path)),
                             ref] + list(files), cwd=str(kw.get("cwd", self.path)),
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         return r.returncode, r.stdout.decode()

@@ -1350,8 +1350,13 @@ def _write(full, mode, data):
     try:
         if existed:
             os.replace(tmp, full)
-        else:
+            return
+        try:
             os.link(tmp, full, follow_symlinks=False)   # fails if something is there by now
+        except OSError:
+            if os.path.lexists(full):
+                raise
+            os.replace(tmp, full)           # a disk without hard links
     finally:
         if os.path.lexists(tmp):
             os.unlink(tmp)

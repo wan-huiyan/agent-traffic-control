@@ -29,6 +29,7 @@ HOOK = Path(__file__).resolve().parents[1]
 COPY, RESTORE, HOOKT, READ, INST = (
     "tests/test_copy.py::test_", "tests/test_restore.py::test_", "tests/test_hook.py::test_",
     "tests/test_reading.py::test_", "tests/test_install.py::test_")
+REALLY = COPY + "whatever_a_command_really_wipes_is_in_a_copy_or_asked_about"
 P, I = "save_a_copy.py", "install.py"
 
 # (what is broken, file, old text, new text, the test that must notice)
@@ -106,6 +107,9 @@ MUTATIONS = [
     ("submodule.recurse is overlooked", P, 'repo.config.get("submodule.recurse") == "true"', "False", COPY + "submodules"),
     ("the temporary folder stays", P, "    finally:\n        shutil.rmtree(scratch, ignore_errors=True)\n\n\ndef _leave",
      "    finally:\n        pass\n\n\ndef _leave", COPY + "nothing_is_left_in_the_temporary_folder"),
+    ("new files under a hard reset to another commit are overlooked", P,
+     '"tn" if elsewhere else "t", " ".join(["git reset"]', '"t", " ".join(["git reset"]', REALLY),
+    ("mv and checkout-index are overlooked", P, 'if sub in ("rm", "mv", "checkout-index"):', 'if sub in ("rm",):', REALLY),
     # ---- what it leaves out, and says ----
     ("ignored files are not asked about", P, '        if "i" in risk:', "        if False:",
      COPY + "ignored_files_are_never_copied_and_are_asked_about"),
@@ -186,6 +190,8 @@ MUTATIONS = [
      RESTORE + "it_does_not_write_through_a_link"),
     ("it writes into .git", P, 'or p.lower() == b".git" for p in parts', "for p in parts",
      RESTORE + "a_forged_copy_cannot_write_into_dot_git"),
+    ("it replaces a file that appears meanwhile", P, "            if os.path.lexists(full):\n                raise\n", "",
+     RESTORE + "something_that_appears_while_it_writes_is_not_replaced"),
     ("it takes any commit", P, "    if not ref.startswith(NAMESPACE):", "    if False:", RESTORE + "only_this_hooks_copies"),
     ("--to writes into a full folder", P, "    if to:\n        if os.path.lexists(to) and", "    if to:\n        if False and",
      RESTORE + "into_another_folder"),

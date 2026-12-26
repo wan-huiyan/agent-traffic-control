@@ -136,7 +136,8 @@ For `git log --all`, add `--exclude='refs/save-a-copy/*'` before `--all`.
   Shell commands of the Monitor tool do reach it, by the documentation.
 - **A folder known only when the command runs**, such as `cd "$(some-program)"`. It says so, and saves
   the current folder.
-- **An ignored file that a plain branch switch overwrites.** git does that without a word.
+- **An ignored file that a plain branch switch or `sparse-checkout` takes away.** git does that without a
+  word.
 - **`git stash drop` and `git stash clear`.** Those edits are commits already; `drop` prints the id.
 
 ## Risks
@@ -189,6 +190,8 @@ the file. The 100 MB limit comes from the last row: a few seconds at worst, insi
 The tests use scratch repositories, a throwaway home and no git identity. Those in `test_hook.py` run the
 exact command that `install.py` writes, on the interpreter it names. The mutation check plants one fault
 at a time in a copy of this folder, and counts it as caught only if the test named for it ran and failed.
+One test runs dozens of git commands for real in an untidy folder, and fails if anything vanished that is
+in no copy and was not asked about.
 
 What the tests found while this was built: `--git-dir` was passed on under a wrong name; a copy dated in
 the future by a wrong clock counted as the newest, so the real newest one was deleted; and restoring a

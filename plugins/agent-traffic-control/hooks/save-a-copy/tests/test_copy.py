@@ -1,4 +1,5 @@
 """What the copy holds, what it must leave alone, and when the hook asks."""
+import hashlib
 import os
 import shutil
 import subprocess
@@ -8,7 +9,7 @@ import time
 import pytest
 
 import save_a_copy as sac
-from conftest import HOOK, Folder, payload
+from conftest import HOOK, ME, Folder, payload
 
 root = os.geteuid() == 0
 
@@ -534,3 +535,54 @@ def test_sha256_repositories(tmp_path):
     (r.path / "b").unlink()
     said, asks = r.hook("git reset --hard")
     assert not asks and r.holds(r.refs()[0]) == {"a": "M", "b": "D"}
+
+
+def contents(repo):
+    """{git's id of the content: where}, for every file on disk and everything in the index."""
+    found = {}
+    for d, dirs, names in os.walk(str(repo.path)):
+        dirs[:] = [x for x in dirs if x != ".git"]
+        for n in names:
+            data = open(os.path.join(d, n), "rb").read()
+            found[hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()] = n
+    for row in repo.git("ls-files", "-s").splitlines():
+        found.setdefault(row.split()[1], "staged " + row.split("\t")[1])
+    return found
+
+
+@pytest.mark.parametrize("command", [
+    "git checkout -- .", "git checkout .", "git checkout HEAD -- .", "git checkout side -- .", "git checkout -f",
+    "git checkout -f side", "git checkout side extra.txt", "git switch -f side", "git switch --discard-changes side",
+    "git restore .", "git restore --staged .", "git restore -SW .", "git restore -s side -W .", "git restore -s side extra.txt",
+    "git reset", "git reset --hard", "git reset --hard side", "git reset --merge", "git reset side",
+    "git stash", "git stash -u", "git stash -a", "git stash -k", "git stash push -- a.txt",
+    "git clean -fd", "git clean -fdx", "git clean -fdX", "git clean -f d", "git rm -rf .", "git rm -f --cached a.txt",
+    "git mv -f new.txt a.txt", "git mv -f b.txt a.txt", "git read-tree HEAD", "git read-tree -u --reset side",
+    "git checkout-index -f -a", "git checkout -m side", "git checkout side", "git switch side", "git reset --keep side",
+    "git diff > ../p; git apply -R ../p", "git diff --name-only | xargs git checkout --", "git checkout -p < /dev/null",
+    "find . -name a.txt -exec git checkout -- {} \\;", "cd d && git checkout -- ..", "git stash; git stash pop",
+])
+def test_whatever_a_command_really_wipes_is_in_a_copy_or_asked_about(repo, command):
+    """The command is run for real in an untidy folder. What is gone afterwards must be
+    reachable from a reference (a copy, or git's own stash), or the hook must have asked."""
+    repo.write("a.txt", "a staged\n")
+    repo.git("add", "a.txt")
+    repo.write("a.txt", "a on disk\n")
+    repo.write("b.txt", "b on disk\n")
+    (repo.path / "d/c.txt").unlink()
+    repo.write("d/c.txt/deep", "a new folder where a file was\n")
+    repo.write("d/other", "new in d\n")
+    repo.write("new.txt", "new\n")
+    repo.write("extra.txt", "new here, tracked on side\n")
+    repo.write("added.txt", "added\n")
+    repo.git("add", "added.txt")
+    repo.write("added.txt", "added, then edited\n")
+    repo.write(".env", "ignored\n")
+    before = contents(repo)
+    said, asks = repo.hook(command)
+    assert contents(repo) == before
+    subprocess.run(["sh", "-c", command], cwd=str(repo.path), env=dict(os.environ, **ME), stdin=subprocess.DEVNULL,
+                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    kept = {x.split()[0] for x in repo.git("rev-list", "--all", "--objects").splitlines()}
+    lost = {before[oid] for oid in set(before) - set(contents(repo)) - kept}
+    assert not lost or (asks and lost == {".env"}), (command, lost, said)

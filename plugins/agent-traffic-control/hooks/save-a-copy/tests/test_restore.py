@@ -4,6 +4,7 @@ import shutil
 
 import pytest
 
+import save_a_copy as sac
 from conftest import Folder
 
 
@@ -168,6 +169,27 @@ def test_links_come_back_as_links(repo):
     os.unlink(str(repo.path / "link"))
     rc, said = repo.restore(repo.refs()[0])
     assert rc == 0 and os.readlink(str(repo.path / "link")) == "a.txt"
+
+
+def test_something_that_appears_while_it_writes_is_not_replaced(tmp_path, monkeypatch):
+    full = os.fsencode(str(tmp_path / "f"))
+    real = os.link
+
+    def late(src, dst, **kw):
+        (tmp_path / "f").write_text("just made by somebody else\n")
+        return real(src, dst, **kw)
+    monkeypatch.setattr(os, "link", late)
+    with pytest.raises(OSError):
+        sac._write(full, "100644", b"old\n")
+    assert (tmp_path / "f").read_text() == "just made by somebody else\n" and len(os.listdir(str(tmp_path))) == 1
+
+
+def test_a_disk_without_hard_links(tmp_path, monkeypatch):
+    def none(*a, **k):
+        raise OSError(45, "Operation not supported")
+    monkeypatch.setattr(os, "link", none)
+    sac._write(os.fsencode(str(tmp_path / "new/f")), "100755", b"x")
+    assert (tmp_path / "new/f").read_bytes() == b"x" and os.listdir(str(tmp_path / "new")) == ["f"]
 
 
 def test_only_this_hooks_copies(repo):

@@ -9,9 +9,7 @@ import pytest
 
 import install as ins
 import save_a_copy as sac
-from conftest import HOOK, payload
-
-PYTHON = ins.INTERPRETER if os.path.exists(ins.INTERPRETER) else sys.executable
+from conftest import HOOK, PYTHON, payload
 
 
 def run(data, command=None, **env):
@@ -55,6 +53,10 @@ def test_without_a_copy_it_asks_the_person_and_tells_the_session(repo):
     said = json.loads(out)["hookSpecificOutput"]
     assert rc == 0 and said["permissionDecision"] == "ask"
     assert "NOT SAVED" in said["permissionDecisionReason"] and "NOT SAVED" in said["additionalContext"]
+
+
+def test_the_interpreter_is_the_one_the_tests_use():
+    assert ins.INTERPRETER == "/usr/bin/python3"
 
 
 def test_the_limits_can_be_set(repo):
