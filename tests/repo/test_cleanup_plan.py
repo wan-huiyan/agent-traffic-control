@@ -242,16 +242,21 @@ def settings(base):
             "HOME": os.path.join(base, "home"), "XDG_CONFIG_HOME": os.path.join(base, "home")}
 
 
-BASE, RUNS = os.environ.get("CLEANUP_SCENES"), {}
+SCENES = os.environ.get("CLEANUP_SCENES")  # set for a planted fault: it uses the scenes that are already there
+BASE, RUNS = SCENES, {}
 
 
 def setUpModule():
     global BASE
-    if not BASE:
+    if not SCENES:
         BASE = os.path.realpath(tempfile.mkdtemp())
-        unittest.addModuleCleanup(shutil.rmtree, BASE)
         build(BASE)
-        unittest.addModuleCleanup(os.chmod, BASE + "/octo/trees/closed-folder/shut", 0o700)
+
+
+def tearDownModule():
+    if not SCENES:
+        os.chmod(BASE + "/octo/trees/closed-folder/shut", 0o700)
+        shutil.rmtree(BASE)
 
 
 def load(path):
