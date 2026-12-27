@@ -171,6 +171,31 @@ def test_what_each_command_can_wipe(at, command, risk):
     ("$(which git) reset --hard", ["."]),
     ("xcrun git reset --hard", ["."]),
     ("env -C wt git reset --hard", ["wt"]),
+    # an array: what `$W` is differs between bash and zsh, so it counts as unknown
+    ("F=(f.txt g.txt); git checkout $F", ["."]),
+    ("F=(f.txt); F+=(g.txt); git checkout $F", ["."]),
+    ("declare -a F=(f.txt); git checkout $F", ["."]),
+    ("W=(wt 'a b'); for w in $W; do git worktree remove --force $w; done", ["."]),
+    ("W=(wt); cd wt; git reset --hard", ["wt"]),
+    # a script that `cat` hands over
+    ("bash -c \"$(cat <<'E'\ncd wt\ngit reset --hard\nE\n)\"", ["wt"]),
+    ("eval \"$(cat <<E\ncd wt\ngit reset --hard\nE\n)\"; git clean -f", ["wt"]),
+    ("git commit -m \"$(cat <<'E'\ngit reset --hard\nE\n)\"", []),
+    # (( )) is arithmetic, ((a); b) and $((a) b) are commands
+    ("(( n = 1 << 2 ))\ngit reset --hard", ["."]),
+    ("(( (1 + 1) << 2 )) && git reset --hard", ["."]),
+    ("(( $(git reset --hard; echo 1) ))", ["."]),
+    ("(( n )) && cd wt; git reset --hard", ["wt", "."]),
+    ("for ((i=0; i<<1; i++)) do git reset --hard; done", ["."]),
+    ("((cd wt; git reset --hard); git clean -f)", ["wt", "."]),
+    ("x=$((git reset --hard) 2>&1)", ["."]),
+    ("x=$((git reset --hard); (echo x))", ["."]),
+    ("x=$(( (1 + 2) * 3 )); git reset --hard", ["."]),
+    # $OLDPWD is where the last `cd` of this command came from
+    ("cd wt; cd in; cd \"$OLDPWD\"; git reset --hard", ["wt"]),
+    ("cd wt; git -C \"$OLDPWD\" reset --hard", ["."]),
+    ("cd wt; cd in; cd -; git -C $OLDPWD reset --hard", ["wt/in"]),
+    ("cd wt; cd $SOMEWHERE_ELSE; cd -; git reset --hard", ["wt"]),
 ])
 def test_which_folder_is_meant(at, command, folders):
     assert list(dict.fromkeys(f for f, _ in at(command))) == folders
@@ -266,3 +291,28 @@ def test_each_place_a_variable_can_name_is_looked_at(tmp_path):
     r = sac.Reader(str(tmp_path))
     r.read_all("if x; then export GIT_DIR=/x; else export GIT_DIR=/y; fi; git reset --hard")
     assert sorted(t.place["GIT_DIR"] for t in r.targets if t.place) == ["/x", "/y"]
+
+
+def test_oldpwd_is_unknown_before_the_first_cd(at, monkeypatch):
+    """Where sh is dash, the hook inherits the OLDPWD of the shell that started the session."""
+    monkeypatch.setenv("OLDPWD", "/")
+    assert at("cd \"$OLDPWD\" && git reset --hard") == [(".", "t")]
+    assert at.unknown == ["$OLDPWD"]
+
+
+def test_reading_has_an_end(tmp_path):
+    """The clock ran only for the copies. A long command was read past Claude Code's own limit."""
+    import time
+    r = sac.Reader(str(tmp_path), time.monotonic() - 1)
+    assert [(t.folder, t.risk) for t in r.read_all("cd x; git reset --hard")] == [(str(tmp_path), "tn")]
+    r = sac.Reader(str(tmp_path), time.monotonic() - 1)
+    r.read_all("git status")
+    assert r.targets and r.unread
+
+
+def test_many_git_add_do_not_make_the_work_explode(at, monkeypatch):
+    calls = []
+    real = sac._top
+    monkeypatch.setattr(sac, "_top", lambda d: calls.append(1) or real(d))
+    at("git add f; git reset --hard; " * 60)
+    assert len(calls) < 1000                # 60 * 60 / 2 before

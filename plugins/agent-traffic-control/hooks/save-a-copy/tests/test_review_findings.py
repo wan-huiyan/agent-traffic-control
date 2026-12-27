@@ -395,3 +395,16 @@ def test_an_ignored_file_in_a_submodule_of_a_removed_worktree(parent, tmp_path):
     Folder(tmp_path / "wt/sub").write(".env", "x")
     said, asks = parent.hook("git worktree remove --force ../wt")
     assert asks and ".env" in said and "sub" in said
+
+
+# ---- the third review ----
+def test_what_could_not_be_read_is_said_even_if_this_folder_is_clean(repo, tmp_path, monkeypatch):
+    """Only the current folder is looked at then, so silence would hide the loss elsewhere."""
+    repo.git("worktree", "add", "-q", "--detach", str(tmp_path / "wt"))
+    Folder(tmp_path / "wt").write("a.txt", "edited\n")
+    command = "cd ../wt && git reset --hard"
+    assert "could not read all" not in repo.hook(command)[0]
+    assert "could not read all" in repo.hook(command + "\necho 'never closed")[0]
+    monkeypatch.setattr(sac, "SECONDS", 0)
+    said, asks = repo.hook(command)
+    assert asks and "could not read all" in said

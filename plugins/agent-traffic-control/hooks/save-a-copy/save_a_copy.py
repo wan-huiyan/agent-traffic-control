@@ -95,6 +95,8 @@ _WRAPPERS = frozenset((
     "time", "nohup", "exec", "command", "builtin", "noglob", "env", "nice", "caffeinate",
     "timeout", "gtimeout", "sudo", "doas", "stdbuf", "xargs", "parallel", "watch", "script",
     "setsid", "ionice", "flock", "find", "xcrun"))
+_ARITH = re.compile(r"\(\([^()\n]*(?:\([^()\n]*\)[^()\n]*)*\)\)")
+_CAT = re.compile(r"\$\(\s*cat\s*<<-?\s*[\\'\"]?(\w+)['\"]?[ \t]*\n(.*?)\n\t*\1\s*\)\s*", re.S)
 
 
 class Unreadable(Exception):
@@ -151,12 +153,13 @@ class _Parser(object):
         return end
 
     def _arith_end(self, i):
+        """The index past a `$(( ))`, or None for `$((cmd) ...)`, a subshell in a `$( )`."""
         depth, j = 0, i + 1
         while j < self.n:
             depth += {"(": 1, ")": -1}.get(self.t[j], 0)
             j += 1
-            if depth == 0:
-                return j
+            if depth == 1 and self.t[j - 1] == ")":
+                return j + 1 if self.t.startswith(")", j) else None
         raise Unreadable("unterminated $((")
 
     def _backticks(self, i):
@@ -173,10 +176,8 @@ class _Parser(object):
     def _expansion(self, i):
         """The index past a `$( )`, `$(( ))` or backtick text at `i`, or None."""
         t = self.t
-        if t.startswith("$((", i):
-            return self._arith_end(i)
         if t.startswith("$(", i):
-            return self._subst(i + 2)
+            return t.startswith("((", i + 1) and self._arith_end(i) or self._subst(i + 2)
         return self._backticks(i) if t[i] == "`" else None
 
     def quoted(self, i, closer):
@@ -285,10 +286,18 @@ class _Parser(object):
                 self._end_cmd(t[i:i + 2] if two else c)
                 i += 2 if two else 1
             elif c == "(":
+                if _ASSIGNMENT.fullmatch("".join(self._word)):
+                    self._take("$()")                   # F=(a b): what $F is, only the shell knows
                 self._end_cmd()
                 self.out.append(_IN)
-                parens += 1
-                i += 1
+                m = _ARITH.match(t, i)
+                if m:                                   # (( n = 1 << 2 )): that << is no heredoc
+                    _Parser(m.group(), self.out, self.depth + 1).quoted(0, None)
+                    self.out.append(_OUT)
+                    i = m.end()
+                else:
+                    parens += 1
+                    i += 1
             elif c == ")":
                 self._end_cmd()
                 if parens:
@@ -330,7 +339,7 @@ class _Shell(object):
     def __init__(self, dirs):
         self.dirs, self.back, self.after_chain = dirs, dirs, None
         # {name: values it can have}; None among them stands for one that only the shell knows
-        self.vars, self.env, self.unknown = {}, {}, ""
+        self.vars, self.env, self.unknown = {"OLDPWD": [None]}, {}, ""
         self.unsure = []                    # what expand() met of those
 
     def copy(self):
@@ -469,8 +478,9 @@ class Target(object):
 class Reader(object):
     """Finds the git commands in a shell command that can wipe unsaved edits."""
 
-    def __init__(self, cwd):
+    def __init__(self, cwd, until=None):
         self.cwd, self.targets, self.unknown, self.left = cwd, [], [], 0
+        self.until, self.unread = until, False      # when to stop reading; True if it did not get to the end
         self.before = ""                    # what joins this command to the last one
         self.nest = []                      # open `if`, `case`, `do` and `{`: what was known there
         self.piped = []                     # text that comes down a pipe
@@ -487,8 +497,14 @@ class Reader(object):
                 self.read(self.plain(t, sh), sh.copy(), 1)
         except (Unreadable, RecursionError):
             # bash runs the lines before a syntax error, so "it would not run" is not safe
+            self.unread = True
             self.targets.append(Target(self.cwd, "tn", "a git command in a text the hook cannot read"))
         return self.targets
+
+    def in_time(self):
+        import time
+        if self.until is not None and time.monotonic() > self.until:
+            raise Unreadable("no time left")
 
     def read(self, text, sh, depth=0):
         self.left -= len(text)              # `eval "$( )"` nested is read again at each level
@@ -498,6 +514,7 @@ class Reader(object):
         _Parser(text, events).parse(0)
         self.before, self.nest, self.piped = "", [], []
         for e in events:
+            self.in_time()
             if e is _IN:
                 outer.append((sh, self.before, self.nest, self.piped))
                 sh = sh.copy()
@@ -624,10 +641,13 @@ class Reader(object):
 
     @staticmethod
     def plain(text, sh):
-        """A script given as text: `$CMD` alone is looked up, the rest is left to its own shell."""
+        """A script given as text: `$CMD` alone is looked up, `$(cat <<E ...)` is what `cat` prints,
+        the rest is left to its own shell."""
         if _VAR.fullmatch(text):
             return "\n".join(expand(text, sh) or [])
-        return text.replace(_DOLLAR, "$")
+        text = text.replace(_DOLLAR, "$")
+        m = _CAT.fullmatch(text)
+        return m.group(2) if m else text
 
     def change_folder(self, base, rest, after, sh):
         old = sh.dirs
@@ -635,10 +655,11 @@ class Reader(object):
         if base == "popd" or args[:1] == ["-"] or (base == "pushd" and not args):
             stack = [] if args[:1] == ["-"] else old    # popd can go back further than one step
             sh.go_to(sh.back + stack, sh.unknown)
-            sh.back = old
+            sh.back = sh.vars["OLDPWD"] = old
             return
         del sh.unsure[:]
         values = expand(args[0], sh) if args else [os.path.expanduser("~")]
+        sh.back = sh.vars["OLDPWD"] = old
         if values is None:
             sh.unknown = _text(args[0])
             return
@@ -654,7 +675,6 @@ class Reader(object):
         if after in ("|", "&"):             # that `cd` was in a subshell of its own
             new = new + old
         sh.go_to(new, unknown)
-        sh.back = old
 
     def wrapper(self, base, rest, docs, after, sh, depth, env):
         if base == "find":                  # only what follows -exec is a command
@@ -731,6 +751,7 @@ class Reader(object):
                     self.git_command(first + second + rest, dirs, p, unknown, sh, depth)
 
     def git_command(self, words, dirs, place, unknown, sh, depth):
+        self.in_time()
         if not words:
             return
         sub, rest = words[0], words[1:]
@@ -747,7 +768,7 @@ class Reader(object):
                                for p in names]
             return
         if sub == "submodule" and "foreach" in rest:
-            inner = Reader(self.cwd)
+            inner = Reader(self.cwd, self.until)
             inner.left = self.left
             text = [w for w in rest[rest.index("foreach") + 1:] if w not in ("--recursive", "--quiet", "-q")]
             inner.read(" ".join(text).replace(_ANY, ""), _Shell(dirs or [self.cwd]), depth + 1)
@@ -777,7 +798,8 @@ class Reader(object):
                 continue                    # nothing can be lost in it yet
             while not os.path.isdir(d):
                 d = os.path.dirname(d)      # not there yet; it will be in the repository above it
-            took = [p for top, p in self.added if top == _top(d)] if "t" in risk else []
+            here = _top(d) if self.added and "t" in risk else None
+            took = [p for top, p in self.added if top == here]
             if took:
                 self.targets.append(Target(d, risk + "n" * ("n" not in risk), label, place,
                                            **dict(more, added=took, alone="n" not in risk)))
@@ -1612,13 +1634,11 @@ def answer(payload):
     text = given.get("command") if isinstance(given, dict) else None
     if not isinstance(text, str) or not _GIT.search(text) or not _RISKY.search(text):
         return None
-    cwd = payload.get("cwd")
-    reader = Reader(cwd if isinstance(cwd, str) and os.path.isdir(cwd) else os.getcwd())
-    targets = reader.read_all(text)
-    if not targets and not reader.unknown:
-        return None
     import time
-    until, facts, asks, queue = time.monotonic() + SECONDS, [], [], {}
+    cwd, until, facts, asks, queue = payload.get("cwd"), time.monotonic() + SECONDS, [], [], {}
+    reader = Reader(cwd if isinstance(cwd, str) and os.path.isdir(cwd) else os.getcwd(),
+                    until - SECONDS * 0.7)          # the rest is for the copies
+    targets = reader.read_all(text)
     for t in targets:
         for folder in worktree_folders(t, until) if "worktree" in t.more else [t.folder]:
             if os.path.isdir(folder):
@@ -1631,6 +1651,8 @@ def answer(payload):
     for u in dict.fromkeys(reader.unknown):
         facts.append("The command also uses a folder known only when it runs (%s). Nothing was copied there."
                      % _text(u))
+    if reader.unread:
+        facts.append("The hook could not read all of this command, so there may be no copy for other folders it uses.")
     if not facts and not asks:
         return None
     asks[6:] = ["NOT SAVED: the same in %d more places." % (len(asks) - 6)] if len(asks) > 6 else []
