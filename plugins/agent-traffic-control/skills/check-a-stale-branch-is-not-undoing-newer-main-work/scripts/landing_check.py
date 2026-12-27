@@ -73,6 +73,7 @@ a value put back to one from before the date below, when a later landing had cha
 an addition that goes while most of its lines are new in another file: that counts as moved
 an old line that comes back and also stands elsewhere in that file, or comes back in other words
 a conflict over one line that was settled with the branch's own value in a rebase: it looks like a later edit
+a conflict that was settled with lines that the branch wrote after the other work had landed, without having it
 a change of spaces alone that is put back in a line, when its commit changed other things in that file too
 landings from before the date below, and whether a removal is meant
 edits in your folder that are in no commit"""

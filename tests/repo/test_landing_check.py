@@ -277,6 +277,11 @@ class Undoing(Case):
         self.pull(self.s.commit(merged, ours, "mine again", 13))
         self.run_it()
         self.silent()
+        # written after #3 had landed, on a branch that did not have it. The page says that it can't see this
+        late = self.s.commit(self.s.first, {"figures.md": FIGURES.replace("row 3 | 10", "row 3 | 15")}, "mine", 5)
+        self.pull(self.s.commit(self.s.main, settled, "merge", 12, parents=[late, self.s.main]))
+        self.run_it()
+        self.silent()
         # a new value that was found while merging
         self.pull(self.s.commit(self.s.main, {"figures.md": settled["figures.md"].replace("15", "45")}, "merge", 12, parents=[mine, self.s.main]))
         self.run_it()

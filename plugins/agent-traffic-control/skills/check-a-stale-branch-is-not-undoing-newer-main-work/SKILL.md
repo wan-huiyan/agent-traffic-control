@@ -53,7 +53,7 @@ For the other side, we planted mistakes in the same repository:
 |---|---|
 | an old tree, committed on new `main` | 60 of 60 |
 | one line put back, where old and new line are much alike | 40 of 40 |
-| a conflict settled by keeping the branch's whole old file | 40 of 40, and named the right landing in 38 |
+| a conflict settled by keeping the branch's whole old file, when the branch's edit was older than the landing | 40 of 40, and named the right landing in 38 |
 
 **What it can't see:**
 - a **new** value written over somebody's landed one. Most honest edits do that, so it stays silent. If the landing had
@@ -65,6 +65,7 @@ For the other side, we planted mistakes in the same repository:
 - an addition that goes while most of its lines are new in another file: that counts as moved
 - an old line that comes back and also stands elsewhere in that file, or comes back in other words
 - after a rebase, a conflict over one line that was settled with the branch's own value
+- a conflict settled with lines that the branch wrote **after** the other work had landed, without having it
 - indentation put back in one line, when its commit changed other things in that file too
 - work that landed more than 60 days before the newest commit on `main` (`--days` changes that), and edits that you have not committed
 
