@@ -226,6 +226,7 @@ class Undoing(Case):
         self.assertRegex(self.out, r"#7\)\"\n  - run.sh: its change of the file mode is undone")
         self.assertEqual(self.code, 0)
         self.assertNotIn(CLEAN, self.out)
+        self.assertNotIn(": put back in", self.out)  # a landing that is undone as a whole is named once for each file
 
     def test_one_figure_put_back(self):
         self.check({"figures.md": self.s.text("figures.md").replace("row 7 | 70", "row 7 | 10")})
@@ -349,6 +350,60 @@ class WhichFiles(Case):
         self.assertEqual(self.undone(), [77])
 
 
+class Edges(Case):
+    """Where an answer could look clean, or name the wrong thing, though the rules above are right."""
+
+    def land(self, message, day, files):
+        self.s.land(message, day, files)
+        self.s.push(**{"heads/main": self.s.main})
+
+    def figure(self, *args):
+        """Put one landed figure back, and expect that it is noticed."""
+        self.check({"figures.md": self.s.text("figures.md").replace("row 7 | 70", "row 7 | 10")}, *args)
+        self.assertEqual(self.undone(), [2])
+
+    def test_a_figure_beside_a_new_picture(self):
+        """git gives the files one after another: a picture must not make the text before it count as one too."""
+        for n in range(4):  # the order goes by the names that git gives them
+            self.check({"figures.md": self.s.text("figures.md").replace("row 7 | 70", "row 7 | 10"), "picture": b"\0new %d" % n})
+            self.assertIn(2, self.undone())
+
+    def test_two_landings_undone_in_one_picture(self):
+        self.land("The best picture (#11)", 11, {"picture": b"\0three"})
+        self.check({"picture": b"\0one"})
+        self.assertEqual(self.undone(), [8, 11])
+
+    def test_a_wrong_clock_hides_nothing(self):
+        self.land("Too early (#11)", -400, {"early.md": "x\n"})
+        self.land("In between (#12)", 12, {"between.md": "x\n"})
+        self.figure()
+        self.land("Too late (#13)", 20000, {"late.md": "x\n"})
+        self.figure()
+
+    def test_a_very_long_time(self):
+        self.figure("--days", "30000")
+
+    def test_it_says_what_happened_to_the_file(self):
+        self.check({"old.txt": "an old page\nof 2 lines\n"})
+        self.assertRegex(self.out, r"#5\)\"\n  - old.txt: it took this file away, and it would be back with other text\n")
+        self.land("An icon (#11)", 11, {"icon": b"\0a"})
+        self.check({"icon": b"\0b"})
+        self.assertRegex(self.out, r"#11\)\"\n  - icon: the version that it added would be replaced\n")
+
+    def test_an_old_line_that_proves_nothing(self):
+        # 4 stood beside 5, not in its place: another landing took it away later
+        self.land("Pairs (#11)", 10.1, {"pairs.md": "a\n| east | 4 |\nb\nc\nd\n"})
+        self.land("East again (#12)", 10.2, {"pairs.md": "a\n| east | 4 |\n| east | 5 |\nb\nc\nd\ne\n"})
+        self.land("Fewer (#13)", 10.3, {"pairs.md": "a\n| east | 5 |\nb\nd\ne\n"})
+        self.check({"pairs.md": "a\n| east | 4 |\nb\nd\ne\n"})
+        self.silent()
+        # the old line also stands elsewhere
+        self.land("Twice (#14)", 10.4, {"twice.md": "a\n| west | 1 |\nb\n| west | 1 |\nc\nd\n"})
+        self.land("Once (#15)", 10.5, {"twice.md": "a\n| west | 2 |\nb\n| west | 1 |\nc\ne\n"})
+        self.check({"twice.md": "a\n| west | 1 |\nb\n| west | 1 |\nc\ne\n"})
+        self.silent()
+
+
 class TheRest(Case):
     """Numbers, closing words, other pull requests, and which commit this is about."""
 
@@ -368,6 +423,10 @@ class TheRest(Case):
         self.assertIn('WARNING  "close #5" in the description closes the issue although "not" stands before it', self.out)
         self.assertRegex(self.out, r'CLOSES   "resolves octo/app#7" in the message of commit [0-9a-f]+ closes')
         self.assertIn("1 warning(s). Decide", self.out)
+        self.pull(self.pr["headRefOid"], body="It doesn\u2019t close #5.\n\nThis does not\nfix #6 yet.\n\nNot today\n\nfixes #8\n- not here\n- fixes #9")
+        self.run_it()
+        self.assertEqual(re.findall(r'^WARNING  "(.*?)"', self.out, re.M), ["close #5", "fix #6"])
+        self.assertEqual(re.findall(r'^CLOSES   "(.*?)" in the desc', self.out, re.M), ["fixes #8", "fixes #9"])
 
     def test_pull_requests_that_are_based_on_it(self):
         self.pull(self.s.commit(self.s.main, {"a": "a\n"}, "x", 20))
@@ -401,8 +460,9 @@ class TheRest(Case):
         head = self.s.commit(self.s.first, {"a": "a\n"}, "x", 20)
         self.pull(head, isCrossRepository=True)
         self.s.push(**{"heads/mine": self.s.first})  # a branch of the same name here is another one
-        self.run_it("50")
-        self.silent()
+        for number in ("50",), ():  # without a number, it is the one with the commit of this folder
+            self.run_it(*number)
+            self.silent()
         self.s.push(**{"heads/release": self.s.first})
         self.pull(head, baseRefName="release")
         self.run_it()
@@ -652,7 +712,7 @@ FAULTS = {
         [("self.main, self.trial)[1])\n        self.added", "self.main, self.main)[1])\n        self.added", "old_files_on_top"),
          ("added = [n for n in put if main_has[n] > old[n]]", "added = put", "a_new_value"),
          ("removed = [n for n in cut if main_has[n] < old[n]]", "removed = cut", "a_new_value"),
-         ("waived = [n for n in removed if n in undone and n not in back]", "waived = []", "old_files_on_top"),
+         ("waived = [n for n in removed if n in undone and n not in back]", "waived = []", "two_landings_undone"),
          ("len(back) + len(waived) == len(removed):", "True:", "a_new_value"),
          ("        self.judge_places(path, makers", "        0 and self.judge_places(path, makers", "one_figure"),
          ("if all(n in cutters for n in now) else same_but_figures", "if all(n in cutters for n in now) else (lambda a, b: False)",
@@ -669,13 +729,23 @@ FAULTS = {
          ("for exact in (False, True):  #", "for exact in (False,):  #", "files_that_have"),
          ("return collections.Counter([blob.encode()])", "return collections.Counter()", "files_that_have"),
          ("if step.mode == NONE else\n", "if False else\n", "old_files_on_top")],
-        [('"--since=%d" % self.since', '"--since=0"', "how_far_back"),
+        [('"--since-as-filter=%d" % self.since', '"--since-as-filter=%d" % (self.since - 99 * 86400)', "how_far_back"),
          ("            self.unread.append(\"%d older", "            print(\"%d older", "how_far_back"),
          ("for commit in order[:most]:", "for commit in order:", "long_lists"),
          ("self.warnings += len(order) - most", "pass", "long_lists"),
          ('"--first-parent", "-m", "--no-show-signature"', '"--no-show-signature"', "a_landing_by_merge"),
          ("if c.vanished:", "if False:", "old_files_on_top"),
          ("self.trial = tree", "self.trial = self.head", "only_behind")]],
+    "Edges": [
+        [("start:min(at, start + 8000)", "start:start + 8000", "a_figure_beside_a_new_picture"),
+         ('"--since-as-filter=%d"', '"--since=%d"', "a_wrong_clock"),
+         ('"--until=%d" % time.time(), ', "", "a_wrong_clock"),
+         (", 10 ** 8)", ", 0)", "a_very_long_time"),
+         ("if step.mode == NONE else \"its change", "if False else \"its change", "it_says_what"),
+         ("if self.text.get(step.new) is None else", "if False else", "it_says_what")],
+        [("and maker.when >= cutters[line].when", "", "an_old_line_that_proves"),
+         ("if n in cutters and not before[n])", "if n in cutters)", "an_old_line_that_proves"),
+         ("and maker.sha not in whole", "", "old_files_on_top")]],
     "TheRest": [
         [("            if len(stems) > 1 and", "            if False and", "two_files"),
          ("[int(m.group(1))]", "[m.group(1)]", "two_files"),
@@ -683,6 +753,8 @@ FAULTS = {
          ("if repeats and 2 * repeats >=", "if False and 2 * repeats >=", "two_files"),
          ('name.partition(".")[0]', "name", "two_files"),
          ("if NOT.search(line[:m.start()]):", "if False:", "closing_words"),
+         ("['\\u2019]t)", "'t)", "closing_words"),
+         ('re.sub(r"[ \\t\\r]*\\n[ \\t]*(?=[a-z])", " ", text)', "text", "closing_words"),
          ('for where in ("title", "body"):', 'for where in ("body",):', "closing_words"),
          ('            self.closing("the message', '            0 and self.closing("the message', "closing_words"),
          ("        found = self.based_on(self.pr[", "        found = 0 and self.based_on(self.pr[", "pull_requests_that"),
@@ -691,6 +763,7 @@ FAULTS = {
          ("reversed(have)", "have", "not_the_same"),
          ("elif not pushed and (name or self.source):", "elif False:", "not_the_same")],
         [('self.pr and self.pr["isCrossRepository"] else "refs/heads/" + name', 'False else "refs/heads/" + name', "a_pull_request_from"),
+         ('if not p["isCrossRepository"] or p["headRefOid"] == self.folder]', 'if not p["isCrossRepository"]]', "a_pull_request_from"),
          ('self.a.base or self.pr and self.pr["baseRefName"]', "self.a.base", "a_pull_request_from"),
          ('if self.pr["state"] != "OPEN":', "if False:", "too_late"),
          ("        if not c.files:\n", "        if False:\n", "too_late"),
@@ -727,7 +800,7 @@ FAULTS = {
          ("if a.days < 1 or", "if", "a_failure_of")]]}
 
 
-CASES = Undoing, WhichFiles, TheRest, NotRead
+CASES = Undoing, WhichFiles, Edges, TheRest, NotRead
 
 
 class Faults:

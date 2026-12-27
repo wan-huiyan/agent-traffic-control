@@ -65,8 +65,11 @@ QUIET = ["-c", "core.hooksPath=" + os.devnull, "-c", "core.fsmonitor=false", "-c
          "-c", "fetch.writeCommitGraph=false"]
 
 CANNOT_SEE = """\
-an edit that writes a NEW value over somebody's landed one: that is what most honest pull requests do
-a part of an addition that goes, while some of its lines stay
+an edit that writes a NEW value over somebody's landed one: most honest pull requests do that (if the landing had only added lines, and all go, it does warn)
+a part of an addition that goes, or a part of a removal that comes back, while the rest stays
+one of several places that a landing changed, put back to an old text that is not much like the new one
+what landed in a file before main renamed that file
+a value put back to one from before the date below, when a later landing had changed it again
 an addition that goes while most of its lines are new in another file: that counts as moved
 an old line that comes back and also stands elsewhere in that file, or comes back in other words
 a conflict over one line that was settled with the branch's own value in a rebase: it looks like a later edit
@@ -78,7 +81,7 @@ NONE = "000000"  # the mode of a file that is not there
 # a line with only brackets or dashes says nothing about whose work it is
 TELLING = re.compile(rb"[0-9A-Za-z\x80-\xff]")
 CLOSING = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s*(?:[\w./-]*#|GH-|https?://\S*/issues/)\d+", re.I)
-NOT = re.compile(r"(?:\b(?:not|never|without|cannot|no longer)|n't)\b[^.!?\n]*$", re.I)
+NOT = re.compile(r"(?:\b(?:not|never|without|cannot|no longer)|n['\u2019]t)\b[^.!?\n]*$", re.I)
 NUMBER = re.compile(r"(\d+)[-_. ]")
 DATE = re.compile(r"(?:19|20)\d\d[-_.]?(?:0\d|1[0-2])[-_.]?(?:[0-2]\d|3[01])(?!\d)")
 
@@ -253,14 +256,20 @@ class Compare:
         for old, new in self.moved.items():  # what landed in the old place must be in the new one
             self.files[old] = (self.files[old][0], self.files[new][1], self.files[old][2], self.files[new][3])
             self.vanished.remove(old)
-        self.since = int(self.git("log", "-1", "--no-show-signature", "--format=%ct", self.main)[1]) - self.days * 86400
+        # the newest commit that is not dated in the future: one wrong clock would leave out everything else
+        newest = self.git("log", "-1", "--first-parent", "--no-show-signature", "--until=%d" % time.time(), "--format=%ct", self.main)[1]
+        self.since = max(int(newest or time.time()) - self.days * 86400, 10 ** 8)  # git does not take a smaller number for seconds
         if self.files:
             self.read_landed()
 
     def read_landed(self):
         paths = list(self.files) if len(self.files) <= PATHS_AT_ONCE else []
-        out = self.git("--literal-pathspecs", "log", "--first-parent", "-m", "--no-show-signature", "--since=%d" % self.since,
-                       "--format=%x01%H%x02%ct%x02%as%x02%s", *self.RAW, self.main, "--", *paths)[1]
+        # --since stops at the first commit with an old date, and one wrong clock would hide all landings below it.
+        # The filter alone would compare the files of the whole history, so the second call ends at the oldest one.
+        window = "--since-as-filter=%d" % self.since
+        oldest = self.git("rev-list", "--first-parent", window, self.main)[1].split()[-1]
+        out = self.git("--literal-pathspecs", "log", "--first-parent", "-m", "--no-show-signature", window,
+                       "--format=%x01%H%x02%ct%x02%as%x02%s", *self.RAW, self.main, "--not", oldest + "^@", "--", *paths)[1]
         parts, commit = iter(out.split("\0")), None
         for part in parts:
             part = part.lstrip("\n")
@@ -297,7 +306,7 @@ class Compare:
         for blob in small:
             start = out.index(b"\n", at) + 1
             at = start + int(out[at:start].split(b" ")[2])
-            if b"\0" not in out[start:start + 8000]:
+            if b"\0" not in out[start:min(at, start + 8000)]:  # `out` goes on with the next file
                 self.text[blob] = out[start:at]
             at += 1
 
@@ -380,12 +389,14 @@ class Compare:
                 whole.add(step.commit.sha)
                 self.found.append((step.commit, path, "it took this file away, and it would be back" if step.mode == NONE else
                                    "undone: the text from before it is back" if removed else
+                                   "the version that it added would be replaced" if self.text.get(step.new) is None else
                                    "all %d line(s) that it added would be gone, such as \"%s\"" % (len(gone), short(gone[0]))))
             elif gone and not exact and len(gone) == len(added) and self.lost_in_conflict(path, step.commit, gone, cutters):
                 self.found.append((step.commit, path, "its %d line(s) are gone, and what stands there was written before it landed: a "
                                    "conflict settled with the branch's side?" % len(gone)))
             elif step.old_mode != step.mode == main_mode and step.old_mode == mode != NONE:
-                self.found.append((step.commit, path, "its change of the file mode is undone"))
+                self.found.append((step.commit, path, "it took this file away, and it would be back with other text"
+                                   if step.mode == NONE else "its change of the file mode is undone"))
         self.judge_places(path, makers, cutters, whole)
 
     def judge_places(self, path, makers, cutters, whole):
@@ -588,7 +599,8 @@ class Check:
         self.did.append("title and description")
 
     def closing(self, where, text):
-        for line in text.splitlines():
+        # a sentence that goes on in the next line: "does not" may stand at the end of the line before
+        for line in re.sub(r"[ \t\r]*\n[ \t]*(?=[a-z])", " ", text).splitlines():
             for m in CLOSING.finditer(line):
                 words = shown(" ".join(m.group().split()))
                 if NOT.search(line[:m.start()]):
@@ -737,7 +749,8 @@ class Check:
         if c.judged < wanted:
             self.did.append("ONLY %d of the %d files that others changed too, the newest work first" % (c.judged, wanted))
         if c.cut:
-            self.unread.append("%d older landings in files that change very often: it looks at the newest %d in each" % (c.cut, LANDINGS))
+            self.unread.append("%d older landings in files that change very often: it looks at the newest %d in each. "
+                               "A smaller --days covers less time, but all of it" % (c.cut, LANDINGS))
 
     def read_numbers(self):
         self.needs("compare")
