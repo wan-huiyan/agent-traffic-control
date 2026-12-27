@@ -164,7 +164,7 @@ checks you actually did.
 
 ## Related skills in this toolkit
 
-- [`verify-a-squash-merge-by-content-not-lineage`](../verify-a-squash-merge-by-content-not-lineage/SKILL.md) — "PR merged but half my work is missing" after one-subagent-per-task development
+- [`check-a-stale-branch-is-not-undoing-newer-main-work`](../check-a-stale-branch-is-not-undoing-newer-main-work/references/after-a-squash-merge.md) — "PR merged but half my work is missing" after one-subagent-per-task development
 - [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../parallel-impl-agent-dies-mid-stream-verify-working-tree/SKILL.md) — a subagent reported the task complete and the PR is still open
 
 One more that belongs to this same pre-dispatch window, what you can still decide

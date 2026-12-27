@@ -24,7 +24,7 @@ symptom_area: pr
 symptom: "A squash merge that listed several issues after one \"Closes\" closed only the first."
 first_step: "Write one closing keyword per issue; close the others by hand."
 ---
-> **Retired on 2026-12-24 (version 2.0.0):** GitHub documents it: one closing keyword per issue. The part worth keeping is in [`prep-pr-close-keyword-auto-closes-issue`](../../plugins/agent-traffic-control/skills/prep-pr-close-keyword-auto-closes-issue/SKILL.md). The plugin no longer installs this page.
+> **Retired on 2026-12-24 (version 2.0.0):** GitHub documents it: one closing keyword per issue. The part worth keeping is in [`stacked-pr-base-branch-deletion-auto-closes-dependent`](../../plugins/agent-traffic-control/skills/stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md#closing-words-before-an-issue-number). The plugin no longer installs this page.
 
 # GitHub squash-merge auto-closes only one issue per PR
 

@@ -1,59 +1,67 @@
 # Old content on screen: you are looking at another checkout
 
-Read this when a local dev server, a `file://` page or the Read tool shows old content although the edit is saved or merged. The short version is in [../SKILL.md](../SKILL.md).
+Read this when a dev server, a `file://` page, the Read tool or your own CLAUDE.md shows old text although the change is
+saved or merged. Short version: [../SKILL.md](../SKILL.md).
 
-## The cause
-
-Every git worktree has its own copy of every file. A server, a browser bookmark and a tool call each read one path on disk, and none of them knows which branch is checked out there. Restarting the server, clearing caches or touching a file changes nothing, because the reader is looking at a different file.
-
-Before you suspect a cache, ask both copies:
+Every worktree has its own copy of every file, and a reader opens one path without knowing its branch. Restarting the
+server or clearing a cache changes nothing. Ask both copies first:
 
 ```bash
 git worktree list
-grep -c "<a string only the new version has>" <their copy> <your copy>
+grep -c "<text that only the new version has>" "<their copy>" "<your copy>"
 ```
 
-Different counts: this is it. Same counts: look for a real cache instead.
+Different counts: this is it. Same counts: look for a real cache.
 
 ## A local dev server keeps serving the old page
-
-You edited a template in worktree B and the server runs in worktree A. The page comes back byte-identical, and `touch app.py` or clearing a template cache does not help. This happens with any server that watches files, not only Flask.
 
 ```bash
 # which folder does the server run in?
 pid=$(lsof -tiTCP:<port> -sTCP:LISTEN | head -1); [ -n "$pid" ] && lsof -a -p "$pid" -d cwd
-# its branch, and any open edits
-git -C <worktree A> status -sb
+git -C "<that folder>" status -sb
 ```
 
-1. **Bring the edit to the server.** Commit in B, then, if A is clean and on the branch the work belongs to: `git -C <worktree A> merge --ff-only <your branch>`. It refuses anything that is not a plain fast-forward.
-2. **Or run the server from B.** Stop A's server only if you started it, by its process ID, or use another port.
-3. Copying one file across proves the point and nothing more. It overwrites A's copy silently, so do not work that way.
-
-Check: `curl -s http://127.0.0.1:<port>/<page> | grep -c "<the string>"` is above 0. A new file you never committed exists only in B, so the server cannot see it either. If your project has a hook that copies files between checkouts, see what it does first: it may bring your edit over or undo it.
+- **Run the server from your worktree**, on another port. Stop the old server only if you started it, by its process ID.
+- **Or bring the change to it:** commit, then, if that folder is clean, on the branch the work belongs to and not pinned,
+  `git -C "<that folder>" merge --ff-only <your branch>`.
+- Don't copy the file across: that overwrites the other copy without a word. If a hook copies files between checkouts,
+  read what it does first.
 
 ## A `file://` bookmark still shows the old page after the merge
 
-The browser reads whatever that folder's branch holds, and merging updates no folder on disk. A path with `.claude/worktrees/<name>/` in it is the giveaway. The main checkout is often parked on an old feature branch too.
+Merging updates no folder on disk. `.claude/worktrees/<name>/` in the address gives it away; the main checkout is often
+parked on an old branch too. `git show origin/main:<path>`, after a fetch, shows whether main is right.
 
-```bash
-git fetch origin main --quiet
-# 0: main is right, the folder is old
-git show origin/main:<path> | grep -c "<the string they still see>"
-# which branch is the bookmarked folder on?
-git worktree list
-```
-
-Give people one folder that stays on `main`, update it after merges (`git -C <that folder> pull --ff-only origin main`), and hand them that `file://` address. Write in your handoff which folder it is, because it goes stale again silently if someone parks it on another branch. The file's page on the forge always shows main and needs no folder.
-
-Git allows `main` in only one worktree. If an old one holds it, either use that one as the viewer or remove it, after looking: no session works in it, `git -C <path> status --short --ignored` lists nothing you care about, and `git -C <path> log origin/main..HEAD --oneline` is empty. Then `git worktree remove <path>`, without `--force`. It refuses modified and untracked files, but deletes ignored ones such as `.env` without a word. Stashes belong to the whole repo and survive.
+Give people one folder that stays on `main`, update it after merges with `git pull --ff-only origin main`, and write in
+your handoff which one it is. Only one worktree can hold `main`. If an old one does, use that one, or remove it after the
+checks in [the clean-up page](../../safe-bulk-worktree-branch-cleanup/SKILL.md): a plain `git worktree remove` deletes
+ignored files such as `.env` without a word.
 
 ## Read and grep disagree on line numbers
 
-Bash runs in your worktree. Read takes the path exactly as you give it. A path without `.claude/worktrees/<name>/` opens the main checkout, usually another branch and often weeks old, with no error. Signs: a function at line 2926 in Read and 3795 in `grep -n`, or a file that is far too short.
+Bash runs in your worktree; Read opens exactly the path you give. Without `.claude/worktrees/<name>/` in it, that is the
+main checkout, often weeks old, and no error says so. Build every path from the worktree's root, and compare one line
+number with `grep -n` on the first Read. A file you wrote that never shows in `git status` went to the main checkout.
 
-- Build every path from the worktree's root, the folder your session names as its working directory.
-- On the first Read of a file, compare one line number with `grep -n` in the worktree.
-- `git -C <main checkout> rev-parse --abbrev-ref HEAD` shows which branch you were really reading.
+## Your CLAUDE.md is the copy from where the session started
 
-A file you wrote that never appears in the worktree's `git status`, or that a reviewer says does not exist, went to the main checkout the same way: look for it there.
+The CLAUDE.md, AGENTS.md or GEMINI.md in your context comes from the checkout the session started in. It carries no date,
+and in an old worktree it is weeks old. **So when it seems wrong, the file on main is usually right**, and an issue about
+it would blame the wrong thing. Before you write what the file says or that it is outdated, read main's:
+
+```bash
+git fetch origin main && git log -1 --format='%h %ci %s' origin/main -- CLAUDE.md \
+  && git show origin/main:CLAUDE.md | grep -n "<what your claim is about>"
+```
+
+- Say which copy: "mine, from `<folder>` at `<commit>`, says A; main's, read just now, says B".
+- **Did a message at session start say that your copy differs from main's?** Then say nothing about the file until you have
+  read main's. One session skimmed that message and used old rules for hours.
+- **Longer or more detailed does not mean newer.** Old copies are often longer: a rewrite removes old correction notes.
+- **The age of a session proves nothing.** After a compaction the file may be read from disk again (seen once), so the
+  text can change under you. Look in your context for a sentence that only one version has.
+- **You can't read another session's context from disk.** Ask it to look for that sentence. What it quotes to you as a
+  house rule comes from its own checkout too, and a worktree named after a session may not be the one it works in.
+- To refresh an old worktree of your own, merge main into it. If another session uses it, ask that session, and never
+  reset it. **Never move one that is pinned to a commit for a measurement**: read main's file with `git show` instead.
+- The same goes for an installed plugin or skill: the version in a cache folder's name is not proof of the latest one.

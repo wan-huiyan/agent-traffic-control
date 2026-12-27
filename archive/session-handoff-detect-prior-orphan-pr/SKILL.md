@@ -159,6 +159,6 @@ The orphan handoff doc was actually richer than my fresh draft (formal frontmatt
 ## See also
 
 - [`main-bash-cwd-persists-nested-worktree`](../main-bash-cwd-persists-nested-worktree/) — why orphan worktree dir names are often mislabeled.
-- [`session-handoff-number-collision-with-unmerged-sibling`](../../plugins/agent-traffic-control/skills/synthetic-id-collision-rebase/SKILL.md) — sibling scenario: two parallel orchestrators both claim session N+1.
+- [`session-handoff-number-collision-with-unmerged-sibling`](../../plugins/agent-traffic-control/skills/pr-conflict-from-mid-flight-merges/references/same-number-twice.md) — sibling scenario: two parallel orchestrators both claim session N+1.
 - `session-handoff` (ships in the separate `session-handoff` plugin, not here) — the canonical workflow this skill protects.
 - [`pr-hijack-via-stale-worktree-branch-ref`](../pr-hijack-via-stale-worktree-branch-ref/) — adjacent worktree-ref staleness pattern.

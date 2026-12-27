@@ -1,9 +1,9 @@
 # All skills
 
-All 25 skills in the `agent-traffic-control` plugin, grouped by the moment they belong to. To search by
+All 20 skills in the `agent-traffic-control` plugin, grouped by the moment they belong to. To search by
 error message or by what you see on screen, use
-[the symptom page](../plugins/agent-traffic-control/skills/find-by-symptom/SYMPTOMS.md) instead. 19 are listed for Claude and
-6 are hidden; a hidden skill is reached by opening its file.
+[the symptom page](../plugins/agent-traffic-control/skills/find-by-symptom/SYMPTOMS.md) instead. 18 are listed for Claude and
+2 are hidden; a hidden skill is reached by opening its file.
 
 Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old one went.
 
@@ -18,7 +18,6 @@ Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old o
 | Skill | Role |
 |---|---|
 | [**gh-issue-claim-coordination**](../plugins/agent-traffic-control/skills/gh-issue-claim-coordination/) | Claim an issue with an assignee, a `wip` label and this session's id, so a second session stops even on the same GitHub login. The bundled `claim.py` posts the claim, reads it back and prints `CLAIMED` or `STOP`. Stale-claim sweep and release included. |
-| [**verify-live-prod-before-shipping-superseded-fix**](../plugins/agent-traffic-control/skills/verify-live-prod-before-shipping-superseded-fix/) | A parallel session already shipped a (often better) fix for the same live-prod artifact while you built yours — verify current prod state before redoing or overwriting. Also covers the case where you built NOTHING and the deliverable is an ASSESSMENT ("do not deploy"): pin the base SHA at the start and diff it against main before publishing the verdict. |
 | [**recover-killed-session-from-transcript-and-worktree**](../plugins/agent-traffic-control/skills/recover-killed-session-from-transcript-and-worktree/) | Recover a prior session's work, plan, and failure-cause from its transcript + worktree after it crashed or was killed mid-task. If that session itself is resumed, the [`resume-gate`](../plugins/agent-traffic-control/hooks/resume-gate/) hook warns you; a new session gets no warning. |
 | [**usage-limit-handoff-one-page-with-paste-in-starters**](../plugins/agent-traffic-control/skills/usage-limit-handoff-one-page-with-paste-in-starters/) | An account's usage limit is near and another account must pick up live workstreams. Start the handover early; one durable page, workstreams in start order, a paste-in starter line each, a "live right now" section for loops, holds and uncommitted edits, and a pointer in the memory index. |
 
@@ -29,17 +28,15 @@ Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old o
 | [**pre-dispatch-agent-isolation-parameter-not-prompt**](../plugins/agent-traffic-control/skills/pre-dispatch-agent-isolation-parameter-not-prompt/) | Before fanning out agents that will commit, confirm the dispatch CALL carries `isolation: "worktree"` — a prompt sentence telling each agent it is isolated creates nothing — and make every agent print its toplevel + branch as its first bash call. Prevention only — the recovery pages it links are what this looks like once it has already happened. |
 | [**dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit**](../plugins/agent-traffic-control/skills/dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/) | A verification/review subagent you dispatched runs `git checkout/restore/stash` and wipes your uncommitted edits — forbid or sandbox destructive git in dispatched agents. |
 | [**worktree-does-not-isolate-shared-installed-artefacts**](../plugins/agent-traffic-control/skills/worktree-does-not-isolate-shared-installed-artefacts/) | A worktree isolates the SOURCE TREE only — a simulator install keyed by bundle id, DerivedData keyed by project path or a tool cache keyed by version string is shared by every worktree, so a run can exercise ANOTHER worktree's artefact and say nothing. |
-| [**injected-claude-md-is-the-worktrees-copy-not-mains**](../plugins/agent-traffic-control/skills/injected-claude-md-is-the-worktrees-copy-not-mains/) | The instruction file in your context is the copy in the checkout the session STARTED in — a long-lived worktree's can be weeks behind, so every house rule you quote may be retired. The failure inverts: the file on the default branch is usually right and your injected copy is the stale thing, so the bug report points at the wrong artefact. A retired copy is often LONGER (correction notes accumulate until a rewrite deletes them), and compaction re-injects the same bytes. Settle it with `git show origin/main:CLAUDE.md`. |
-| [**deploy-from-stale-worktree-silent-rollback**](../plugins/agent-traffic-control/skills/deploy-from-stale-worktree-silent-rollback/) | Deploying from a worktree whose HEAD predates merged PRs silently rolls back prod — build context is the filesystem, not the git ref. |
+| [**deploy-from-stale-worktree-silent-rollback**](../plugins/agent-traffic-control/skills/deploy-from-stale-worktree-silent-rollback/) | May this folder be deployed? `deploy_guard.sh` refuses unless it is clean, at current main and contains what is live. Also: another session changed what is live, rolling back, a merge that never deployed, and old text from another checkout. *Merged from three skills.* |
 | [**safe-bulk-worktree-branch-cleanup**](../plugins/agent-traffic-control/skills/safe-bulk-worktree-branch-cleanup/) | Bulk-clean stale worktrees and branches. A program says SAFE, KEEP, ASK or CANNOT READ for each one from its files and its pull request, not from ancestry (`git branch --merged` lies after a squash), and deletes nothing. |
 
 ### C. Parallel pull requests
 
 | Skill | Role |
 |---|---|
-| [**pr-conflict-from-mid-flight-merges**](../plugins/agent-traffic-control/skills/pr-conflict-from-mid-flight-merges/) | Mid-flight merges of unrelated PRs creating cascading conflicts on your branch — the rebase recipe, plus why a stated COUNT is the one reconciliation where taking either side of the conflict is wrong. |
-| [**check-a-stale-branch-is-not-undoing-newer-main-work**](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/) | A branch cut from an old main silently reverts files or ledger rows that landed afterwards, with no conflict; and the measuring half: a stale local `main` ref makes a correct three-dot diff report dozens of files you never touched. *Merged from four skills on 2026-11-22.* |
-| [**synthetic-id-collision-rebase**](../plugins/agent-traffic-control/skills/synthetic-id-collision-rebase/) | Two sessions both claimed the same numeric ID (tracker entry, ADR number, fixture row) — rename + propagate during rebase. |
+| [**pr-conflict-from-mid-flight-merges**](../plugins/agent-traffic-control/skills/pr-conflict-from-mid-flight-merges/) | Others landed while your pull request was open, and now it conflicts: merge `main` in, and why a rebase is the exception. Never settle a count by copying one side, never merge generated files by hand, and look at every branch before you take the next number: two files with one number merge without a conflict. |
+| [**check-a-stale-branch-is-not-undoing-newer-main-work**](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/) | Will this branch undo newer work on `main`, and did my work survive? Old files under a new parent pass every "am I behind" check and merge cleanly: the check for that, and how to put lost lines back. Also what is really on `main` after a squash merge, when git calls landed work missing. |
 
 ### D. What agents report
 
@@ -54,10 +51,7 @@ Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old o
 
 | Skill | Role |
 |---|---|
-| [**verify-a-squash-merge-by-content-not-lineage**](../plugins/agent-traffic-control/skills/verify-a-squash-merge-by-content-not-lineage/) | After a squash merge, `is-ancestor` says MISSING, the merge output lists files you never touched as created, or untracked leftovers block `git pull`. Check by content, not ancestry. *Merged from three skills on 2026-11-22.* |
-| [**gh-pr-merge-worktree-checkout-trap**](../plugins/agent-traffic-control/skills/gh-pr-merge-worktree-checkout-trap/) | `gh pr merge` prints an error because `main` is checked out in another worktree. The merge on GitHub has usually already happened, so check the pull request before running it again. |
-| [**stacked-pr-base-branch-deletion-auto-closes-dependent**](../plugins/agent-traffic-control/skills/stacked-pr-base-branch-deletion-auto-closes-dependent/) | When a stacked PR's base branch is deleted (or auto-deleted by GitHub on merge), the dependent PR auto-closes — even if it had unmerged code. Re-target before the base disappears. |
-| [**prep-pr-close-keyword-auto-closes-issue**](../plugins/agent-traffic-control/skills/prep-pr-close-keyword-auto-closes-issue/) | A prep/scaffolding PR with a `Closes #X` keyword auto-closes the issue on merge — even though the feature isn't done. Use `Refs #X` for prep PRs; reserve `Closes` for the PR that actually ships the feature. |
+| [**stacked-pr-base-branch-deletion-auto-closes-dependent**](../plugins/agent-traffic-control/skills/stacked-pr-base-branch-deletion-auto-closes-dependent/) | Merging with `gh` and deleting branches: did it merge, and what would the deletion close? One check before every branch delete, stacked pull requests, `gh pr merge` errors, getting back a pull request that closed because its branch went, and closing words that close an issue too early. |
 | [**solo-repo-branch-protection-stable-gate-and-self-merge**](../plugins/agent-traffic-control/skills/solo-repo-branch-protection-stable-gate-and-self-merge/) | Configure branch protection on a solo-maintained repo so red changes can't reach main, without locking yourself out — stable aggregation gate vs matrix check names, require-PR, self-merge with zero reviewers. |
 
 ### F. Queues, fan-outs and waiting
@@ -65,6 +59,7 @@ Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old o
 | Skill | Role |
 |---|---|
 | [**control-tower**](../plugins/agent-traffic-control/skills/control-tower/) | The coordinator's playbook for one session that runs the pull request queue, a serial shared test machine, a shared laptop and many peer agents: batch small pull requests, drop duplicate test jobs, probe candidates against current main, stack batches one deep, take a census when a batch is built and refresh it at the flip, copy results off self-deleting cloud machines as they land, take turns on the laptop in writing, and end each turn with a status tally. It opens with one command, `wake_check.py`, that answers the wake-up checks a program can answer, then what to do for each ACT, the checks that need judgement, and a map of the lessons. |
+| [**overnight-multi-issue-implementation**](../plugins/agent-traffic-control/skills/overnight-multi-issue-implementation/) | A group of related issues to reviewed pull requests by morning: triage an old backlog first, stack the pull requests, choose a review level for each, never cut a finding short, hand over in the morning. It merges only what you allowed at the start. Its reference pages: what a reviewer must be given, how much review each pull request needs, making a check fail before you trust it, and two lanes that check each other. |
 | [**poll-loop-treats-an-unreadable-status-as-finished**](../plugins/agent-traffic-control/skills/poll-loop-treats-an-unreadable-status-as-finished/) | A watch loop on a long-running remote job decides "finished" by taking one field out of the status reply and testing that it is not empty — so an error line, a truncated reply, or the first reading after the machine slept passes the test and a still-running job is reported terminal. Parse a completion fact from a closed set, keep UNKNOWN as its own state, and re-read the job itself before acting on the verdict. |
 
 ## When NOT to reach for this toolkit
@@ -75,5 +70,4 @@ Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old o
 ## Related
 
 - **[dashboard-audit-toolkit](https://github.com/wan-huiyan/dashboard-audit-toolkit)** — synchronous end-to-end audit for live data dashboards. Pairs naturally with this toolkit when you ship audit fix-bundles via parallel PRs.
-- **[overnight-workflows](https://github.com/wan-huiyan/overnight-workflows)** — autonomous overnight loops for review polishing and insight discovery.
 - **`superpowers`** (Anthropic) — the `dispatching-parallel-agents` skill there pairs naturally with `gh-issue-claim-coordination` here.

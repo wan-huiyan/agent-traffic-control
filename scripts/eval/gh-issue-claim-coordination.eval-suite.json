@@ -136,7 +136,7 @@
       "prompt": "A planning pull request's closes keyword shut the issue before the work was done",
       "should_trigger": false,
       "category": "negative",
-      "notes": "prep-pr-close-keyword-auto-closes-issue"
+      "notes": "stacked-pr-base-branch-deletion-auto-closes-dependent (was prep-pr-close-keyword-auto-closes-issue)"
     },
     {
       "id": "neg-2",
