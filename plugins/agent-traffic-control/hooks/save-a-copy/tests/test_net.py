@@ -103,6 +103,23 @@ def test_it_has_a_time_limit_of_its_own(repo, monkeypatch):
     assert len(limits) == 1 and 0 < limits[0] <= 3
 
 
+def test_a_new_file_that_takes_too_long_does_not_cost_the_edits(repo, net, monkeypatch):
+    repo.write("a.txt", "edited\n")
+    repo.write("huge", "new\n")
+    real, limits = sac.store, []
+
+    def slow(r, paths, scratch, write=True, limit=600):
+        if b"huge" in paths:
+            limits.append(limit)
+            raise sac.OutOfTime()
+        return real(r, paths, scratch, write, limit)
+    monkeypatch.setattr(sac, "store", slow)
+    assert repo.hook(HARMLESS) == ("", False)
+    assert contents(repo) == [{"a.txt": "edited"}] and 0 < limits[0] < 40       # 60 % of the 60 seconds
+    said, asks = repo.hook("git clean -fd")             # there it is still asked about
+    assert asks and "no time to copy" in said
+
+
 def test_an_error_of_the_reader_does_not_stop_it(repo, net, monkeypatch):
     repo.write("a.txt", "edited\n")
     monkeypatch.setattr(sac, "Reader", None)
@@ -145,7 +162,7 @@ def test_outside_a_repository_it_is_quiet(net, tmp_path):
 # without a word, with it the edit is in a copy. The number says which review it was.
 @pytest.mark.parametrize("fault, command", [
     ("a folder that is not there yet is dropped", "mkdir b && cd b && git reset --hard"),                       # 1
-    ("abbreviated options are not known", "git reset --har"),                                                   # 1
+    ("a second cd forgets the first folder", "cd /not-there && cd deeper && ls; git reset --hard"),             # 1
     ("text piped into a shell is not read", "echo 'git reset --hard' | sh"),                                    # 2
     ("trap is not read", "trap 'git checkout -- a.txt' EXIT; true"),                                            # 2
     ("an array counts as empty", "F=(a.txt b.txt); git checkout $F"),                                           # 3

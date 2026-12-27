@@ -41,9 +41,9 @@ THINGS THAT ARE EASY TO GET WRONG
    other way: a copy too many costs little, a missed one loses work. What it cannot
    read, it treats as able to wipe the current folder.
 
-7. What it reads wrongly it does not know. So safety_net() also keeps the edits of the current
-   folder when nothing was found, in silence. Tests of the reader must switch that off, or it
-   hides their faults.
+7. What it reads wrongly it does not know. So safety_net() keeps the edits and new files of the
+   current folder unless the reader had both looked at, in silence. Tests of the reader must
+   switch that off, or it hides their faults.
 
 The README says what it cannot see, how to list and delete copies, and what it costs.
 """
@@ -1219,7 +1219,7 @@ def _quote(path):
                            for c in path) + b'"\n'
 
 
-def store(repo, paths, scratch, write=True):
+def store(repo, paths, scratch, write=True, limit=SECONDS):
     """{path: (mode, object id)} of what is on disk now, byte for byte. Whatever is no
     longer a file or a link is left out."""
     import stat
@@ -1244,7 +1244,7 @@ def store(repo, paths, scratch, write=True):
     if not listed:
         return {}
     args = ["hash-object", "--no-filters", "--stdin-paths"] + (["-w"] if write else [])
-    ids = repo.git(*args, stdin=b"".join(names)).decode().split()
+    ids = repo.git(*args, stdin=b"".join(names), limit=limit).decode().split()
     if len(ids) != len(listed):
         raise GitFailed("git hash-object answered for %d of %d files" % (len(ids), len(listed)))
     return {path: (kind, oid) for (path, kind), oid in zip(listed, ids)}
@@ -1254,6 +1254,7 @@ def save(repo, risk, label, more):
     """Copy what `risk` says can be wiped. None if there is nothing to lose."""
     import shutil
     import tempfile
+    import time
     head, tracked, new, cut = repo.status()
     copy = Copy()
     copy.base, copy.common = head, repo.common
@@ -1281,9 +1282,11 @@ def save(repo, risk, label, more):
             _leave(copy, b"new files", "listing them took too long", at_risk_n, "any")
         have = store(repo, [p for p, is_new in todo if not is_new], scratch)
         try:
-            have.update(store(repo, [p for p, is_new in todo if is_new], scratch))
+            # The net leaves time to record the edits alone if a large new file takes too long.
+            limit = (repo.until - time.monotonic()) * 0.6 if more.get("net") else SECONDS
+            have.update(store(repo, [p for p, is_new in todo if is_new], scratch, limit=limit))
         except OutOfTime:
-            if at_risk_n or not have:
+            if at_risk_n and not more.get("net") or not have:
                 raise
             _leave(copy, b"new files", "copying them took too long", False, "any")
         fresh = {p for p, is_new in todo if is_new}
@@ -1740,7 +1743,7 @@ def safety_net(folder):
     try:
         repo = Repo(folder, until=time.monotonic() + min(NET_SECONDS, SECONDS))
         if repo.open():
-            save(repo, "tn", "a command that looked harmless", {})
+            save(repo, "tn", "a command that looked harmless", {"net": True})
     except Exception:                       # it is an extra: its errors change nothing
         pass
 

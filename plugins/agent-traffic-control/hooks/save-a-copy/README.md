@@ -79,15 +79,16 @@ too many costs little and a missed one loses work**.
 ## The safety net
 
 Every review so far found commands that the reader takes for harmless although they are not. So a command
-that names git and a word such as `checkout`, `reset`, `clean`, `worktree`, `rm` or `mv` also counts if the
-reader found nothing in it: the edits and new files of **the folder that the session stands in** are kept
-then. **The hook says nothing about it**, not even that a copy was made, because nearly all of these
-commands are harmless. If edits are gone and nobody was told of a copy, look for one:
+that names git and a word such as `checkout`, `reset`, `clean`, `worktree`, `rm` or `mv` gets a second look,
+unless the reader had both the edits and the new files of **the folder that the session stands in** looked
+at. The net then keeps both, and **the hook says nothing about it**, because nearly all of these commands are
+harmless. If something is gone and nobody was told of a copy, look for one:
 
     git for-each-ref --format='%(refname) %(subject)' refs/save-a-copy     # "a command that looked harmless"
     python3 ~/.claude/tools/save-a-copy/save_a_copy.py restore <folder> <ref> [file ...]
 
-It covers no other folder, no submodule and never an ignored file. It gives up in silence after 3 seconds
+It covers no other folder, no submodule and never an ignored file. After `git reset --hard` with a new file
+about, there are two copies: the one with the edits, which is named, and this one. It gives up after 3 seconds
 (`SAVE_A_COPY_NET_SECONDS`, 5 at most, 0 turns it off). `git checkout -b <name>`, `git switch -c <name>`,
 `git stash list`, `git worktree list` and `git worktree add ...` go without it if they are the whole
 command: agents run them all day, and they change no file here.
@@ -196,8 +197,8 @@ In the current folder the safety net often keeps the edits all the same, but nob
   ignore goes into it, as with `git stash -u`, and with the safety net often and without a word. So do edits to tracked files that are hidden with
   `git update-index --skip-worktree` or `--assume-unchanged`, and people keep local passwords in those.
 - **Disk space.** Each copy can add up to the size limit; git frees it some time after the copy is gone.
-  A large new file that cannot be stored in time leaves a part of it in `.git/objects` at each try (14 MB of
-  95 MB in half a second), until `git gc` finds it older than two weeks.
+  A large new file that cannot be stored in time leaves a part of it, up to nearly all, in `.git/objects` at
+  each try, until `git gc` finds it older than two weeks. The edits are kept without it.
 - **Asking stops an unattended run's command**, see the table above. That is the point: nobody was there
   to say that the files could go.
 
@@ -211,13 +212,14 @@ there, so read the processor time.
 | Any command without `git` in it | 6 ms | 14 ms |
 | The same if Python started every time | 38 ms | 52 ms |
 | `git status` and other harmless git commands | 50 ms | 60 ms |
-| `git reset --hard`, nothing to lose | 107 ms | 137 ms |
-| `git reset --hard`, one edited file, copy made | 213 ms | 266 ms |
-| A harmless command with a safety net copy, 300 files; 20,000 files | 199 ms; 305 ms | 215 ms; 247 ms |
+| `git reset --hard`, nothing to lose | 155 ms | 166 ms |
+| `git reset --hard`, one edited file, copy made | 282 ms | 306 ms |
+| `git switch main`, one edited file, copy by the safety net | 206 ms | 223 ms |
+| The last two with 20,000 files | 517 ms; 321 ms | 429 ms; 274 ms |
 
 Of 30 everyday git commands the safety net kept a copy for 19. The same state makes no second copy: with an
 edit before every third command the 30 left 8 copies, with one before every tenth 3. A new file of 95 MB took
-2.2 s once. The installed command starts in `sh`, which lets everything without `git` go. The whole input is
+2 s once, and other work on the machine can double all of this. The installed command starts in `sh`, which lets everything without `git` go. The whole input is
 searched, so in a folder with `git` in its path every command takes the 50 ms.
 
 **Why not `git stash create`?** It is faster, but it fails in a merge conflict and leaves out new files.
