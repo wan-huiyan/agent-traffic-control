@@ -247,7 +247,7 @@ def test_a_new_file_that_git_add_took_is_copied(repo, command):
     ("git add a.txt && git reset --hard", False), ("git add . && git reset --hard", True),
     ("git add . && cd d && git reset --hard", True),    # git add ran further up
     ("cd d && git add . && git reset --hard", False), ("git add data && git checkout -- a.txt", False),
-    ("git add 'dat*' && git reset --hard", True), ("git -C ../work add -A; git reset --hard", True),
+    ("git add data && git reset --hard", True), ("git add 'dat*' && git reset --hard", True), ("git -C ../work add -A; git reset --hard", True),
 ])
 def test_a_large_new_file_is_asked_about_only_if_git_add_took_it(heavy, command, asks):
     heavy.write("a.txt", "edited\n")

@@ -50,13 +50,17 @@ it was tried in a live session yet.
 | `claude -p` with nobody to ask, `--permission-prompts none`, or `dontAsk` mode | The command is denied, and Claude reads why |
 | `bypassPermissions` mode | The documentation does not say. Copies are made all the same |
 
+**A question to expect often:** `git worktree remove` of a finished worktree that still holds an ignored
+folder such as `dist/`. The hook cannot tell a build from the only copy of something. An unattended
+clean-up stops there, so let it first delete the folders that it can build again.
+
 ## When it acts
 
 | Command | What it can wipe, so what is copied |
 |---|---|
 | `checkout` or `restore` of files, `stash`, `rm -f`, `reset --hard`, and `--abort` or `--skip` of a merge, rebase, cherry-pick, revert or `am` | edits to tracked files |
 | `reset --hard <commit>`, `checkout -f <branch>`, `switch -f`, `checkout <commit> -- <file>`, `restore --source`, `read-tree -u`, `checkout-index -f`, `apply -R`, `mv -f`, `stash -u`, `gh pr checkout --force` | the same, and new files: git may delete one that stands in the way |
-| `clean -f` | new files |
+| `clean -f` | new files, but not a repository or linked worktree inside: git deletes those only with a second `-f` |
 | any of these after `git add` in the same command | also the new files that `git add` took: `git add -A && git reset --hard` deletes them |
 | `worktree remove --force` | everything in that worktree. If the name is known only when the command runs (a loop, `xargs`), every linked worktree is copied |
 | `reset` and `restore --staged` | only what is staged and different on disk; otherwise it stays silent |
@@ -66,7 +70,8 @@ it was tried in a live session yet.
 
 It reads the command as a shell does: `cd`, `-C`, `--work-tree`, `GIT_DIR=`, quotes, `$VAR` set earlier
 in the command, `{a,b}`, subshells, loops, `sh -c`, `eval`, `trap`, `xargs`, `find -exec`, and text that `echo`,
-`printf` or a heredoc sends into a shell. If a `cd` or a variable depends on an `if`, `case`, `&&` or `||`, every
+`printf` or a heredoc sends into a shell, also as `bash -c "$(cat <<'EOF' ...)"`. An array counts as
+unknown, because bash and zsh read `$NAME` of one differently. If a `cd` or a variable depends on an `if`, `case`, `&&` or `||`, every
 folder it can mean is copied. Text that is only quoted or printed does not count. leg-guard, whose reader this one grew from, stays quiet when it cannot follow.
 This one saves the current folder instead, because **a copy too many costs little and a missed one
 loses work**.
@@ -96,7 +101,9 @@ the hook asks.
 - Edits in a submodule of a worktree that `worktree remove --force` deletes. A copy would lie in that
   worktree's own part of `.git` and go with it.
 - Everything, when 20 seconds are over. Claude Code drops what a hook says after its own limit (40
-  seconds here) and runs the command, so this hook gives up sooner and says NOT SAVED.
+  seconds here) and runs the command, so this hook gives up sooner and says NOT SAVED. Reading the command
+  gets the first 6 of them. If that is too short, which takes thousands of lines, or if the text cannot be
+  read, the hook copies the current folder and says that others may have no copy.
 
 Set other limits in the `env` part of settings.json: `SAVE_A_COPY_MAX_MB` and `SAVE_A_COPY_SECONDS` (30
 at most).
@@ -147,6 +154,10 @@ For `git log --all`, add `--exclude='refs/save-a-copy/*'` before `--all`.
   says so, and saves the current folder. It does not ask, because such commands are common.
 - **git under another name or with another start:** an alias given with `-c alias.x=`, `$GIT` set outside the
   command, `source /dev/stdin`, and `-c submodule.recurse=true` for what lies in submodules.
+- **Options in an array, or in a variable the hook cannot read.** After `OPTS=(-f side)`, zsh runs
+  `git checkout $OPTS` with `-f`. The edits are copied, but a new file that `side` also has is not.
+- **A script kept in a variable that a program filled**, as in `CMD=$(cat <<'EOF' ...); eval "$CMD"`. Nothing
+  is copied and nothing is said.
 - **A file that only this branch ignores.** In `git checkout main && git clean -fd`, `main` may lack the
   `.gitignore` line, and `clean` then deletes the file, without a question. `reset --hard <commit>` before
   `clean` is looked at.
@@ -231,3 +242,13 @@ A second review, of about 150 commands run for real, found more. In each of thes
 - `trap 'git checkout -- f' EXIT`, `git checkout $FILES`, `git checkout {a,b}.txt` and `echo ... | sh` were not seen.
 - `git submodule deinit`, with or without `-f`, and `git rm <submodule>` took ignored files along.
 - Forty `cd` in a row to folders that are not there doubled the work each time, past every time limit.
+
+A third review ran about 160 commands for real, in bash and in zsh. In these, work was lost and the hook
+said nothing, or named the wrong folder:
+
+- `FILES=(a b); git checkout $FILES`: the array counted as empty.
+- `bash -c "$(cat <<'EOF' ...)"` was not read. `(( n = 1 << 2 ))` hid every line after it, and
+  `x=$((git checkout -- .) 2>&1)` was taken for arithmetic.
+- `git worktree remove --force docs`: git means the worktree `.worktrees/docs`, the hook saved the folder `docs`.
+- `git clean -fdx -e /.env` keeps only the `.env` at the top, and `git clean -fdX -e .env` deletes them all.
+- A command of thousands of lines was read for longer than Claude Code waits.

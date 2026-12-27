@@ -196,6 +196,11 @@ def test_what_each_command_can_wipe(at, command, risk):
     ("cd wt; git -C \"$OLDPWD\" reset --hard", ["."]),
     ("cd wt; cd in; cd -; git -C $OLDPWD reset --hard", ["wt/in"]),
     ("cd wt; cd $SOMEWHERE_ELSE; cd -; git reset --hard", ["wt"]),
+    # faults that no test noticed
+    ("[ x ] && cd wt && { ls; }; git reset --hard", ["wt", "."]),
+    ("D=$(git -C wt rev-parse --show-toplevel); cd $D && git reset --hard", ["wt"]),
+    ("cd wt; pushd; git reset --hard", [".", "wt"]),
+    ("D=w; D+=t; cd $D && git reset --hard", ["wt"]),
 ])
 def test_which_folder_is_meant(at, command, folders):
     assert list(dict.fromkeys(f for f, _ in at(command))) == folders
@@ -316,3 +321,21 @@ def test_many_git_add_do_not_make_the_work_explode(at, monkeypatch):
     monkeypatch.setattr(sac, "_top", lambda d: calls.append(1) or real(d))
     at("git add f; git reset --hard; " * 60)
     assert len(calls) < 1000                # 60 * 60 / 2 before
+
+
+def test_what_is_unknown_is_named(at):
+    at("GIT_DIR=$(cat where) git reset --hard")
+    assert at.unknown == ["GIT_DIR"]
+    at("for d in d{1..40}; do git -C $d reset --hard; done")        # more than it follows
+    assert at.unknown == ["$d"]
+
+
+def test_git_dir_before_another_program_reaches_git(tmp_path):
+    r = sac.Reader(str(tmp_path))
+    assert [t.place for t in r.read_all("GIT_DIR=/x nice git reset --hard")] == [{"GIT_DIR": "/x"}]
+
+
+def test_many_variables_and_many_conditions_count_as_reading(at):
+    """All variables are copied for each condition."""
+    text = "".join("v%d=1; " % k for k in range(1500)) + "[ x ] && ls; " * 1500
+    assert at(text + "git reset --hard") == [(".", "tn")]
