@@ -83,6 +83,7 @@ def test_places_given_in_the_command_from_a_subfolder(repo, tmp_path):
 def test_no_time_and_submodules_still_asks(repo, monkeypatch):
     repo.write("a.txt", "edited\n")
     monkeypatch.setattr(sac, "SECONDS", 0)
+    monkeypatch.setattr(sac.Reader, "in_time", lambda self: None)   # the command is read; the time ends after that
     said, asks = repo.hook("git reset --hard --recurse-submodules")
     assert asks and "no time" in said
 
