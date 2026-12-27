@@ -446,7 +446,7 @@ def test_two_worktrees_with_the_same_end(nested, tmp_path):
 @pytest.mark.parametrize("command, named", [
     ("git clean -fdx -e /.env", ["d/.env"]), ("git clean -fdx -e '/*env'", ["d/.env"]),
     ("git clean -fdx -e d/.env", [".env"]), ("git clean -fdx -e .env/", [".env", "d/.env"]),
-    ("cd d && git clean -fdx -e /.env", [".env"]), ("git clean -fdx -e '**/.env'", []),
+    ("cd d && git clean -fdx -e /.env", [".env"]), ("git clean -fdx -e '**/.env'", []), ("git clean -fdx -e 'd/*'", [".env"]),
     ("git clean -fdx -e .env", []), ("git clean -fdx -e /.env -e /d/.env", []),
     ("git clean -fdX -e .env", [".env", "d/.env"]),     # with -X it names more to delete
 ])
@@ -468,6 +468,16 @@ def test_clean_with_a_capital_x_and_a_pattern_takes_new_files(repo, pattern):
     assert [repo.saved(r, "new.txt") for r in repo.refs()] == ["new"]
     repo.git("clean", "-fX", *pattern.split())
     assert not (repo.path / "new.txt").exists()
+
+
+def test_clean_keeps_a_whole_folder_that_an_exception_names(repo):
+    """git lists such a folder as one name, and the ignored file in it by its own."""
+    repo.write("d/deep/.env", "x")
+    for pattern in ("d", "d/*", "deep/"):
+        assert repo.hook("git clean -fdx -e '%s'" % pattern) == ("", False), pattern
+        repo.git("clean", "-fdx", "-e", pattern)
+        assert repo.read("d/deep/.env") == "x"
+    assert repo.hook("git clean -fdx -e dee")[1]
 
 
 def test_clean_leaves_a_repository_inside_alone(nested):

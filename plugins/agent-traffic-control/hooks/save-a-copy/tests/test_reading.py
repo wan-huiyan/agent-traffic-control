@@ -305,6 +305,13 @@ def test_oldpwd_is_unknown_before_the_first_cd(at, monkeypatch):
     assert at.unknown == ["$OLDPWD"]
 
 
+@pytest.mark.parametrize("back", ["cd \"$OLDPWD\"", "cd -"])
+def test_the_way_back_to_an_unknown_folder_is_unknown(at, back):
+    """`cd /tmp` is known again, and the folder before it still is not."""
+    at("cd $SOMEWHERE_ELSE; cd /; %s && git reset --hard" % back)
+    assert at.unknown == ["$OLDPWD"]
+
+
 def test_reading_has_an_end(tmp_path):
     """The clock ran only for the copies. A long command was read past Claude Code's own limit."""
     import time

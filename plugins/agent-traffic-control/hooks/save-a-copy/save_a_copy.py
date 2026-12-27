@@ -650,16 +650,15 @@ class Reader(object):
         return m.group(2) if m else text
 
     def change_folder(self, base, rest, after, sh):
-        old = sh.dirs
-        args = [w for w in rest if not re.match(r"-[LPe@]+$|--$", w)]
-        if base == "popd" or args[:1] == ["-"] or (base == "pushd" and not args):
-            stack = [] if args[:1] == ["-"] else old    # popd can go back further than one step
-            sh.go_to(sh.back + stack, sh.unknown)
-            sh.back = sh.vars["OLDPWD"] = old
+        old, before = sh.dirs, sh.dirs + [None] * bool(sh.unknown)
+        args = ["$OLDPWD" if w == "-" else w for w in rest if not re.match(r"-[LPe@]+$|--$", w)]
+        if base == "popd" or (base == "pushd" and not args):
+            sh.go_to(sh.back + old, sh.unknown)         # popd can go back further than one step
+            sh.back, sh.vars["OLDPWD"] = old, before
             return
         del sh.unsure[:]
         values = expand(args[0], sh) if args else [os.path.expanduser("~")]
-        sh.back = sh.vars["OLDPWD"] = old
+        sh.back, sh.vars["OLDPWD"] = old, before
         if values is None:
             sh.unknown = _text(args[0])
             return
@@ -1434,16 +1433,18 @@ def ignored(repo, folder, more):
     paths = ["--"] + ([] if _ANY in (more.get("paths") or []) else more.get("paths") or [])
     listed = ask("--exclude-standard", "--directory", *paths)
     keep = ["--exclude=" + k for k in more.get("keep", [])]     # git knows best what a pattern means
-    kept = set(ask("--directory", *(keep + paths))) if keep else ()
+    kept = set(ask("--directory", *(keep + paths)) if keep else [])
+
+    def above(p):
+        return {b"/".join(p.split(b"/")[:k]) + b"/" for k in range(1, p.rstrip(b"/").count(b"/") + 1)}
     # `pkg/` is listed beside `pkg/x.pyc`. What is in it speaks for it.
-    inside = {b"/".join(p.split(b"/")[:k]) + b"/" for p in listed for k in range(1, p.rstrip(b"/").count(b"/") + 1)}
-    names = [os.fsdecode(p) for p in listed if p not in inside and p not in kept]
+    inside = set().union(*map(above, listed))
+    names = [os.fsdecode(p) for p in listed if p not in inside and p not in kept and not above(p) & kept]
     names = [n for n in names if not _REBUILT.search(n) and (more.get("deep", True) or not n.endswith("/"))]
     folders = [":(literal)" + n for n in names if n.endswith("/")]
     if folders and more.get("nested") is False:
         # `git clean` with one -f skips a repository inside. Without --directory only those end in `/`.
-        loose = {p[:k + 1] for p in ask("--exclude-standard", "--", *folders) if not p.endswith(b"/")
-                 for k, c in enumerate(p) if c == 47}
+        loose = set().union(*(above(p) for p in ask("--exclude-standard", "--", *folders) if not p.endswith(b"/")))
         names = [n for n in names if not n.endswith("/") or os.fsencode(n) in loose]
     return names
 
