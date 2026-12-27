@@ -421,6 +421,12 @@ class TheRest(Case):
         self.silent()
         self.assertIn("but not in sql, where numbers repeat anyway", self.out)
 
+    def test_two_numbered_files_with_dots(self):
+        self.check({"sql2/001.users.sql": "u\n", "sql2/001.orders.sql": "o\n", "sql2/002.users.sql": "u\n",
+                    "docs/0017.md": "x\n", "docs/0017.html": "x\n", "docs/0018-a.md": "x\n", "docs/0018-a.en.md": "x\n"})
+        self.assertIn("\n  - 1 in sql2: 001.orders.sql, 001.users.sql\n", self.out)
+        self.assertNotIn(" in docs", self.out)
+
     def test_closing_words(self):
         self.pull(self.s.commit(self.s.main, {"a": "a\n"}, "x\n\nresolves octo/app#7", 20), title="Fixes: #4", body="This does not\nand it doesn't close #5.")
         self.run_it()
@@ -756,7 +762,9 @@ FAULTS = {
          ("[int(m.group(1))]", "[m.group(1)]", "two_files"),
          ("and not DATE.match(name)", "", "two_files"),
          ("if repeats and 2 * repeats >=", "if False and 2 * repeats >=", "two_files"),
-         ('name.partition(".")[0]', "name", "two_files"),
+         ('rest.partition(".")[0] if', "rest if", "two_files"),
+         ("(m.group(1), title)", "name.partition('.')[0]", "two_numbered"),
+         ('"." in rest or m.group()[-1] != "."', "True", "two_numbered"),
          ("if NOT.search(line[:m.start()]):", "if False:", "closing_words"),
          ("['\\u2019]t)", "'t)", "closing_words"),
          ('re.sub(r"[ \\t\\r]*\\n[ \\t]*(?=[a-z])", " ", text)', "text", "closing_words"),

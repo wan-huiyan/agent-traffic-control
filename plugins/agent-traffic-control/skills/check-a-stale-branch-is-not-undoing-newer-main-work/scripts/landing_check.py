@@ -468,8 +468,11 @@ def doubled(names, before, added):
             folder, _, name = path.rpartition("/")
             m = NUMBER.match(name)
             if folder in folders and m and not DATE.match(name):
-                # 0017-a.md and 0017-a.html belong together, and 17 is 0017
-                found[folder][int(m.group(1))].setdefault(name.partition(".")[0], []).append(path)
+                # 0017-a.md and 0017-a.html belong together, 0017.md and 0017.html too, and 17 is 0017.
+                # 001.users.sql and 001.orders.sql do not: there the first dot ends the number, not the name
+                rest = name[m.end():]
+                title = rest.partition(".")[0] if "." in rest or m.group()[-1] != "." else ""
+                found[folder][int(m.group(1))].setdefault((m.group(1), title), []).append(path)
         return found
     folders = {p.rpartition("/")[0] for p in added if NUMBER.match(p.rpartition("/")[2])}
     old, new, clashes, usual = numbers(before), numbers(names), [], []
