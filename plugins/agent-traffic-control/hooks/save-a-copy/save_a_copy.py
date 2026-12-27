@@ -936,12 +936,13 @@ def risk_of(sub, args, folder):
         shorts, longs, ops, paths = _options(args, "e")
         if "n" in shorts or _has(longs, "--dry-run"):
             return "", label, more
+        keep = [b for a, b in zip(args, args[1:]) if re.match(r"-\w*e$", a)]
+        keep += [a.partition("=")[2] for a in args if a.startswith("--exclude=")]
         more = {"nested": sum(a.count("f") for a in args if re.match(r"-\w+$", a))
                 + sum(_has([a], "--force") for a in args) > 1,
                 "deep": "d" in shorts, "paths": ops + (paths or []),
-                "keep": [b for a, b in zip(args, args[1:]) if re.match(r"-\w*e$", a)]
-                + [a.partition("=")[2] for a in args if a.startswith("--exclude=")]}
-        return ("" if "X" in shorts else "n") + ("i" if shorts & set("xX") else ""), label, more
+                "keep": [] if "X" in shorts else keep}  # with -X a pattern names more to delete
+        return ("" if "X" in shorts and "e" not in shorts and not keep else "n") + ("i" if shorts & set("xX") else ""), label, more
     shorts, longs, ops, paths = _options(args)
     force = "f" in shorts or _has(longs, "--force")
     more["named"] = None                            # which new files it can hit is not clear
@@ -1425,18 +1426,26 @@ def tidy(repo, refs):
 def ignored(repo, folder, more):
     """Ignored files that `git clean -x` or removing the worktree would delete, except
     those a tool makes again."""
-    import fnmatch
     out = Repo(folder, until=repo.until)
     out.env = repo.env
-    paths = [] if _ANY in (more.get("paths") or []) else more.get("paths") or []
-    listed = out.git("ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory", "--",
-                     *paths).split(b"\0")[:-1]
+
+    def ask(*how):
+        return out.git("ls-files", "-z", "--others", "--ignored", *how).split(b"\0")[:-1]
+    paths = ["--"] + ([] if _ANY in (more.get("paths") or []) else more.get("paths") or [])
+    listed = ask("--exclude-standard", "--directory", *paths)
+    keep = ["--exclude=" + k for k in more.get("keep", [])]     # git knows best what a pattern means
+    kept = set(ask("--directory", *(keep + paths))) if keep else ()
     # `pkg/` is listed beside `pkg/x.pyc`. What is in it speaks for it.
     inside = {b"/".join(p.split(b"/")[:k]) + b"/" for p in listed for k in range(1, p.rstrip(b"/").count(b"/") + 1)}
-    names = [os.fsdecode(p) for p in listed if p not in inside]
-    return [n for n in names if not _REBUILT.search(n) and (more.get("deep", True) or not n.endswith("/"))
-            and not any(fnmatch.fnmatch(x, k.strip("/")) for k in more.get("keep", [])
-                        for x in (n.strip("/"), os.path.basename(n.strip("/"))))]
+    names = [os.fsdecode(p) for p in listed if p not in inside and p not in kept]
+    names = [n for n in names if not _REBUILT.search(n) and (more.get("deep", True) or not n.endswith("/"))]
+    folders = [":(literal)" + n for n in names if n.endswith("/")]
+    if folders and more.get("nested") is False:
+        # `git clean` with one -f skips a repository inside. Without --directory only those end in `/`.
+        loose = {p[:k + 1] for p in ask("--exclude-standard", "--", *folders) if not p.endswith(b"/")
+                 for k, c in enumerate(p) if c == 47}
+        names = [n for n in names if not n.endswith("/") or os.fsencode(n) in loose]
+    return names
 
 
 def freed(repo, folder, target, earlier):
@@ -1613,8 +1622,8 @@ def worktree_folders(target, until):
     import glob
     name = target.more["worktree"]
     path = os.path.join(target.folder, os.path.expanduser(name))
-    if os.path.isdir(path):
-        return [path]
+    if os.path.isdir(path) and re.match(r"\.{0,2}/|\.\.?$|~", name):
+        return [path]                       # it cannot be the end of another path
     if _ANY not in name and re.search(r"[*?\[]", name):
         return [p for p in sorted(glob.glob(os.path.join(glob.escape(target.folder), os.path.expanduser(name))))
                 if os.path.isdir(p)]
@@ -1625,7 +1634,9 @@ def worktree_folders(target, until):
     found = [os.fsdecode(x[9:]) for x in out.split(b"\n") if x.startswith(b"worktree ")]
     if _ANY in name or "{" in name:
         return found[1:]                    # the first is the main one, and git never removes that
-    return [p for p in found if p.endswith("/" + name.strip("/"))]
+    # git first looks for the one worktree whose path ends like this, and only then for the folder.
+    ends = [p for p in found if p.lower().endswith("/" + name.strip("/").lower())]
+    return ends if len(ends) == 1 or not os.path.isdir(path) else [path]
 
 
 def answer(payload):

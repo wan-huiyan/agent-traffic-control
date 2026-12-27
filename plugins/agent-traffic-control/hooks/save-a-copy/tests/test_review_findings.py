@@ -408,3 +408,81 @@ def test_what_could_not_be_read_is_said_even_if_this_folder_is_clean(repo, tmp_p
     monkeypatch.setattr(sac, "SECONDS", 0)
     said, asks = repo.hook(command)
     assert asks and "could not read all" in said
+
+
+@pytest.fixture
+def nested(repo):
+    """A linked worktree in an ignored folder, as coding agents make them. Its path ends in `d`,
+    and the repository has a folder `d` too."""
+    repo.write(".gitignore", ".env\n.trees/\n")
+    repo.git("commit", "-qam", "ignore")
+    repo.git("worktree", "add", "-q", "--detach", ".trees/d")
+    return repo
+
+
+def test_a_worktree_named_by_the_end_of_its_path(nested):
+    """git looks for that first, and only then for a folder of the name."""
+    inner = Folder(nested.path / ".trees/d")
+    inner.write("a.txt", "in the worktree\n")
+    nested.write("a.txt", "here\n")
+    nested.write(".env", "x")
+    said, asks = nested.hook("git worktree remove --force d")
+    assert [nested.saved(r, "a.txt") for r in nested.refs()] == ["in the worktree"] and not asks, said
+    nested.git("worktree", "remove", "--force", "d")
+    assert not inner.path.exists() and nested.read("d/c.txt") == "one\n"
+
+
+def test_two_worktrees_with_the_same_end(nested, tmp_path):
+    """Then git takes the name as a path."""
+    nested.git("worktree", "add", "-q", "--detach", str(tmp_path / "d"))
+    Folder(tmp_path / "d").write("a.txt", "beside\n")
+    Folder(nested.path / ".trees/d").write("a.txt", "inside\n")
+    nested.hook("cd .trees && git worktree remove --force d")
+    assert [nested.saved(r, "a.txt") for r in nested.refs()] == ["inside"]
+    Folder(nested.path / ".trees").git("worktree", "remove", "--force", "d")
+    assert not (nested.path / ".trees/d").exists() and (tmp_path / "d").exists()
+
+
+@pytest.mark.parametrize("command, named", [
+    ("git clean -fdx -e /.env", ["d/.env"]), ("git clean -fdx -e '/*env'", ["d/.env"]),
+    ("git clean -fdx -e d/.env", [".env"]), ("git clean -fdx -e .env/", [".env", "d/.env"]),
+    ("cd d && git clean -fdx -e /.env", [".env"]), ("git clean -fdx -e '**/.env'", []),
+    ("git clean -fdx -e .env", []), ("git clean -fdx -e /.env -e /d/.env", []),
+    ("git clean -fdX -e .env", [".env", "d/.env"]),     # with -X it names more to delete
+])
+def test_what_an_exception_of_clean_really_keeps(repo, command, named):
+    repo.write(".env", "1")
+    repo.write("d/.env", "2")
+    said, asks = repo.hook(command)
+    assert asks == bool(named)
+    assert not named or said.split("into git: ")[1].split(".\n")[0].rstrip(".") == ", ".join(named)
+    subprocess.run(["sh", "-c", command], cwd=str(repo.path), stdout=subprocess.PIPE)
+    at = repo.path / ("d" if command.startswith("cd d") else "")
+    assert [n for n in (".env", "d/.env") if not (at / n).exists() and (at != repo.path / "d" or n == ".env")] == named
+
+
+@pytest.mark.parametrize("pattern", ["-e new.txt", "-enew.txt", "--exclude=new.txt"])
+def test_clean_with_a_capital_x_and_a_pattern_takes_new_files(repo, pattern):
+    repo.write("new.txt", "new\n")
+    repo.hook("git clean -fX " + pattern)
+    assert [repo.saved(r, "new.txt") for r in repo.refs()] == ["new"]
+    repo.git("clean", "-fX", *pattern.split())
+    assert not (repo.path / "new.txt").exists()
+
+
+def test_clean_leaves_a_repository_inside_alone(nested):
+    """It takes a second -f to delete one. A false question stops a session that has nobody to ask."""
+    inner = Folder(nested.path / ".trees/d")
+    inner.write("a.txt", "edited\n")
+    for command in ("git clean -fdx", "git clean -fdX", "git clean -xdf -e .env"):
+        assert nested.hook(command) == ("", False), command
+        nested.git(*command.split()[1:])
+        assert inner.read("a.txt") == "edited\n"
+    assert nested.hook("git clean -ffdx")[1]
+    nested.write(".trees/loose", "x")
+    assert nested.hook("git clean -fdx")[1]
+    (nested.path / ".trees/loose").unlink()
+    shutil.rmtree(str(nested.path / ".git/worktrees/d"))        # its repository is gone: git deletes it
+    assert nested.hook("git clean -fdx")[1]
+    nested.git("clean", "-fdx")
+    assert not inner.path.exists()
