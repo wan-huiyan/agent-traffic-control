@@ -7,12 +7,12 @@ description: |
   carries code, and when merged work has vanished or a fixed bug is back. Also after a squash merge,
   when git calls your commits missing, `branch -d` refuses, or "untracked working tree files would be
   overwritten". Also before a big redesign beside other open branches.
-version: 2.0.0
-date: 2026-12-26
+version: 2.1.0
+date: 2026-12-27
 author: wan-huiyan
 symptom_area: git
 symptom: "A small pull request touches dozens of files you did not change, or work that already merged has vanished from `main`."
-first_step: "Fetch, then compare with three dots: `git diff --stat origin/main...HEAD`."
+first_step: "Before it merges, run the skill's `scripts/landing_check.py <number>`: it names the landed work that would be undone. By hand: fetch, then `git diff --stat origin/main...HEAD`."
 ---
 # Will this branch undo newer work on `main`, and did my work survive?
 
@@ -21,7 +21,42 @@ landed. So do not ask "am I behind?". Ask what the branch **removes**.
 
 ## Before a branch merges
 
-Do this just before the merge, not when you finish your work: every landing on `main` can change the answer.
+Do this just before the pull request is marked ready or merged, not when you finish your work: every landing on
+`main` can change the answer. In the branch's own folder, after your last push:
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/scripts/landing_check.py" <n>
+```
+
+It merges the pull request into current `main` on trial, in a scratch folder, and compares `main` with the result.
+It changes nothing except what a fetch changes, and stops after 60 seconds (`--seconds`).
+
+| It prints | Then |
+|---|---|
+| `undoes landed work` or `would vanish` | Read the commit that it names. Is the removal meant? If not, do not merge: [take it back](#if-it-would-undo-something) |
+| `CONFLICT` | There is no trial result, so nothing was compared. Merge `main` in and run it again |
+| `STOP`, exit status 1 | Your folder, the pushed branch and the pull request are not the same commit. Push or pull first. For somebody else's pull request, add `--any-folder` |
+| `COULD NOT READ`, exit status 4 | This is no pass. Repair what it names and run it again, or check by hand |
+| `Nothing to warn about` | Go on, but mind what it can't see |
+
+**Exit status 0 does not mean "no warning".** It means that everything was checked: only a person can say whether a
+removal is meant. The program also prints doubled file numbers, closing words before an issue number, and open pull
+requests that are based on this branch.
+
+**How often it warns.** Replayed over 386 landings of the public repository `astral-sh/uv` (December 2026), it warned on
+37, about 1 in 10. Going by their titles, those removals were meant: code taken out again soon after it was added, or
+version numbers in a lock file at a release. A rule that warns whenever somebody's lines are gone warned on 13 of 37.
+For the other side we planted mistakes in the same repository. It warned on all 66 old trees committed on new `main`,
+on 25 of 26 single lines put back, and on 24 of 25 conflicts settled with the branch's old file.
+
+**What it can't see:**
+- a **new** value written over somebody's landed one. Most honest edits do that, so it stays silent
+- a part of an addition that goes, while some of its lines stay
+- after a rebase, a conflict over one line that was settled with the branch's own value
+- indentation put back in one line, when its commit changed other things in that file too
+- work that landed more than 60 days before the newest commit on `main` (`--days`), and edits that you have not committed
+
+### By hand, if the program is missing
 
 ```bash
 git fetch origin || echo "FETCH FAILED: the answers below are old"

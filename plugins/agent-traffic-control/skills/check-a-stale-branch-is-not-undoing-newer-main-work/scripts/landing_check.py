@@ -69,7 +69,7 @@ an edit that writes a NEW value over somebody's landed one: that is what most ho
 a part of an addition that goes, while some of its lines stay
 a conflict over one line that was settled with the branch's own value in a rebase: it looks like a later edit
 a change of spaces alone that is put back in a line, when its commit changed other things in that file too
-landings from before the date above, and whether a removal is meant
+landings from before the date below, and whether a removal is meant
 edits in your folder that are in no commit"""
 
 NONE = "000000"  # the mode of a file that is not there

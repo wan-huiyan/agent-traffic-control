@@ -594,6 +594,26 @@ class NotRead(Case):
             self.assertEqual((r.returncode, r.stdout), (2, ""), args)
 
 
+class Pages(Case):
+    """The commands on the pages that start the program, in both shells."""
+
+    def test_the_commands_run_in_bash_and_zsh(self):
+        skills, ran = os.path.dirname(os.path.dirname(os.path.dirname(SCRIPT))), 0
+        self.pull(self.s.commit(self.s.main, {"app.py": APP}, "x", 20))
+        for skill, code, said in ((os.path.basename(os.path.dirname(os.path.dirname(SCRIPT))), 0, "WARNING  undoes landed work"),
+                                  ("stacked-pr-base-branch-deletion-auto-closes-dependent", 1, "#50 from this branch is still open")):
+            with open(os.path.join(skills, skill, "SKILL.md"), encoding="utf-8") as fh:
+                blocks = [b for b in re.findall(r"^```bash\n(.*?)^```", fh.read(), re.M | re.S) if "landing_check.py" in b]
+            self.assertEqual(len(blocks), 1, skill)
+            for shell in filter(shutil.which, ("bash", "zsh")):
+                r = subprocess.run([shell, "-c", blocks[0].replace("<n>", "50").replace("<branch>", "mine")], capture_output=True, text=True,
+                                   env=dict(os.environ, CLAUDE_SKILL_DIR=os.path.join(skills, skill)))
+                self.assertEqual((r.returncode, r.stderr), (code, ""), shell)
+                self.assertIn(said, r.stdout)
+                ran += 1
+        self.assertGreaterEqual(ran, 2)
+
+
 # (what the program says, what a planted fault says instead, the test that must notice). In parts, so that
 # each class stays short.
 FAULTS = {
