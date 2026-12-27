@@ -88,8 +88,8 @@ harmless. If something is gone and nobody was told of a copy, look for one:
     python3 ~/.claude/tools/save-a-copy/save_a_copy.py restore <folder> <ref> [file ...]
 
 It covers no other folder, no submodule and never an ignored file. After `git reset --hard` with a new file
-about, there are two copies: the one with the edits, which is named, and this one. It gives up after 3 seconds
-(`SAVE_A_COPY_NET_SECONDS`, 5 at most, 0 turns it off). `git checkout -b <name>`, `git switch -c <name>`,
+about, there are two copies: the one with the edits, which is named, and this one. It keeps at most 10 MB, edits
+first, and gives up after 3 seconds (`SAVE_A_COPY_NET_SECONDS`, 5 at most, 0 turns it off). `git checkout -b <name>`, `git switch -c <name>`,
 `git stash list`, `git worktree list` and `git worktree add ...` go without it if they are the whole
 command: agents run them all day, and they change no file here.
 
@@ -110,7 +110,8 @@ The same edits again within a day make no second copy. No name, email or signing
 raises no question at `git reset --hard main` unless `main` holds a file of that name. If it is not clear,
 the hook asks.
 
-- Files over the limit: 100 MB for one copy, edits first, then small new files before large ones.
+- Files over the limit: 100 MB for one copy (10 MB for the safety net), edits first, then small new files
+  before large ones.
 - Ignored files such as `.env`. They never go into git, because git can be pushed.
 - Files that pass through a git filter whose name says it encrypts (`git-crypt` and the like). A copy
   would hold the plain text. A filter with a name that does not say so is not recognised.

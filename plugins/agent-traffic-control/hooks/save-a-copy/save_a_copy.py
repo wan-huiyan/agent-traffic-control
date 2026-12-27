@@ -73,6 +73,7 @@ MAX_BYTES = int(_number("SAVE_A_COPY_MAX_MB", 100, 100000) * 1000000)
 SECONDS = _number("SAVE_A_COPY_SECONDS", 20, 30)     # install.py gives the hook 40
 
 NET_SECONDS = _number("SAVE_A_COPY_NET_SECONDS", 3, 5)      # 0 turns the safety net off
+NET_BYTES = 10000000                # its copies are many and nobody is told: they must not fill the disk
 
 # Nothing below is read unless a command holds one of these beside "git" or "gh".
 _RISKY = re.compile(r"checkout|restore|reset|switch|stash|clean|worktree|read-tree|submodule"
@@ -1348,14 +1349,14 @@ def reaches(repo, target, path, kind):
 
 
 def _choose(repo, tracked, new, risk_t, risk_n, in_the_way, more, copy):
-    """[(path, is new)] to copy: tracked edits first, small before large, up to MAX_BYTES."""
+    """[(path, is new)] to copy: tracked edits first, small before large, up to a limit."""
     secret = {}
     names = {k.split(".", 1)[1].rpartition(".")[0] for k in repo.config if k.startswith("filter.")}
     if any(_ENCRYPTS.search(n) for n in names):
         out = repo.git("check-attr", "-z", "--stdin", "filter",
                        stdin=b"".join(p + b"\0" for p in tracked + new)).split(b"\0")
         secret = {out[k]: os.fsdecode(out[k + 2]) for k in range(0, len(out) - 2, 3)}
-    todo, total = [], 0
+    todo, total, most = [], 0, min(MAX_BYTES, NET_BYTES) if more.get("net") else MAX_BYTES
     for paths, is_new in ((tracked, False), (new, True)):
         sized = []
         for p in paths:
@@ -1378,8 +1379,8 @@ def _choose(repo, tracked, new, risk_t, risk_n, in_the_way, more, copy):
             else:
                 sized.append((size, p, risk, kind))
         for size, p, risk, kind in sorted(sized):
-            if total + size > MAX_BYTES:
-                _leave(copy, p, "%s, over the limit of %s" % (_size(size), _size(MAX_BYTES)), risk, kind)
+            if total + size > most:
+                _leave(copy, p, "%s, over the limit of %s" % (_size(size), _size(most)), risk, kind)
             else:
                 total += size
                 todo.append((p, is_new))

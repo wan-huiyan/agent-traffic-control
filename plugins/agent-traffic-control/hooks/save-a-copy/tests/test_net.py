@@ -66,6 +66,18 @@ def test_it_adds_what_the_command_was_not_seen_to_reach(repo, net):
     assert sorted(contents(repo), key=len) == [{"a.txt": "edited"}, {"a.txt": "edited", "new.txt": "new"}]
 
 
+def test_a_large_new_file_stays_out(repo, net, monkeypatch):
+    """Copies that nobody is told of must not fill the disk. A copy with a warning may be larger."""
+    monkeypatch.setattr(sac, "NET_BYTES", 3000)
+    repo.write("a.txt", "edited\n")
+    repo.write("new.txt", "new\n")
+    repo.write("data.bin", b"x" * 4000)
+    assert repo.hook(HARMLESS) == ("", False)
+    assert contents(repo) == [{"a.txt": "edited", "new.txt": "new"}]
+    said, asks = repo.hook("git stash -u")
+    assert "2 new files" in said and not asks
+
+
 def test_no_second_look_where_the_reader_saved_all(repo, net, monkeypatch):
     repo.write("a.txt", "edited\n")
     monkeypatch.setattr(sac, "safety_net", lambda folder: 1 / 0)

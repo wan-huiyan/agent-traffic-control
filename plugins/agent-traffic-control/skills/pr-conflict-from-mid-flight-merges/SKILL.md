@@ -9,8 +9,8 @@ description: |
   took the same number or id (migration, ADR, handoff, tracker row) or before you take the next
   one, and when CI fails on a file you did not change.
 author: Claude Code
-version: 2.0.0
-date: 2026-12-26
+version: 2.1.0
+date: 2026-12-27
 symptom_area: pr
 symptom: "\"This branch has conflicts that must be resolved\" on a pull request that was clean when opened."
 first_step: "Fetch, see what landed, then merge `origin/main` in. Never settle a count or an id list by copying one side."
@@ -101,8 +101,10 @@ word, and two migrations or decisions now have one number. So look in two places
 
 - **Before you take the next number, look at every branch,** not only `main` or your folder. An unmerged branch
   may have it already. The commands are in [same-number-twice.md](references/same-number-twice.md).
-- **Before you merge, look for doubles** in the trial-merged result. The same page has the command. Its pattern must fit
-  your file names, or it finds nothing.
+- **Before you merge, look for doubles** in the trial-merged result.
+  [landing_check.py](../check-a-stale-branch-is-not-undoing-newer-main-work/SKILL.md#before-a-branch-merges) prints them,
+  but only for file names that begin with the number. For `V025__a.sql`, or for rows in one file, the same page has the
+  command. Its pattern must fit your file names, or it finds nothing.
 
 If there is a clash, the one that merged first keeps the number. Renumber yours, together with every reference to
 it, and leave the references to the other one alone. Keeping two rows with one id is no solution: most programs

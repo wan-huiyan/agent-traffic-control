@@ -143,7 +143,9 @@ class DeployGuard(unittest.TestCase):
         self.passes(self.guard(), "folder:            " + self.app + "\n", "its commit:        " + self.tip, "(main)",
                     "origin/main:       " + self.tip, "0 behind, 0 ahead", "uncommitted files: none",
                     self.old + " is contained", "would go live: 1", GOES)
-        self.passes(self.guard("--live", self.tip[:7].upper()), "would go live: 0", GOES)
+        self.passes(self.guard("--live", self.tip[:7]), "would go live: 0", GOES)
+        # seven characters can be digits only, and then capitals prove nothing (it happened)
+        self.passes(self.guard("--live", self.tip[:30].upper()), "would go live: 0", GOES)
 
     def test_a_worktree_without_a_branch_and_another_name_for_the_same_commit_pass(self):
         fresh = os.path.join(self.dir, "a new one")
