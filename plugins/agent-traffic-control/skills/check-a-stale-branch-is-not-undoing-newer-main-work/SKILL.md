@@ -52,17 +52,21 @@ For the other side, we planted mistakes in the same repository:
 | Planted | It warned on |
 |---|---|
 | an old tree, committed on new `main` | 60 of 60 |
-| one line put back, where old and new line are much alike | 20 of 21 |
-| a conflict settled by keeping the branch's whole old file | 21 of 21, and named the right landing in 19 |
+| one line put back, where old and new line are much alike | 40 of 40 |
+| a conflict settled by keeping the branch's whole old file | 40 of 40, and named the right landing in 38 |
 
 **What it can't see:**
-- a **new** value written over somebody's landed one. Most honest edits do that, so it stays silent
-- a part of an addition that goes, while some of its lines stay
+- a **new** value written over somebody's landed one. Most honest edits do that, so it stays silent. If the landing had
+  only added lines, and all of them go, it does warn
+- a part of an addition that goes, or a part of a removal that comes back, while the rest stays
+- one of several places that a landing changed, put back to an old text that is not much like the new one
+- what landed in a file before `main` renamed that file
+- a value put back to one from before the last 60 days, when a later landing had changed it again
 - an addition that goes while most of its lines are new in another file: that counts as moved
 - an old line that comes back and also stands elsewhere in that file, or comes back in other words
 - after a rebase, a conflict over one line that was settled with the branch's own value
 - indentation put back in one line, when its commit changed other things in that file too
-- work that landed more than 60 days before the newest commit on `main` (`--days`), and edits that you have not committed
+- work that landed more than 60 days before the newest commit on `main` (`--days` changes that), and edits that you have not committed
 
 ### By hand, if the program is missing
 
