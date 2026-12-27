@@ -182,11 +182,11 @@ gh issue list --label wip --state open --limit 200 --json number,title,assignees
 
 ## Sister skills / memory entries
 
-- [`pr-conflict-from-mid-flight-merges`](../pr-conflict-from-mid-flight-merges/SKILL.md) — also covers rebase conflicts when parallel PRs collide on generated output files; its "tracker + site regen" worked example is this exact shape. Downstream of a missed claim; if this skill runs, that one fires less often.
+- [`pr-conflict-from-mid-flight-merges`](../pr-conflict-from-mid-flight-merges/SKILL.md) — also covers conflicts when parallel PRs collide on generated output files, and two branches that took the same number. Downstream of a missed claim; if this skill runs, that one fires less often.
 
 ## Related skills in this toolkit
 
-- [`prep-pr-close-keyword-auto-closes-issue`](../prep-pr-close-keyword-auto-closes-issue/SKILL.md) (hidden from the skill list: open the file with Read) — a prep/planning PR's `Closes #N` closed the issue before the work was done
+- [`stacked-pr-base-branch-deletion-auto-closes-dependent`](../stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md#closing-words-before-an-issue-number) — a prep/planning PR's `Closes #N` closed the issue before the work was done
 - [`control-tower`](../control-tower/SKILL.md) — the record that would have stopped you may exist, be correct, and sit on a branch `main` does not have. A session built work its owner had declined by name an hour earlier, because the ruling was unlanded. Search unmerged branches too, not just `main`
 
 ## Also covers

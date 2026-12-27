@@ -122,8 +122,8 @@ gh pr view <n> --json state,mergedAt
 
 - The `&&` merges nothing after a red check, or when there is no check. `<sha>` is the full id of the
   commit you reviewed, so a later push stops the merge.
-- Leave out `--delete-branch`. It also deletes the local branch, and it closes every open pull request
-  based on this one ([check first](../stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md#prevention-recommended-workflow)).
+- Leave out `--delete-branch`. It also deletes the local branch, and it can close every open pull
+  request based on this one ([check first](../stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md#delete-the-branch-only-through-this-check)).
 - A label that starts the deploy goes on before the merge. Afterwards check that the issue is closed.
 - In the next brief: "Done means that `gh pr view` says MERGED. If you stop earlier, say what is left."
 - Your own status goes old too. One session wrote "still waiting to land" seven hours after the merge.

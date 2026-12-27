@@ -1,9 +1,9 @@
 # All skills
 
-All 26 skills in the `agent-traffic-control` plugin, grouped by the moment they belong to. To search by
+All 22 skills in the `agent-traffic-control` plugin, grouped by the moment they belong to. To search by
 error message or by what you see on screen, use
-[the symptom page](../plugins/agent-traffic-control/skills/find-by-symptom/SYMPTOMS.md) instead. 20 are listed for Claude and
-6 are hidden; a hidden skill is reached by opening its file.
+[the symptom page](../plugins/agent-traffic-control/skills/find-by-symptom/SYMPTOMS.md) instead. 19 are listed for Claude and
+3 are hidden; a hidden skill is reached by opening its file.
 
 Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old one went.
 
@@ -37,9 +37,8 @@ Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old o
 
 | Skill | Role |
 |---|---|
-| [**pr-conflict-from-mid-flight-merges**](../plugins/agent-traffic-control/skills/pr-conflict-from-mid-flight-merges/) | Mid-flight merges of unrelated PRs creating cascading conflicts on your branch — the rebase recipe, plus why a stated COUNT is the one reconciliation where taking either side of the conflict is wrong. |
-| [**check-a-stale-branch-is-not-undoing-newer-main-work**](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/) | A branch cut from an old main silently reverts files or ledger rows that landed afterwards, with no conflict; and the measuring half: a stale local `main` ref makes a correct three-dot diff report dozens of files you never touched. *Merged from four skills on 2026-11-22.* |
-| [**synthetic-id-collision-rebase**](../plugins/agent-traffic-control/skills/synthetic-id-collision-rebase/) | Two sessions both claimed the same numeric ID (tracker entry, ADR number, fixture row) — rename + propagate during rebase. |
+| [**pr-conflict-from-mid-flight-merges**](../plugins/agent-traffic-control/skills/pr-conflict-from-mid-flight-merges/) | Others landed while your pull request was open, and now it conflicts: merge `main` in, and why a rebase is the exception. Never settle a count by copying one side, never merge generated files by hand, and look at every branch before you take the next number: two files with one number merge without a conflict. |
+| [**check-a-stale-branch-is-not-undoing-newer-main-work**](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/) | Will this branch undo newer work on `main`, and did my work survive? Old files under a new parent pass every "am I behind" check and merge cleanly: the check for that, and how to put lost lines back. Also what is really on `main` after a squash merge, when git calls landed work missing. |
 
 ### D. What agents report
 
@@ -54,10 +53,7 @@ Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old o
 
 | Skill | Role |
 |---|---|
-| [**verify-a-squash-merge-by-content-not-lineage**](../plugins/agent-traffic-control/skills/verify-a-squash-merge-by-content-not-lineage/) | After a squash merge, `is-ancestor` says MISSING, the merge output lists files you never touched as created, or untracked leftovers block `git pull`. Check by content, not ancestry. *Merged from three skills on 2026-11-22.* |
-| [**gh-pr-merge-worktree-checkout-trap**](../plugins/agent-traffic-control/skills/gh-pr-merge-worktree-checkout-trap/) | `gh pr merge` prints an error because `main` is checked out in another worktree. The merge on GitHub has usually already happened, so check the pull request before running it again. |
-| [**stacked-pr-base-branch-deletion-auto-closes-dependent**](../plugins/agent-traffic-control/skills/stacked-pr-base-branch-deletion-auto-closes-dependent/) | When a stacked PR's base branch is deleted (or auto-deleted by GitHub on merge), the dependent PR auto-closes — even if it had unmerged code. Re-target before the base disappears. |
-| [**prep-pr-close-keyword-auto-closes-issue**](../plugins/agent-traffic-control/skills/prep-pr-close-keyword-auto-closes-issue/) | A prep/scaffolding PR with a `Closes #X` keyword auto-closes the issue on merge — even though the feature isn't done. Use `Refs #X` for prep PRs; reserve `Closes` for the PR that actually ships the feature. |
+| [**stacked-pr-base-branch-deletion-auto-closes-dependent**](../plugins/agent-traffic-control/skills/stacked-pr-base-branch-deletion-auto-closes-dependent/) | Merging with `gh` and deleting branches: did it merge, and what would the deletion close? One check before every branch delete, stacked pull requests, `gh pr merge` errors, getting back a pull request that closed because its branch went, and closing words that close an issue too early. |
 | [**solo-repo-branch-protection-stable-gate-and-self-merge**](../plugins/agent-traffic-control/skills/solo-repo-branch-protection-stable-gate-and-self-merge/) | Configure branch protection on a solo-maintained repo so red changes can't reach main, without locking yourself out — stable aggregation gate vs matrix check names, require-PR, self-merge with zero reviewers. |
 
 ### F. Queues, fan-outs and waiting

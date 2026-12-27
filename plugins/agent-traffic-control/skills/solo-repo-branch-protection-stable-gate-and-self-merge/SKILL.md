@@ -157,7 +157,7 @@ resident in context on every turn, so a cross-link there costs budget on every
 turn and buys nothing -- a user never types another skill's name. They belong
 here, where the model reads them once retrieval has already succeeded.
 
-- [`gh-pr-merge-worktree-checkout-trap`](../gh-pr-merge-worktree-checkout-trap/SKILL.md) (hidden from the skill list: open the file with Read) — also covers `gh pr merge` refusing with conflict advice when a check is pending
+- [`stacked-pr-base-branch-deletion-auto-closes-dependent`](../stacked-pr-base-branch-deletion-auto-closes-dependent/references/when-gh-refuses.md) — also covers `gh pr merge` refusing with conflict advice when a check is pending
 - [`control-tower`](../control-tower/SKILL.md) — once the required check is an aggregation context, a repo that reds it on purpose (on a draft, say) makes `gh pr checks` exit non-zero on a healthy pull request, so a background waiter keyed on the exit status reports a failure that is not there
 
 ## Also covers

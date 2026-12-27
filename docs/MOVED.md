@@ -30,7 +30,7 @@ What each note taught is in the skill named on the right, rewritten shorter, in 
 | `fan-out-cost-control` | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/SKILL.md) |
 | `flask-debug-cross-worktree-edit-stale` | [`deploy-from-stale-worktree-silent-rollback`](../plugins/agent-traffic-control/skills/deploy-from-stale-worktree-silent-rollback/SKILL.md) |
 | `gh-pr-checks-exit-code-folds-a-by-design-red-wait-on-the-row` | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/SKILL.md) |
-| `gh-pr-merge-unstable-state-needs-auto-and-watch-branch-deletes` | [`gh-pr-merge-worktree-checkout-trap`](../plugins/agent-traffic-control/skills/gh-pr-merge-worktree-checkout-trap/SKILL.md) |
+| `gh-pr-merge-unstable-state-needs-auto-and-watch-branch-deletes` | [`stacked-pr-base-branch-deletion-auto-closes-dependent`](../plugins/agent-traffic-control/skills/stacked-pr-base-branch-deletion-auto-closes-dependent/references/when-gh-refuses.md) |
 | `git-diff-2dot-vs-3dot-merge-safety` | [`check-a-stale-branch-is-not-undoing-newer-main-work`](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/SKILL.md) |
 | `git-stash-pop-pulls-unrelated-stash` | [`dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit`](../plugins/agent-traffic-control/skills/dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/SKILL.md) |
 | `harness-read-write-base-repo-path-in-worktree-stale-tree` | [`deploy-from-stale-worktree-silent-rollback`](../plugins/agent-traffic-control/skills/deploy-from-stale-worktree-silent-rollback/SKILL.md) |
@@ -45,16 +45,16 @@ What each note taught is in the skill named on the right, rewritten shorter, in 
 | `parallel-pr-scope-overlap-tiebreaker-delta-check` | [`verify-live-prod-before-shipping-superseded-fix`](../plugins/agent-traffic-control/skills/verify-live-prod-before-shipping-superseded-fix/SKILL.md) |
 | `parallel-pr-template-fork-duplicates-moved-section` | [`check-a-stale-branch-is-not-undoing-newer-main-work`](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/SKILL.md) |
 | `parallel-session-coedit-via-source-mtime-and-idempotent-rebuild` | [`pr-conflict-from-mid-flight-merges`](../plugins/agent-traffic-control/skills/pr-conflict-from-mid-flight-merges/SKILL.md) |
-| `reland-work-that-missed-a-squash-merge` | [`verify-a-squash-merge-by-content-not-lineage`](../plugins/agent-traffic-control/skills/verify-a-squash-merge-by-content-not-lineage/SKILL.md) |
+| `reland-work-that-missed-a-squash-merge` | [`check-a-stale-branch-is-not-undoing-newer-main-work`](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/references/after-a-squash-merge.md#the-work-really-is-missing-from-main) |
 | `scheduled-fallback-check-cites-stale-task-id` | [`poll-loop-treats-an-unreadable-status-as-finished`](../plugins/agent-traffic-control/skills/poll-loop-treats-an-unreadable-status-as-finished/SKILL.md) |
 | `session-context-runs-out-mid-brief-measure-first-hand-back-early` | [`usage-limit-handoff-one-page-with-paste-in-starters`](../plugins/agent-traffic-control/skills/usage-limit-handoff-one-page-with-paste-in-starters/SKILL.md) |
-| `session-handoff-number-collision-with-unmerged-sibling` | [`synthetic-id-collision-rebase`](../plugins/agent-traffic-control/skills/synthetic-id-collision-rebase/SKILL.md) |
+| `session-handoff-number-collision-with-unmerged-sibling` | [`pr-conflict-from-mid-flight-merges`](../plugins/agent-traffic-control/skills/pr-conflict-from-mid-flight-merges/references/same-number-twice.md#before-you-take-a-number) |
 | `shared-file-redesign-parallel-author-serial-integrate` | [`check-a-stale-branch-is-not-undoing-newer-main-work`](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/SKILL.md) |
 | `shell-pinned-to-deleted-worktree-cwd-blocks-git` | [`safe-bulk-worktree-branch-cleanup`](../plugins/agent-traffic-control/skills/safe-bulk-worktree-branch-cleanup/SKILL.md) |
-| `stacked-pr-review-per-base-diff-and-attach` | [`stacked-pr-base-branch-deletion-auto-closes-dependent`](../plugins/agent-traffic-control/skills/stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md) |
+| `stacked-pr-review-per-base-diff-and-attach` | [`stacked-pr-base-branch-deletion-auto-closes-dependent`](../plugins/agent-traffic-control/skills/stacked-pr-base-branch-deletion-auto-closes-dependent/references/review-a-stack.md) |
 | `stale-batch-rebuild-from-members-not-merge-main` | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/SKILL.md) |
 | `subagent-bash-cd-wrong-worktree` | [`pre-dispatch-agent-isolation-parameter-not-prompt`](../plugins/agent-traffic-control/skills/pre-dispatch-agent-isolation-parameter-not-prompt/SKILL.md) |
-| `subagent-driven-branch-ref-froze-stranded-commits` | [`verify-a-squash-merge-by-content-not-lineage`](../plugins/agent-traffic-control/skills/verify-a-squash-merge-by-content-not-lineage/SKILL.md) |
+| `subagent-driven-branch-ref-froze-stranded-commits` | [`check-a-stale-branch-is-not-undoing-newer-main-work`](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/references/after-a-squash-merge.md#the-work-really-is-missing-from-main) |
 | `subagent-pre-existing-misattribution` | [`prove-test-failures-pre-existing-via-clean-worktree`](../plugins/agent-traffic-control/skills/prove-test-failures-pre-existing-via-clean-worktree/SKILL.md) |
 | `subagent-read-stale-worktree-needs-head-pin` | [`pre-dispatch-agent-isolation-parameter-not-prompt`](../plugins/agent-traffic-control/skills/pre-dispatch-agent-isolation-parameter-not-prompt/SKILL.md) |
 | `test-pass-tied-to-a-tree-survives-a-clean-main-merge` | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/SKILL.md) |
@@ -83,7 +83,7 @@ Not installed by the plugin. Each page starts with one line saying why it was re
 | `flatten-workflow-parallel-arrays-before-collecting` | [archive/flatten-workflow-parallel-arrays-before-collecting](../archive/flatten-workflow-parallel-arrays-before-collecting/SKILL.md) | [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/references/workflow-failures.md#a-run-that-looks-finished-and-is-not) |
 | `gh-pr-create-orchestration-cwd-wrong-head` | [archive/gh-pr-create-orchestration-cwd-wrong-head](../archive/gh-pr-create-orchestration-cwd-wrong-head/SKILL.md) | [`pre-dispatch-agent-isolation-parameter-not-prompt`](../plugins/agent-traffic-control/skills/pre-dispatch-agent-isolation-parameter-not-prompt/SKILL.md) |
 | `gh-pr-pickup-designated-branch-supersede` | [archive/gh-pr-pickup-designated-branch-supersede](../archive/gh-pr-pickup-designated-branch-supersede/SKILL.md) | [`verify-live-prod-before-shipping-superseded-fix`](../plugins/agent-traffic-control/skills/verify-live-prod-before-shipping-superseded-fix/SKILL.md) |
-| `gh-squash-merge-closes-only-one-issue` | [archive/gh-squash-merge-closes-only-one-issue](../archive/gh-squash-merge-closes-only-one-issue/SKILL.md) | [`prep-pr-close-keyword-auto-closes-issue`](../plugins/agent-traffic-control/skills/prep-pr-close-keyword-auto-closes-issue/SKILL.md) |
+| `gh-squash-merge-closes-only-one-issue` | [archive/gh-squash-merge-closes-only-one-issue](../archive/gh-squash-merge-closes-only-one-issue/SKILL.md) | [`stacked-pr-base-branch-deletion-auto-closes-dependent`](../plugins/agent-traffic-control/skills/stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md#closing-words-before-an-issue-number) |
 | `gha-pr-merge-ref-shows-upstream-changes` | [archive/gha-pr-merge-ref-shows-upstream-changes](../archive/gha-pr-merge-ref-shows-upstream-changes/SKILL.md) | [`pr-conflict-from-mid-flight-merges`](../plugins/agent-traffic-control/skills/pr-conflict-from-mid-flight-merges/SKILL.md) |
 | `git-auto-maintenance-recurring-worktree-index-lock` | [archive/git-auto-maintenance-recurring-worktree-index-lock](../archive/git-auto-maintenance-recurring-worktree-index-lock/SKILL.md) | [`dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit`](../plugins/agent-traffic-control/skills/dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/SKILL.md) |
 | `git-worktree` | [archive/git-worktree](../archive/git-worktree/SKILL.md) | [`safe-bulk-worktree-branch-cleanup`](../plugins/agent-traffic-control/skills/safe-bulk-worktree-branch-cleanup/SKILL.md) |
@@ -161,3 +161,15 @@ Its version there was 1.7.0. The last two names were written for that repository
 | `subagent-review-tier-calibration-for-overnight-pr-chains` | [`overnight-multi-issue-implementation`](../plugins/agent-traffic-control/skills/overnight-multi-issue-implementation/references/review-tiers.md) |
 | `plant-the-failure-before-you-trust-the-check` | [`overnight-multi-issue-implementation`](../plugins/agent-traffic-control/skills/overnight-multi-issue-implementation/references/make-the-check-fail-first.md) |
 | `cross-lane-audit-quote-verbatim-and-pin-the-commit` | [`overnight-multi-issue-implementation`](../plugins/agent-traffic-control/skills/overnight-multi-issue-implementation/references/two-lanes-that-check-each-other.md) |
+
+## Merged on 2026-12-26 (version 2.8.0): four pages about git and pull requests
+
+Each was about the same moment as the page it is now part of. The full old wording is at tag v2.6.0, in
+`plugins/agent-traffic-control/skills/`.
+
+| Old name | Now part of |
+|---|---|
+| `verify-a-squash-merge-by-content-not-lineage` | [`check-a-stale-branch-is-not-undoing-newer-main-work`](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/references/after-a-squash-merge.md) |
+| `synthetic-id-collision-rebase` | [`pr-conflict-from-mid-flight-merges`](../plugins/agent-traffic-control/skills/pr-conflict-from-mid-flight-merges/references/same-number-twice.md) |
+| `gh-pr-merge-worktree-checkout-trap` | [`stacked-pr-base-branch-deletion-auto-closes-dependent`](../plugins/agent-traffic-control/skills/stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md#did-it-merge) |
+| `prep-pr-close-keyword-auto-closes-issue` | [`stacked-pr-base-branch-deletion-auto-closes-dependent`](../plugins/agent-traffic-control/skills/stacked-pr-base-branch-deletion-auto-closes-dependent/SKILL.md#closing-words-before-an-issue-number) |

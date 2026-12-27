@@ -172,7 +172,7 @@ agent **edit + run tests only, in its own isolated worktree — no git commands*
 the controller does all add/commit/push/PR, and any merge the user allowed. Subagents are error-prone at git
 mechanics (wrong-worktree `cd`, stranded branch refs, "reports complete but PR
 unmerged" — see `pre-dispatch-agent-isolation-parameter-not-prompt`,
-`verify-a-squash-merge-by-content-not-lineage`,
+`check-a-stale-branch-is-not-undoing-newer-main-work`,
 `parallel-impl-agent-dies-mid-stream-verify-working-tree`). Edit-only agents + controller-owned
 git keeps the parallelism while sidestepping all of those traps; the agent's
 deliverable is its edited worktree + a structured report (files changed, tests run,
@@ -574,24 +574,20 @@ The user is asleep. PR1 will not merge before Phase B starts. Solution:
    Use `gh pr create --base <feature>` explicitly.
 
 GitHub renders PR2's diff as PR2's contents only (since PR1's diff is
-already in the base branch). When PR1 squash-merges in the morning,
-GitHub's standard behavior depends:
+already in the base branch).
 
-- **If user merges PR1 via the UI's merge button (which deletes the branch
-  via the UI's button afterwards)** → GitHub auto-retargets PR2's base to
-  `main`. PR2 may need a rebase or merge of `main` to resolve conflicts,
-  but the PR stays open and reviewable.
-- **If the user (or an agent) deletes PR1's branch via the API directly**
-  (`gh api -X DELETE refs/heads/<branch>`) → PR2 is **silently auto-closed**
-  and **cannot be reopened**. Recovery requires opening a fresh PR.
-  See sister skill `stacked-pr-base-branch-deletion-auto-closes-dependent`
-  for the trap details + recovery + prevention patterns.
+**When PR1 has merged, move PR2 to `main` before anybody deletes PR1's branch:**
+`gh pr edit <PR2> --base main`, then merge `main` into it. GitHub's documentation says
+that it moves PR2 by itself when the branch of a merged pull request is deleted. In May 2026
+it closed PR2 instead, twice: once after `gh pr merge --delete-branch`, once after a delete
+through the API. If the repository deletes branches by itself after a merge, move PR2 first.
 
-When merging (the user in the morning, or a run that was allowed to), **always use the UI merge button or
-`gh pr merge --merge/--squash` (NOT `gh api -X DELETE` after merge)**.
-If `gh pr merge --delete-branch` fails locally with the worktree-checkout-
-trap, leave the branch undeleted overnight; user can clean up morning.
-See sister skill `gh-pr-merge-worktree-checkout-trap`.
+When merging (the user in the morning, or a run that was allowed to), **use the UI merge button or
+`gh pr merge --merge/--squash`, without `--delete-branch`, and no `gh api -X DELETE` after it**.
+Since `gh` 2.99.0, `--delete-branch` also removes another worktree that holds the branch, with
+ignored files such as `.env`. Leave the branch undeleted overnight; the user can clean up in the
+morning. The check to run before a branch is deleted, and how to get a closed pull request back:
+`stacked-pr-base-branch-deletion-auto-closes-dependent`.
 
 ## What an autonomous run may and may not decide
 
@@ -780,7 +776,7 @@ gh issue reopen <N> --comment "Reopened — auto-closed by the partial-impl merg
 ```
 Prevention: for partial work, use a non-keyword verb (`Scopes part of #N`,
 `Partial for #N`, `Defers the rest of #N`) and **verify `#N` is still OPEN
-after each merge** in the chain. See `prep-pr-close-keyword-auto-closes-issue`.
+after each merge** in the chain. See `stacked-pr-base-branch-deletion-auto-closes-dependent`.
 
 ## Output (morning checklist)
 
@@ -841,7 +837,7 @@ By morning the user should have:
 - `superpowers:subagent-driven-development` — the per-task protocol this
   skill builds on (implementer + spec-reviewer + code-quality-reviewer
   per task).
-- `pre-dispatch-agent-isolation-parameter-not-prompt` / `verify-a-squash-merge-by-content-not-lineage`
+- `pre-dispatch-agent-isolation-parameter-not-prompt` / `check-a-stale-branch-is-not-undoing-newer-main-work`
   / `parallel-impl-agent-dies-mid-stream-verify-working-tree`
   — why parallel implementers should be edit-only with controller-owned git.
 - [`promptback`](https://github.com/wan-huiyan/promptback)
@@ -856,13 +852,10 @@ By morning the user should have:
   that could not see the code reads as a clean one (this skill's "never
   truncate a findings payload" covers the reviewer that saw and could not be
   heard).
-- `gh-pr-merge-worktree-checkout-trap` — handles the "merge succeeded
-  but local cleanup failed" gotcha.
-- `stacked-pr-base-branch-deletion-auto-closes-dependent` — handles the
-  trap of deleting a base branch while a stacked PR is still open.
-- `prep-pr-close-keyword-auto-closes-issue` — handles the **issue** auto-close
-  trap (a close-keyword, even negated, in a partial-impl PR's commit/body
-  closes a multi-part issue prematurely).
+- `stacked-pr-base-branch-deletion-auto-closes-dependent` — did it merge although
+  `gh` printed an error, may the branch go while a stacked PR is still open, and the
+  **issue** auto-close trap (a close-keyword, even negated, in a partial-impl PR's
+  commit/body closes a multi-part issue prematurely).
 - `check-a-stale-branch-is-not-undoing-newer-main-work` — what goes wrong when
   same-file PRs in a row skip the `git reset --hard origin/main` between merges.
 

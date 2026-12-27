@@ -449,7 +449,7 @@ good revision), then proper rebuild instructions handed back to user
 
 ## Sister skills
 
-- `gh-pr-merge-worktree-checkout-trap` — different worktree pitfall
+- `stacked-pr-base-branch-deletion-auto-closes-dependent` — different worktree pitfall
   (gh CLI refusing to delete branch checked out in another worktree).
 - `pre-dispatch-agent-isolation-parameter-not-prompt` — a subagent in the wrong checkout, not a deploy.
 
