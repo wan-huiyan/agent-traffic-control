@@ -264,7 +264,6 @@ A third review ran about 160 commands for real, in bash and in zsh:
 - `git clean -fdx -e /.env` keeps only the `.env` at the top, and `git clean -fdX -e .env` deletes them all.
 - A command of thousands of lines was read for longer than Claude Code waits.
 
-A fourth review and a search for its neighbours: `git clean -fx secrets/`, `git mv -f b .env`,
-`bash -c $'git reset --hard\n'`, `cd link/.. && git reset --hard`, and edits hidden from `git status` in a
-worktree or a submodule that is removed. For `test_net.py` twelve of all these mends are undone one by one,
-and each time the edit is still in a copy of the safety net.
+A fourth review: `git clean -fx secrets/`, `git mv -f b .env`, `bash -c $'git reset --hard\n'`,
+`cd link/.. && git reset --hard`, and edits hidden from `git status` in a worktree that is removed.
+`test_net.py` undoes twelve of all these mends one by one, and the safety net keeps the edit each time.
