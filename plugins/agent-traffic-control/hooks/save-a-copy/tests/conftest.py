@@ -93,6 +93,9 @@ def _own_world(monkeypatch, tmp_path_factory):
     # A busy machine must not decide a test: far more time than any of them needs.
     monkeypatch.setattr(sac, "SECONDS", 600)
     monkeypatch.setenv("SAVE_A_COPY_SECONDS", "30")
+    # The safety net would hide what the reader misses. test_net.py turns it on.
+    monkeypatch.setattr(sac, "NET_SECONDS", 0)
+    monkeypatch.setenv("SAVE_A_COPY_NET_SECONDS", "0")
 
 
 @pytest.fixture(scope="session")

@@ -41,6 +41,10 @@ THINGS THAT ARE EASY TO GET WRONG
    other way: a copy too many costs little, a missed one loses work. What it cannot
    read, it treats as able to wipe the current folder.
 
+7. What it reads wrongly it does not know. So safety_net() also keeps the edits of the current
+   folder when nothing was found, in silence. Tests of the reader must switch that off, or it
+   hides their faults.
+
 The README says what it cannot see, how to list and delete copies, and what it costs.
 """
 from __future__ import annotations
@@ -68,10 +72,16 @@ def _number(name, default, top):
 MAX_BYTES = int(_number("SAVE_A_COPY_MAX_MB", 100, 100000) * 1000000)
 SECONDS = _number("SAVE_A_COPY_SECONDS", 20, 30)     # install.py gives the hook 40
 
+NET_SECONDS = _number("SAVE_A_COPY_NET_SECONDS", 3, 5)      # 0 turns the safety net off
+
 # Nothing below is read unless a command holds one of these beside "git" or "gh".
 _RISKY = re.compile(r"checkout|restore|reset|switch|stash|clean|worktree|read-tree|submodule"
                     r"|--ab|--sk|\b(?:rm|mv|apply)\b")
 _GIT = re.compile(r"(?:\b|\\[a-z])g(?:it|h)\b")      # also in `printf 'ls\ngit ...'`
+
+# All day long, and none of them changes a file of the folder it runs in: no safety net for exactly these.
+_PLAIN = re.compile(r"git (?:(?:checkout -b|switch -c) [\w./][\w./-]*|stash list|worktree list(?: --porcelain)?"
+                    r"|worktree add [\w./ -]+)", re.A)
 
 # A filter with a name like these may encrypt. Its plain text must not go into git.
 _ENCRYPTS = re.compile(r"crypt|cipher|secret|sops|vault|strongbox|gpg|\bage\b", re.I)
@@ -1714,9 +1724,30 @@ def answer(payload):
     text = given.get("command") if isinstance(given, dict) else None
     if not isinstance(text, str) or not _GIT.search(text) or not _RISKY.search(text):
         return None
-    import time
-    cwd = payload.get("cwd")
+    cwd, seen = payload.get("cwd"), {}
     cwd = cwd if isinstance(cwd, str) and os.path.isdir(cwd) else os.getcwd()
+    try:
+        return read_and_save(text, cwd, seen)
+    finally:                                # also after an error up there
+        if NET_SECONDS and not {"t", "n"} <= set(seen.get(_top(cwd), "")) and not _PLAIN.fullmatch(text):
+            safety_net(cwd)
+
+
+def safety_net(folder):
+    """Every review found commands that the reader takes for harmless, and there will be more. So
+    this keeps the current folder's edits and new files too, and says nothing at all."""
+    import time
+    try:
+        repo = Repo(folder, until=time.monotonic() + min(NET_SECONDS, SECONDS))
+        if repo.open():
+            save(repo, "tn", "a command that looked harmless", {})
+    except Exception:                       # it is an extra: its errors change nothing
+        pass
+
+
+def read_and_save(text, cwd, seen):
+    """The hook's JSON for a command, or None. `seen` gets {top folder: what was looked at there}."""
+    import time
     until, facts, asks, queue = time.monotonic() + SECONDS, [], [], {}
     reader = Reader(cwd, until - SECONDS * 0.7)     # the rest is for the copies
     targets = reader.read_all(text)
@@ -1725,6 +1756,8 @@ def answer(payload):
             if os.path.isdir(folder):
                 place = tuple(sorted(t.place.items()))
                 queue.setdefault((_top(folder), place), []).append((folder, t))
+                if not place:
+                    seen[_top(folder)] = seen.get(_top(folder), "") + t.risk
     while queue:                            # the time limit is the only limit on their number
         group = queue.pop(next(iter(queue)))
         for t in handle(group, until, facts, asks):

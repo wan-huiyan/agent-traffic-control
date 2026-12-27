@@ -30,6 +30,7 @@ COPY, RESTORE, HOOKT, READ, INST, REVIEW = (
     "tests/test_copy.py::test_", "tests/test_restore.py::test_", "tests/test_hook.py::test_",
     "tests/test_reading.py::test_", "tests/test_install.py::test_",
     "tests/test_review_findings.py::test_")
+NET = "tests/test_net.py::test_"
 REALLY = COPY + "whatever_a_command_really_wipes_is_in_a_copy_or_asked_about"
 P, I = "save_a_copy.py", "install.py"
 
@@ -383,6 +384,25 @@ MUTATIONS = [
     ("a submodule that goes without force keeps its hidden edits quiet", P, 'if (removed or any(t.more.get("gone") for t in targets)) and', "if removed and",
      REVIEW + "a_submodule_with_hidden_edits_that_goes_without_force"),
     ("a git out of time cannot clean up", P, "p.terminate()  ", "p.kill()  ", REVIEW + "a_git_that_runs_out_of_time_can_clean_up"),
+    # ---- the safety net ----
+    ("there is no net", P, "            safety_net(cwd)\n", "            pass\n", NET + "with_a_mend_undone_the_edit_is_still_in_a_copy"),
+    ("the net takes no new files", P, 'save(repo, "tn", "a command', 'save(repo, "t", "a command',
+     NET + "it_keeps_edits_and_new_files_and_says_nothing"),
+    ("the net's errors come out", P, "    except Exception:                       # it is an extra", "    except KeyboardInterrupt:               # it is an extra",
+     NET + "its_own_errors_and_its_end_are_silent"),
+    ("the net has no time limit of its own", P, "min(NET_SECONDS, SECONDS)", "SECONDS", NET + "it_has_a_time_limit_of_its_own"),
+    ("an error of the reader stops the net", P, "    finally:                                # also after an error",
+     "    except KeyboardInterrupt:               # also after an error", NET + "an_error_of_the_reader_does_not_stop_it"),
+    ("the net looks again where all is saved", P, 'and not {"t", "n"} <= set(seen.get(_top(cwd), "")) and', "and",
+     NET + "no_second_look_where_the_reader_saved_all"),
+    ("the net trusts a copy of the edits alone", P, 'not {"t", "n"} <= set(', 'not {"t"} <= set(',
+     NET + "it_adds_what_the_command_was_not_seen_to_reach"),
+    ("another place counts as this folder", P, "                if not place:\n", "                if True:\n",
+     NET + "no_second_look_where_the_reader_saved_all"),
+    ("the net runs for the plain commands too", P, " and not _PLAIN.fullmatch(text):", ":",
+     NET + "only_whole_commands_that_change_nothing_go_without"),
+    ("the beginning of a plain command is enough", P, "not _PLAIN.fullmatch(text)", "not _PLAIN.match(text)",
+     NET + "only_whole_commands_that_change_nothing_go_without"),
     # ---- bringing it back ----
     ("a file that git emptied counts as a newer edit", P, '        if e.y == "A":', "        if False:",
      REVIEW + "a_file_added_with_intent_comes_back"),
