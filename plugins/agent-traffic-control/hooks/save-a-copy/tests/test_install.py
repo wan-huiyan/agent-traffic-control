@@ -187,6 +187,37 @@ def test_the_program_stays_while_the_usual_settings_use_it(home, tmp_path):
     assert "save_a_copy" not in other.read_text()
 
 
+def test_the_program_stays_while_any_other_settings_file_uses_it(home, tmp_path):
+    """Two files of --settings, or one beside the usual one: the first uninstall took the program from both."""
+    one, two = str(tmp_path / "one.json"), str(tmp_path / "two.json")
+    home("--settings", one)
+    home("--settings", two)
+    home("--uninstall", "--settings", one)
+    assert home.program.exists() and "stays" in home.out
+    assert home("--check", "--settings", two).startswith("CURRENT")
+    home()
+    home("--uninstall")
+    assert home.program.exists() and home("--check", "--settings", two).startswith("CURRENT")
+    home("--uninstall", "--settings", two)
+    assert not home.program.parent.exists()
+
+
+def test_the_program_stays_while_a_usual_entry_made_by_hand_uses_it(home, tmp_path):
+    other = tmp_path / "other.json"
+    home("--settings", str(other))
+    home.settings.write_text(other.read_text())                 # the list beside the program does not know
+    home("--uninstall", "--settings", str(other))
+    assert home.program.exists() and home("--check").startswith("CURRENT")
+
+
+def test_the_program_stays_if_nobody_wrote_down_who_uses_it(home):
+    home()
+    (home.program.parent / ins.USERS).unlink()
+    home()                                                      # it cannot know the others afterwards either
+    home("--uninstall")
+    assert home.rc == 0 and home.program.exists() and "stays" in home.out
+
+
 def test_a_hook_with_a_longer_name_is_somebody_elses(home):
     theirs = {"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [
         {"type": "command", "command": "/x/autosave_a_copy.py --log"},

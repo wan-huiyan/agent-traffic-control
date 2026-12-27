@@ -45,6 +45,7 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parent / "save_a_copy.py"
 MATCHER = "^Bash$"                  # anchored: a bare "Bash" also matches BashOutput
 INTERPRETER = "/usr/bin/python3"    # absolute: hooks do not inherit a login PATH
+USERS = "settings-files.json"       # beside the program: which settings files use it
 TIMEOUT_S = 40                      # above the hook's own limit, or it could not say NOT SAVED
 OURS = re.compile(r"(?<![\w.-])save_a_copy\.py(?![\w.])")    # not somebody's autosave_a_copy.py
 
@@ -175,6 +176,14 @@ def may_use(path, deployed):
         return True
 
 
+def users(deployed):
+    """The settings files that were pointed at this program, or None if nobody wrote that down."""
+    try:
+        return [str(x) for x in json.loads((deployed.parent / USERS).read_text(encoding="utf-8"))]
+    except (OSError, ValueError, TypeError):
+        return None
+
+
 def main(argv=None):
     home = Path(os.path.expanduser("~"))
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -200,10 +209,13 @@ def main(argv=None):
             write(path, settings, before)
         print("%s: %s" % (what, path))
         usual = home / ".claude" / "settings.json"      # another --settings file can share the program
-        if deployed.exists() and (what == "was not installed" or may_use(path, deployed) or may_use(usual, deployed)):
+        known = users(deployed)
+        if deployed.exists() and (what == "was not installed" or known is None or any(
+                may_use(p, deployed) for p in [path, usual] + [Path(x) for x in known])):
             print("the program stays, because another settings file may use it. If none does, delete %s" % deployed)
         elif deployed.exists():
             deployed.unlink()
+            (deployed.parent / USERS).unlink()
             try:
                 deployed.parent.rmdir()
             except OSError:
@@ -217,6 +229,11 @@ def main(argv=None):
     if not os.path.exists(INTERPRETER):
         sys.exit("refusing to install: there is no %s to run the hook" % INTERPRETER)
     groups(settings)                            # stop before copying anything
+    known = users(deployed)
+    if known is None and not deployed.exists():
+        known = []
+    if known is not None:                       # else others may use it, and nobody knows which
+        replace(deployed.parent / USERS, json.dumps(sorted({*known, os.path.abspath(path)})).encode("utf-8"), 0o644)
     replace(deployed, SCRIPT.read_bytes(), 0o644)   # the copy exists BEFORE anything points at it
     what = install(settings, deployed)
     if not what.startswith("already"):
