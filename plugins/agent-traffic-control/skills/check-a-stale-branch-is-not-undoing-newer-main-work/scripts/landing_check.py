@@ -88,6 +88,10 @@ class Unread(Exception):
     pass
 
 
+class Skipped(Exception):
+    """Not tried, because of something that could not be read before it."""
+
+
 class OutOfTime(Exception):
     pass
 
@@ -331,12 +335,16 @@ class Compare:
                 self.fresh.update(self.lines(new) - self.lines(old))
             self.forget()
         paths.sort(key=lambda p: -self.steps[p][0].commit.when)  # the newest work first, in case time runs out
-        for path in paths:
-            self.clock.left()
-            self.load([self.files[path][::2], self.files[path][1::2]] + [x for s in self.steps[path] for x in (s[1::2], s[2::2])])
-            self.judge(path)
+        while paths:  # some files at once, because each load starts two processes
+            now, landings = [], 0
+            while paths and len(now) < 50 and landings < LANDINGS:
+                landings += len(self.steps[paths[0]])
+                now.append(paths.pop(0))
+            self.load(x for path in now for f in [self.files[path]] + [s[1:] for s in self.steps[path]] for x in (f[::2], f[1::2]))
+            for path in now:
+                self.judge(path)
+                self.judged += 1
             self.forget()
-            self.judged += 1
 
     def judge(self, path):
         main_mode, mode, main, trial = self.files[path]
@@ -463,9 +471,9 @@ class Check:
 
     def __init__(self, a):
         self.a, self.clock = a, Clock(a.seconds)
-        self.stop, self.unread, self.warnings, self.did = [], [], 0, []
+        self.stop, self.unread, self.skipped, self.warnings, self.did = [], [], [], 0, []
         self.pr, self.scratch, self.compare = None, None, None
-        self.todo = []
+        self.todo, self.folder, self.branch, self.source = [], None, "", None
 
     def git(self, *args, **kw):
         return self.clock.call(["git"] + QUIET + list(args), **kw)
@@ -474,7 +482,7 @@ class Check:
         return json.loads(self.clock.call(["gh"] + list(args) + ["--repo", self.repo()])[1])
 
     def repo(self):
-        return self.a.repo or address(self.git("remote", "get-url", self.a.remote)[1].strip())
+        return self.a.repo or address(self.git("config", "--get", "remote.%s.url" % self.a.remote)[1].strip())
 
     def warn(self, text, more=()):
         """One warning, with the lines that belong to it."""
@@ -491,6 +499,9 @@ class Check:
         """One check. If something can't be read, say so and go on with the next one."""
         try:
             return read()
+        except Skipped:
+            self.skipped.append(what)
+            return None
         except Unread as e:
             why = str(e)
         except (KeyError, TypeError, ValueError, IndexError, AttributeError, StopIteration) as e:
@@ -517,11 +528,13 @@ class Check:
             print("\nChecked in %.1f s: %s." % (time.monotonic() - self.clock.start, "; ".join(self.did)))
         for line in self.unread:
             print("COULD NOT READ  " + line)
+        if self.skipped:
+            print("NOT CHECKED, because of that: " + "; ".join(self.skipped))
         for line in self.stop:
             print("STOP     " + line)
         if self.stop:
             return EXIT_STOP
-        if self.unread:
+        if self.unread or self.skipped:
             print("NOT EVERYTHING WAS CHECKED, so this is no pass. %d warning(s) so far." % self.warnings)
             return EXIT_UNREAD
         return EXIT_OK
@@ -532,8 +545,8 @@ class Check:
         self.run([("the folder", self.read_folder), ("the pull request", self.read_pr), ("the remote", self.read_remote),
                   ("open pull requests based on this branch", self.read_dependents),
                   ("the trial merge with main", self.read_trial), ("closing words in commit messages", self.read_messages),
-                  ("files that would vanish and landed work that would be undone", self.read_undone),
-                  ("doubled numbers", self.read_numbers)])
+                  ("files that would vanish", self.read_files), ("doubled numbers", self.read_numbers),
+                  ("landed work that would be undone", self.read_undone)])
         if self.compare:
             print("\nIt can't see:")
             for line in CANNOT_SEE.splitlines():
@@ -579,7 +592,7 @@ class Check:
     def read_remote(self):
         """What the remote has now, not what this clone remembers of it. And is it what this folder has?"""
         self.base = self.a.base or self.pr and self.pr["baseRefName"]
-        name = self.pr["headRefName"] if self.pr else getattr(self, "branch", "")
+        name = self.pr["headRefName"] if self.pr else self.branch
         self.source = "refs/pull/%d/head" % (self.pr["number"] if self.pr else self.a.number) if self.pr or self.a.number else None
         # without gh, and for the branch of a fork, this is where GitHub keeps what was pushed
         mine = self.source if self.a.number and not self.pr or self.pr and self.pr["isCrossRepository"] else "refs/heads/" + name
@@ -594,7 +607,7 @@ class Check:
         self.base = self.base or default
         self.main = there.get("refs/heads/%s" % self.base)
         pushed = there.get(mine)
-        have = [("this folder", None if self.a.any_folder else getattr(self, "folder", None)), ("the pushed branch", pushed),
+        have = [("this folder", None if self.a.any_folder else self.folder), ("the pushed branch", pushed),
                 ("the pull request", self.pr and self.pr["headRefOid"])]
         # what GitHub would merge, else what is pushed, else what is here
         self.head = next((sha for _, sha in reversed(have) if sha), None)
@@ -615,7 +628,7 @@ class Check:
         if not self.pr or self.pr["isCrossRepository"]:
             if self.pr:
                 return  # nobody can base a pull request here on a branch of a fork
-            raise Unread("not looked for without a pull request")
+            raise Skipped()
         found = self.based_on(self.pr["headRefName"])
         if found:
             self.warn("%d open pull request(s) are based on this branch. Move them to %s before the branch is deleted, or GitHub may "
@@ -630,7 +643,7 @@ class Check:
 
     def needs(self, *names):
         if not all(getattr(self, name, None) for name in names):
-            raise Unread("not checked, because of what could not be read before it")
+            raise Skipped()
 
     def read_trial(self):
         self.needs("main", "head")
@@ -668,10 +681,11 @@ class Check:
             self.closing("the message of commit " + sha, text)
         self.did.append("%d commit message(s)" % len(rows))
 
-    def read_undone(self):
+    def read_files(self):
         self.needs("trial")
-        c = self.compare = Compare(self.scratch.git, self.main, self.trial, self.a.days, self.clock)
+        c = Compare(self.scratch.git, self.main, self.trial, self.a.days, self.clock)
         c.read()
+        self.compare = c
         if not c.files:
             self.warn("it would change nothing on %s. Has it landed already?" % shown(self.base))
         if c.vanished:
@@ -679,6 +693,11 @@ class Check:
                 shown(p) + (", last changed by " + self.name(c.steps[p][0].commit) if p in c.steps else "") for p in sorted(c.vanished)))
         for old, new in sorted(c.moved.items())[:None if self.a.all else SHOWN]:
             print("MOVED    %s to %s" % (shown(old), shown(new)))
+        self.did.append("%d changed file(s)" % len(c.files))
+
+    def read_undone(self):
+        self.needs("compare")
+        c = self.compare
         try:
             c.read_branch(self.head)
             c.judge_all()
@@ -699,8 +718,8 @@ class Check:
         if len(order) > most:
             self.warnings += len(order) - most
             print("WARNING  and %d more landed commits: --all shows them" % (len(order) - most))
-        self.did.append("%d changed file(s), and %d landed commit(s) in them since %s, the last %d days of %s" % (
-            len(c.files), len(c.commits), time.strftime("%Y-%m-%d", time.gmtime(c.since)), self.a.days, shown(self.base)))
+        self.did.append("%d landed commit(s) in those files since %s, the last %d days of %s" % (
+            len(c.commits), time.strftime("%Y-%m-%d", time.gmtime(c.since)), self.a.days, shown(self.base)))
         wanted = len([p for p in c.steps if c.files[p][1] != NONE])
         if c.judged < wanted:
             self.did.append("ONLY %d of the %d files that others changed too, the newest work first" % (c.judged, wanted))
@@ -708,7 +727,7 @@ class Check:
             self.unread.append("%d older landings in files that change very often: it looks at the newest %d in each" % (c.cut, LANDINGS))
 
     def read_numbers(self):
-        self.needs("trial", "compare")
+        self.needs("compare")
         c = self.compare
         after, before = (self.scratch.git("ls-tree", "-r", "-z", "--name-only", t)[1].split("\0") for t in (self.trial, self.main))
         clashes, usual = doubled(after, before, c.added)
@@ -784,7 +803,7 @@ def main(argv=None):
     p.add_argument("--seconds", type=float, default=60, help="for the whole run. Default: 60")
     p.add_argument("--all", action="store_true", help="print every line")
     a = p.parse_args(argv)
-    if a.days < 1 or not 0 < a.seconds < 100000 or a.before_delete == "" or a.remote.startswith("-") or (a.number or 1) < 1:
+    if a.days < 1 or not 0 < a.seconds < 100000 or a.before_delete == "" or a.remote.startswith("-") or a.number is not None and a.number < 1:
         p.error("--days, --seconds and the number must be above 0, and names must not be empty or start with a dash")
     if a.before_delete and (a.number or a.base or a.any_folder):
         p.error("--before-delete takes a branch and no pull request: it finds that itself")
