@@ -52,6 +52,7 @@ A branch that is checked out is KEEP. So clean up twice: first the worktrees, th
 
 **What it can't see:**
 - a session that uses a worktree and has written nothing for 24 hours. Ask before you remove one
+- a worktree kept at one commit for a measurement: it looks unused. Ask, and never move it to another commit
 - what is inside an ignored or untracked folder. It names only the folder
 - what a clean filter strips on commit, such as notebook outputs: git calls the file clean
 - commits that only a reflog remembers, for instance after `git reset`
@@ -82,6 +83,14 @@ git -C "<path>" switch -c "salvage/<worktree name, without spaces>" && git -C "<
 - `add -A` also skips files that git was told not to watch. First run both, one after the other, because together
   only one works: `git update-index --no-assume-unchanged <file>`, `git update-index --no-skip-worktree <file>`.
 - Leave a worktree alone while a live session uses it, or while another worktree is inside it: both would go.
+
+**Only one worktree, and no program?** These two must show nothing that you want to keep. The first lists changed and
+ignored files (`!!`), the second the commits that only this folder points at:
+
+```bash
+git -C "<path>" status --short --ignored --untracked-files=normal
+git -C "<path>" log --oneline HEAD --not --branches --tags --remotes
+```
 
 ## 3. Make backup refs before deleting
 
@@ -135,7 +144,7 @@ request, 5 a closed one and 7 none.
 ## Related skills in this toolkit
 
 - [`check-a-stale-branch-is-not-undoing-newer-main-work`](../check-a-stale-branch-is-not-undoing-newer-main-work/references/after-a-squash-merge.md) — for a KEEP or ASK whose content may have landed another way, and for files that block a pull after a squash merge
-- [`deploy-from-stale-worktree-silent-rollback`](../deploy-from-stale-worktree-silent-rollback/SKILL.md) — a deploy built from a stale worktree silently rolled back recently merged fixes in production
+- [`deploy-from-stale-worktree-silent-rollback`](../deploy-from-stale-worktree-silent-rollback/SKILL.md) — before a deploy: is this folder current, and does it contain what is live?
 - [`check-a-stale-branch-is-not-undoing-newer-main-work`](../check-a-stale-branch-is-not-undoing-newer-main-work/SKILL.md) — a docs-only follow-up PR ships the parent feature's code because the branch was cut from the wrong place
 - [`poll-loop-treats-an-unreadable-status-as-finished`](../poll-loop-treats-an-unreadable-status-as-finished/SKILL.md) — before removing a worktree you check whether its owning session is still alive, and a process search can match a shell that only mentions the words
 

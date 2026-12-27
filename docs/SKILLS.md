@@ -1,9 +1,9 @@
 # All skills
 
-All 22 skills in the `agent-traffic-control` plugin, grouped by the moment they belong to. To search by
+All 20 skills in the `agent-traffic-control` plugin, grouped by the moment they belong to. To search by
 error message or by what you see on screen, use
-[the symptom page](../plugins/agent-traffic-control/skills/find-by-symptom/SYMPTOMS.md) instead. 19 are listed for Claude and
-3 are hidden; a hidden skill is reached by opening its file.
+[the symptom page](../plugins/agent-traffic-control/skills/find-by-symptom/SYMPTOMS.md) instead. 18 are listed for Claude and
+2 are hidden; a hidden skill is reached by opening its file.
 
 Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old one went.
 
@@ -18,7 +18,6 @@ Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old o
 | Skill | Role |
 |---|---|
 | [**gh-issue-claim-coordination**](../plugins/agent-traffic-control/skills/gh-issue-claim-coordination/) | Claim an issue with an assignee, a `wip` label and this session's id, so a second session stops even on the same GitHub login. The bundled `claim.py` posts the claim, reads it back and prints `CLAIMED` or `STOP`. Stale-claim sweep and release included. |
-| [**verify-live-prod-before-shipping-superseded-fix**](../plugins/agent-traffic-control/skills/verify-live-prod-before-shipping-superseded-fix/) | A parallel session already shipped a (often better) fix for the same live-prod artifact while you built yours — verify current prod state before redoing or overwriting. Also covers the case where you built NOTHING and the deliverable is an ASSESSMENT ("do not deploy"): pin the base SHA at the start and diff it against main before publishing the verdict. |
 | [**recover-killed-session-from-transcript-and-worktree**](../plugins/agent-traffic-control/skills/recover-killed-session-from-transcript-and-worktree/) | Recover a prior session's work, plan, and failure-cause from its transcript + worktree after it crashed or was killed mid-task. If that session itself is resumed, the [`resume-gate`](../plugins/agent-traffic-control/hooks/resume-gate/) hook warns you; a new session gets no warning. |
 | [**usage-limit-handoff-one-page-with-paste-in-starters**](../plugins/agent-traffic-control/skills/usage-limit-handoff-one-page-with-paste-in-starters/) | An account's usage limit is near and another account must pick up live workstreams. Start the handover early; one durable page, workstreams in start order, a paste-in starter line each, a "live right now" section for loops, holds and uncommitted edits, and a pointer in the memory index. |
 
@@ -29,8 +28,7 @@ Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old o
 | [**pre-dispatch-agent-isolation-parameter-not-prompt**](../plugins/agent-traffic-control/skills/pre-dispatch-agent-isolation-parameter-not-prompt/) | Before fanning out agents that will commit, confirm the dispatch CALL carries `isolation: "worktree"` — a prompt sentence telling each agent it is isolated creates nothing — and make every agent print its toplevel + branch as its first bash call. Prevention only — the recovery pages it links are what this looks like once it has already happened. |
 | [**dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit**](../plugins/agent-traffic-control/skills/dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/) | A verification/review subagent you dispatched runs `git checkout/restore/stash` and wipes your uncommitted edits — forbid or sandbox destructive git in dispatched agents. |
 | [**worktree-does-not-isolate-shared-installed-artefacts**](../plugins/agent-traffic-control/skills/worktree-does-not-isolate-shared-installed-artefacts/) | A worktree isolates the SOURCE TREE only — a simulator install keyed by bundle id, DerivedData keyed by project path or a tool cache keyed by version string is shared by every worktree, so a run can exercise ANOTHER worktree's artefact and say nothing. |
-| [**injected-claude-md-is-the-worktrees-copy-not-mains**](../plugins/agent-traffic-control/skills/injected-claude-md-is-the-worktrees-copy-not-mains/) | The instruction file in your context is the copy in the checkout the session STARTED in — a long-lived worktree's can be weeks behind, so every house rule you quote may be retired. The failure inverts: the file on the default branch is usually right and your injected copy is the stale thing, so the bug report points at the wrong artefact. A retired copy is often LONGER (correction notes accumulate until a rewrite deletes them), and compaction re-injects the same bytes. Settle it with `git show origin/main:CLAUDE.md`. |
-| [**deploy-from-stale-worktree-silent-rollback**](../plugins/agent-traffic-control/skills/deploy-from-stale-worktree-silent-rollback/) | Deploying from a worktree whose HEAD predates merged PRs silently rolls back prod — build context is the filesystem, not the git ref. |
+| [**deploy-from-stale-worktree-silent-rollback**](../plugins/agent-traffic-control/skills/deploy-from-stale-worktree-silent-rollback/) | May this folder be deployed? `deploy_guard.sh` refuses unless it is clean, at current main and contains what is live. Also: another session changed what is live, rolling back, a merge that never deployed, and old text from another checkout. *Merged from three skills.* |
 | [**safe-bulk-worktree-branch-cleanup**](../plugins/agent-traffic-control/skills/safe-bulk-worktree-branch-cleanup/) | Bulk-clean stale worktrees and branches. A program says SAFE, KEEP, ASK or CANNOT READ for each one from its files and its pull request, not from ancestry (`git branch --merged` lies after a squash), and deletes nothing. |
 
 ### C. Parallel pull requests

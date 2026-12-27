@@ -28,7 +28,7 @@ symptom_area: claim
 symptom: "You are about to build something because a rule requires it, quoting the rule's title."
 first_step: "Read the rule's full record and the ledger on the default branch; `open` may mean built and waiting."
 ---
-> **Retired on 2026-12-24 (version 2.0.0):** it depends on one project's own ledger conventions. The part worth keeping is in [`verify-live-prod-before-shipping-superseded-fix`](../../plugins/agent-traffic-control/skills/verify-live-prod-before-shipping-superseded-fix/SKILL.md). The plugin no longer installs this page.
+> **Retired on 2026-12-24 (version 2.0.0):** it depends on one project's own ledger conventions. The part worth keeping is in [`gh-issue-claim-coordination`](../../plugins/agent-traffic-control/skills/gh-issue-claim-coordination/references/two-pull-requests-same-job.md#before-you-build-what-a-rule-asks-for). The plugin no longer installs this page.
 
 # A rule cited by title proposes work the ledger says is already built
 
@@ -245,7 +245,7 @@ ten minutes instead of something that costs a session.
   sibling having already shipped the change. Here the artifact is deliberately **not**
   shipped — it is waiting on a human, which is a state a session must not try to clear.
 - **Same family as the copy-versus-thing skills**, one layer up:
-  [`injected-claude-md-is-the-worktrees-copy-not-mains`](../../plugins/agent-traffic-control/skills/injected-claude-md-is-the-worktrees-copy-not-mains/SKILL.md)
+  [`injected-claude-md-is-the-worktrees-copy-not-mains`](../../plugins/agent-traffic-control/skills/deploy-from-stale-worktree-silent-rollback/references/old-content-from-another-checkout.md#your-claudemd-is-the-copy-from-where-the-session-started)
   and [`inherited-scope-doc-names-may-not-exist`](../inherited-scope-doc-names-may-not-exist/SKILL.md)
   are the injected rulebook and the inherited plan; this is a rule you quoted from its
   label while its record, and its deliverable, sat in a file you can read.
