@@ -298,10 +298,13 @@ If anything red, drop to Tier 2 and dispatch a combined reviewer.
 ```bash
 # a list of what fails, but only if the tests really ran: pytest ends with 0 or 1 then
 failing() {
-  rm -f "$1"
-  pytest -q > "$1.log" 2>&1; status=$?
-  [ "$status" -le 1 ] || { echo "NOT MEASURED: pytest ended with $status, see $1.log"; return 1; }
-  { grep -E '^(FAILED|ERROR) ' "$1.log" || true; } | sed 's/ - .*//' | sort > "$1"
+  rm -f "$1"; code=0
+  pytest -q -rfE --color=no --maxfail=0 > "$1.log" 2>&1 || code=$?
+  sed -n '/ short test summary info /,$p' "$1.log" | { grep -E '^(FAILED|ERROR|SUBFAILED)' || true; } | sort > "$1"
+  # it says that tests failed but not which: that is no list
+  if [ "$code" -gt 1 ] || { [ "$code" -eq 1 ] && [ ! -s "$1" ]; }; then
+    rm -f "$1"; echo "NOT MEASURED: pytest ended with $code, see $1.log"; return 1
+  fi
 }
 # a folder outside the repository for this run alone: other sessions write to /tmp too
 lists=<folder>
@@ -313,6 +316,8 @@ failing "$lists/now" && diff "$lists/baseline" "$lists/now" && echo "IDENTICAL: 
 
 A file that cannot be imported, or a fixture that breaks, is an `ERROR` and not a `FAILED`. A list of `FAILED` lines alone
 stays the same then, and says that all is well although no test ran. So no `IDENTICAL` means that the PR is not cleared.
+Lines stay whole, because a test's name can hold ` - ` too (`test_case[value - new]`): cut there, two tests look like one.
+If the same test shows with another message, read why it fails now. A time or an address may be all that changed.
 
 **And your own brief's baseline numbers go stale mid-run.** On the observed night the published test
 counts were re-derived by a parallel PR while the run was in flight — the guardrail text said
