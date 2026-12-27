@@ -38,6 +38,8 @@ exec "%s" "$@"
 
 
 def git(folder, *args, **kw):
+    if "input" not in kw:
+        kw["stdin"] = subprocess.DEVNULL  # a planted program that reads its input must not wait for the keyboard
     p = subprocess.run([REAL_GIT, "-C", folder] + list(args), capture_output=True, **kw)
     if p.returncode:
         raise AssertionError("git %s: %s" % (args, p.stderr))
