@@ -2,6 +2,8 @@
 
 Read this before you merge anything, and straight after each landing. The one-line rules are in [lessons.md](lessons.md); this file has each rule in full, why it exists and how to check it. War stories are in [pitfalls.md](pitfalls.md).
 
+**Just before you mark a pull request ready or merge it,** run [landing_check.py](../../check-a-stale-branch-is-not-undoing-newer-main-work/SKILL.md#before-a-branch-merges) on it: it names landed work that this one would undo. Read every warning, and do not land on exit status 1 or 4.
+
 <a id="lesson-7"></a>
 
 ### 7. Take the census when you build a batch, and refresh it at the flip

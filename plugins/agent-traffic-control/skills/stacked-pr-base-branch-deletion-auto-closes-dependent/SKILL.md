@@ -8,8 +8,8 @@ description: |
   request shows CLOSED though nobody closed it and `gh pr reopen` fails, when an issue closed before
   the work was done ("closes #N", even "does not fix #N"), and to review a stack.
 author: Claude Code
-version: 2.0.0
-date: 2026-12-26
+version: 2.1.0
+date: 2026-12-27
 symptom_area: pr
 symptom: "A dependent pull request shows `CLOSED` after you deleted its base branch, and `gh pr reopen` fails."
 first_step: "Look whether its head branch still exists, then open a new pull request from it against `main`."
@@ -51,7 +51,15 @@ are red or still running. Look at `gh pr checks <n>` first.
 
 ## Delete the branch only through this check
 
-It deletes only if the pull request is merged, no open one is based on the branch, and nobody pushed to it since.
+The branch may go only if its pull request is merged, no open one is based on it, and nobody pushed to it since. This
+program looks at all three and deletes nothing. If they hold, it prints the command that deletes:
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/../check-a-stale-branch-is-not-undoing-newer-main-work/scripts/landing_check.py" --before-delete <branch>
+```
+
+Exit status 1 means no, and 4 means that something could not be read. Do not delete on either. By hand, the merge, the
+same check and the deletion:
 
 ```bash
 gh pr merge <n> --squash

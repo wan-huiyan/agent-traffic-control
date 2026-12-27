@@ -2,6 +2,14 @@
 
 ## Version history
 
+- **v2.10.0** (2026-12-27) — **A program now says whether a pull request would undo work that has landed.** A branch can be level with main, merge without a conflict and pass its tests, and still put old files back. The page explained this; its commands left the comparing to you.
+
+  - *`landing_check.py`* in `check-a-stale-branch-is-not-undoing-newer-main-work` merges the pull request into current main on trial, in a scratch folder, and compares main with the result. It names landed commits whose change would be gone, with date and subject, and files that would vanish. It also prints two files with one number in a folder, closing words before an issue number (also after "does not"), and open pull requests that are based on the branch. Run it just before you mark a pull request ready or merge it.
+  - *It changes nothing* except what a fetch changes, runs nothing of the project, and stops after 60 seconds. Exit status 1 means stop: the folder, the pushed branch and the pull request are not the same commit. 4 means that not everything was checked, and is no pass. 0 can come with warnings, because only a person can say whether a removal is meant.
+  - *`--before-delete <branch>`* says whether a branch may go: its pull request is merged, no open one is based on it, and nobody pushed since. If so, it prints the command that deletes it.
+  - *How often it warns:* on 37 of 386 past landings of the public repository `astral-sh/uv`, about 1 in 10. We also planted mistakes there. It warned on all 60 old trees committed on new main, on all 40 single lines put back, and on all 40 conflicts settled with the branch's old file, where the branch's edit was older than the landing.
+  - *What it can't see* stands on the page and in its output. The main ones: a new value written over somebody's landed one, because most honest edits do that, and a conflict settled with lines that the branch wrote after the other work had landed.
+  - The commands by hand stay on the pages, for when the program is missing. It needs git 2.38 or later and, for what is on GitHub, `gh` logged in.
 - **v2.9.0** (2026-12-26) — **A deploy from an old folder is now refused by a program.** A build packs the files of a folder, so an old folder takes merged fixes out of production and the deploy still ends green. The page explained this; its check only printed numbers. 22 skills become 20.
 
   - *`deploy_guard.sh`* in `deploy-from-stale-worktree-silent-rollback` answers: is this folder clean, at current main, and does it contain what is live now? It refuses when the answer is no, when something cannot be read, and when nobody says what is live. Where the live thing is not a commit, say so with a reason. It names ignored files such as `.env`, gives up on a remote that does not answer, and changes nothing but what a fetch changes.

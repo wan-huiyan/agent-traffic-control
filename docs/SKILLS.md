@@ -36,7 +36,7 @@ Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old o
 | Skill | Role |
 |---|---|
 | [**pr-conflict-from-mid-flight-merges**](../plugins/agent-traffic-control/skills/pr-conflict-from-mid-flight-merges/) | Others landed while your pull request was open, and now it conflicts: merge `main` in, and why a rebase is the exception. Never settle a count by copying one side, never merge generated files by hand, and look at every branch before you take the next number: two files with one number merge without a conflict. |
-| [**check-a-stale-branch-is-not-undoing-newer-main-work**](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/) | Will this branch undo newer work on `main`, and did my work survive? Old files under a new parent pass every "am I behind" check and merge cleanly: the check for that, and how to put lost lines back. Also what is really on `main` after a squash merge, when git calls landed work missing. |
+| [**check-a-stale-branch-is-not-undoing-newer-main-work**](../plugins/agent-traffic-control/skills/check-a-stale-branch-is-not-undoing-newer-main-work/) | Will this branch undo newer work on `main`, and did my work survive? Old files under a new parent pass every "am I behind" check and merge cleanly: `landing_check.py` names the landed work that would be undone, and how to put lost lines back. Also what is really on `main` after a squash merge, when git calls landed work missing. |
 
 ### D. What agents report
 
