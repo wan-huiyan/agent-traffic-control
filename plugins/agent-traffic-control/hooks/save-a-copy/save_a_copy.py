@@ -71,7 +71,7 @@ SECONDS = _number("SAVE_A_COPY_SECONDS", 20, 30)     # install.py gives the hook
 # Nothing below is read unless a command holds one of these beside "git" or "gh".
 _RISKY = re.compile(r"checkout|restore|reset|switch|stash|clean|worktree|read-tree|submodule"
                     r"|--ab|--sk|\b(?:rm|mv|apply)\b")
-_GIT = re.compile(r"\bg(?:it|h)\b")
+_GIT = re.compile(r"(?:\b|\\[a-z])g(?:it|h)\b")      # also in `printf 'ls\ngit ...'`
 
 # A filter with a name like these may encrypt. Its plain text must not go into git.
 _ENCRYPTS = re.compile(r"crypt|cipher|secret|sops|vault|strongbox|gpg|\bage\b", re.I)
@@ -86,6 +86,7 @@ _DOLLAR = "\ue000"      # a `$` that quotes made an ordinary character
 _ANY = "\ue001"         # an argument that is only known when the command runs
 _NEW = os.sep + "\ue002"  # the folder that `mktemp -d` will make; it lies in no repository
 _FILLED_IN = "$\ue003"    # the `{}` of xargs and find
+_TICK = "\ue004"        # a backtick that quotes made an ordinary character
 _IN, _OUT = "in", "out"  # a subshell begins, ends
 
 _ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\+?=")
@@ -101,6 +102,25 @@ _CAT = re.compile(r"\$\(\s*cat\s*<<-?\s*[\\'\"]?(\w+)['\"]?[ \t]*\n(.*?)\n\t*\1\
 
 class Unreadable(Exception):
     """The text is not something this reader can follow."""
+
+
+_ESCAPE = re.compile(rb"\\(?:([0-7]{1,3})|x([0-9a-fA-F]{1,2})|u([0-9a-fA-F]{1,4})|U([0-9a-fA-F]{1,8})|(.))", re.S)
+_ESCAPES = dict(zip(b"abeEfnrtv\\'\"?", b"\a\b\x1b\x1b\f\n\r\t\v\\'\"?"))
+
+
+def _ansi(text):
+    """What `$'text'` stands for. A control character (`\\cx`, `\\C-x`, `\\M-x`) is written
+    differently in bash and zsh, so that is not read."""
+    def one(m):
+        octal, byte, short, long, letter = m.groups()
+        if letter in (b"c", b"C", b"M"):
+            raise Unreadable("a control character in $''")
+        if letter:
+            return bytes((_ESCAPES[ord(letter)],)) if ord(letter) in _ESCAPES else m.group()
+        if octal or byte:
+            return bytes((int(octal or byte, 8 if octal else 16) & 255,))
+        return chr(min(int(short or long, 16), 0x10ffff)).encode("utf-8", "surrogatepass")
+    return _ESCAPE.sub(one, text.encode("utf-8", "surrogatepass")).decode("utf-8", "surrogateescape")
 
 
 class _Cmd(object):
@@ -125,7 +145,7 @@ class _Parser(object):
         self._cmd, self._word, self._in_word, self._skip = _Cmd(), [], False, ""
 
     def _take(self, s, quoted=False):
-        self._word.append(s.replace("$", _DOLLAR).replace("`", "'") if quoted else s)
+        self._word.append(s.replace("$", _DOLLAR).replace("`", _TICK) if quoted else s)
         self._in_word = True
 
     def _end_word(self):
@@ -188,7 +208,7 @@ class _Parser(object):
             if c == closer:
                 return i + 1, "".join(buf)
             if c == "\\" and i + 1 < n:
-                buf.append({"$": _DOLLAR, "\n": "", '"': '"', "\\": "\\", "`": "'"}
+                buf.append({"$": _DOLLAR, "\n": "", '"': '"', "\\": "\\", "`": _TICK}
                            .get(t[i + 1], "\\" + t[i + 1]))
                 i += 2
                 continue
@@ -206,7 +226,9 @@ class _Parser(object):
         buf, quoted = [], False
         while i < n and t[i] not in " \t\r\n;&|<>()":
             c = t[i]
-            if c in "'\"":
+            if c == "$" and t[i + 1:i + 2] in ("'", '"'):
+                i += 1                      # <<$'E' ends at E
+            elif c in "'\"":
                 j = t.find(c, i + 1)
                 if j < 0:
                     raise Unreadable("unterminated quote in a heredoc delimiter")
@@ -254,10 +276,10 @@ class _Parser(object):
                     j += 2 if c == "$" and t[j] == "\\" else 1
                 if j >= n:
                     raise Unreadable("unterminated single quote")
-                self._take(t[i:j], quoted=True)
+                self._take(_ansi(t[i:j]) if c == "$" else t[i:j], quoted=True)
                 i = j + 1
-            elif c == '"':
-                i, s = self.quoted(i + 1, '"')
+            elif c == '"' or t.startswith('$"', i):     # $"..." is a text to translate
+                i, s = self.quoted(i + (1 if c == '"' else 2), '"')
                 self._take(s)
             elif c in "$`" and (c == "`" or t.startswith("$(", i)):
                 j = self._expansion(i)
@@ -420,7 +442,7 @@ def expand(word, sh):
         if "$" in w or "`" in w:
             return None
         done.append(w)
-    return [w.replace(_DOLLAR, "$") for w in done]
+    return [w.replace(_DOLLAR, "$").replace(_TICK, "`") for w in done]
 
 
 def _braces(word):
@@ -645,25 +667,32 @@ class Reader(object):
         the rest is left to its own shell."""
         if _VAR.fullmatch(text):
             return "\n".join(expand(text, sh) or [])
-        text = text.replace(_DOLLAR, "$")
+        text = text.replace(_DOLLAR, "$").replace(_TICK, "`")
         m = _CAT.fullmatch(text)
         return m.group(2) if m else text
 
     def change_folder(self, base, rest, after, sh):
         old, before = sh.dirs, sh.dirs + [None] * bool(sh.unknown)
-        args = ["$OLDPWD" if w == "-" else w for w in rest if not re.match(r"-[LPe@]+$|--$", w)]
-        if base == "popd" or (base == "pushd" and not args):
+        args = ["$OLDPWD" if w in ("-", "~-") else w for w in rest if not re.match(r"-[LPeqs@]+$|--$", w)]
+        been = list(dict.fromkeys(old + sh.back))[:MAX_FOLDERS]
+        if base == "popd" or (base == "pushd" and not args) or re.match(r"[-+]\d+$", "".join(args[:1])):
             sh.go_to(sh.back + old, sh.unknown)         # popd can go back further than one step
-            sh.back, sh.vars["OLDPWD"] = old, before
+            sh.back, sh.vars["OLDPWD"] = been, before
             return
         del sh.unsure[:]
         values = expand(args[0], sh) if args else [os.path.expanduser("~")]
-        sh.back, sh.vars["OLDPWD"] = old, before
+        sh.back, sh.vars["OLDPWD"] = been, before
         if values is None:
             sh.unknown = _text(args[0])
             return
         unknown = _text(sh.unsure[0]) if sh.unsure else "" if _absolute(args[:1], values) else sh.unknown
         new = _folders(old, values) or old
+        for p in list(new):                 # `cd link/..` goes by the name, or with -P or `set -P` by the disk
+            named = os.path.normpath(p)
+            if os.path.isdir(named) and os.path.realpath(named) != os.path.realpath(p):
+                new.append(named)
+        if len(args) > 1 or self.by_cdpath(args[:1], values, new, sh):  # zsh: `cd OLD NEW` changes the path
+            unknown, new = unknown or _text(" ".join([base] + args)), new + old
         if not any(os.path.isdir(p) or p.startswith(_NEW) for p in new):
             # `cd x && ...` with no x yet: either the command makes x first, or the chain ends
             # here and whatever comes after it runs in the old folder.
@@ -674,6 +703,14 @@ class Reader(object):
         if after in ("|", "&"):             # that `cd` was in a subshell of its own
             new = new + old
         sh.go_to(new, unknown)
+
+    @staticmethod
+    def by_cdpath(args, values, new, sh):
+        """True if CDPATH can send this `cd` somewhere else than the folder of that name here."""
+        lists = sh.vars.get("CDPATH", [os.environ.get("CDPATH", "")])
+        if lists == [""] or not args or all(re.match(r"\.{0,2}(/|$)", v) for v in values):
+            return False
+        return not all(map(os.path.isdir, new)) or any(x is None or x.split(":")[0] not in ("", ".") for x in lists)
 
     def wrapper(self, base, rest, docs, after, sh, depth, env):
         if base == "find":                  # only what follows -exec is a command
@@ -939,7 +976,8 @@ def risk_of(sub, args, folder):
         keep += [a.partition("=")[2] for a in args if a.startswith("--exclude=")]
         more = {"nested": sum(a.count("f") for a in args if re.match(r"-\w+$", a))
                 + sum(_has([a], "--force") for a in args) > 1,
-                "deep": "d" in shorts, "paths": ops + (paths or []),
+                "deep": bool("d" in shorts or ops or paths),    # with a path, git needs no -d
+                "paths": ops + (paths or []),
                 "keep": [] if "X" in shorts else keep}  # with -X a pattern names more to delete
         return ("" if "X" in shorts and "e" not in shorts and not keep else "n") + ("i" if shorts & set("xX") else ""), label, more
     shorts, longs, ops, paths = _options(args)
@@ -952,6 +990,12 @@ def risk_of(sub, args, folder):
             more["only"] = ops + (paths or [])      # a submodule goes with its ignored files
             more["inside"] = [("tnmi" if force else "mi", {"gone": "rm", "nested": True})]
             return "tm" if force else "m", label + " --force" * force, more
+        if sub == "mv" and force and not ("n" in shorts or _has(longs, "--dry-run")):
+            *names, to = (ops + (paths or [])) or [_ANY]        # into a folder, or onto one file
+            if os.path.isdir(os.path.join(folder, to)) and _ANY not in names:
+                more["onto"] = [os.path.join(to, os.path.basename(n.rstrip("/"))) for n in names]
+            else:
+                more["onto"] = [to]
         return {"rm": "t"}.get(sub, "tn") if force else "", label + " --force", more
     if sub == "apply":
         return "tn" if "R" in shorts or _has(longs, "--reverse") else "", label + " --reverse", more
@@ -1035,8 +1079,12 @@ class Repo(object):
         try:
             out, err = p.communicate(kw.get("stdin"), timeout=left)
         except subprocess.TimeoutExpired:
-            p.kill()
-            p.wait()
+            p.terminate()                   # git then removes its lock files; after a kill they stay
+            try:
+                p.wait(1)
+            except subprocess.TimeoutExpired:
+                p.kill()
+                p.wait()
             raise OutOfTime()
         if p.returncode != 0:
             said = [x for x in err.decode("utf-8", "replace").splitlines() if x.strip()]
@@ -1103,11 +1151,12 @@ class Repo(object):
 
     def status(self):
         """(HEAD or "", tracked changes, new files, True if new files were not listed)."""
+        import time
         ask = ["status", "--porcelain=v2", "--branch", "-z", "--no-ahead-behind", "--no-renames",
                "--ignore-submodules=dirty"]
         cut = False
         try:                                # new files can be a million; tracked edits come first
-            out = self.git(*ask + ["--untracked-files=all"], limit=SECONDS * 0.4)
+            out = self.git(*ask + ["--untracked-files=all"], limit=(self.until - time.monotonic()) * 0.4)
         except OutOfTime:
             out, cut = self.git(*ask + ["--untracked-files=no"]), True
         head, tracked, new = "", [], []
@@ -1133,6 +1182,17 @@ class Repo(object):
                 if os.path.lexists(full):
                     found[path] = info.split()[1:3]
         return found
+
+
+def hidden_edits(repo):
+    """The files with edits that `git status` does not show."""
+    import tempfile
+    listed = repo.hidden()
+    if not listed:
+        return set()
+    with tempfile.TemporaryDirectory(prefix="save-a-copy-") as scratch:
+        now = store(repo, listed, scratch, write=False)
+    return {p for p, (mode, oid) in now.items() if [mode.encode(), oid.encode()] != listed[p]}
 
 
 class Edit(object):
@@ -1187,7 +1247,7 @@ def save(repo, risk, label, more):
     head, tracked, new, cut = repo.status()
     copy = Copy()
     copy.base, copy.common = head, repo.common
-    hidden = repo.hidden()
+    hidden = hidden_edits(repo)
     tracked = [e for e in tracked if not (e.submodule and e.x == ".")]
     gone = {e.path for e in tracked if "D" in (e.x, e.y) or "T" in (e.x, e.y)}
     # A new file where a tracked one was, or in a folder where a tracked file was, goes too.
@@ -1198,12 +1258,9 @@ def save(repo, risk, label, more):
         new = [p for p in new if p in in_the_way]
     if risk == "s" and not any(e.conflict or (e.x != "." and e.y != ".") for e in tracked):
         return None                         # what is staged is also on disk, or committed
+    tracked += [Edit(p, ".M", "100644") for p in sorted(hidden - {e.path for e in tracked})]
     scratch = tempfile.mkdtemp(prefix="save-a-copy-")
     try:
-        if hidden:                          # keep only those that really differ
-            now = store(repo, hidden, scratch, write=False)
-            hidden = {p for p, (mode, oid) in now.items() if [mode.encode(), oid.encode()] != hidden[p]}
-            tracked += [Edit(p, ".M", "100644") for p in sorted(hidden) if p not in {e.path for e in tracked}]
         at_risk_t, at_risk_n = bool(set("ts") & set(risk)), "n" in risk
         if not (tracked and at_risk_t) and not (new and (at_risk_n or in_the_way)) and not (cut and at_risk_n):
             return None
@@ -1431,9 +1488,11 @@ def ignored(repo, folder, more):
     def ask(*how):
         return out.git("ls-files", "-z", "--others", "--ignored", *how).split(b"\0")[:-1]
     paths = ["--"] + ([] if _ANY in (more.get("paths") or []) else more.get("paths") or [])
-    listed = ask("--exclude-standard", "--directory", *paths)
+    # A whole folder is one name. Not with a path: git then lists each folder where it could match.
+    whole = [] if paths[1:] else ["--directory"]
+    listed = ask("--exclude-standard", *(whole + paths))
     keep = ["--exclude=" + k for k in more.get("keep", [])]     # git knows best what a pattern means
-    kept = set(ask("--directory", *(keep + paths)) if keep else [])
+    kept = set(ask(*(whole + keep + paths)) if keep else [])
 
     def above(p):
         return {b"/".join(p.split(b"/")[:k]) + b"/" for k in range(1, p.rstrip(b"/").count(b"/") + 1)}
@@ -1496,7 +1555,7 @@ def _size(n):
 
 def _text(value, most=120):
     """A name from outside as one harmless line."""
-    s = os.fsdecode(value).replace(_FILLED_IN, "{}").replace(_DOLLAR, "$").replace(_ANY, "?").encode("utf-8", "replace").decode("utf-8")
+    s = os.fsdecode(value).replace(_FILLED_IN, "{}").replace(_DOLLAR, "$").replace(_TICK, "`").replace(_ANY, "?").encode("utf-8", "replace").decode("utf-8")
     s = "".join(c if c.isprintable() else "?" for c in s)
     return s if len(s) <= most else s[:most // 3] + "..." + s[-(most * 2 // 3):]     # the end tells most
 
@@ -1541,6 +1600,10 @@ def handle(group, until, facts, asks):
         if not repo.open():
             return []
         where = _text(repo.top, 300)
+        # Without --force git refuses if it sees edits. These it does not see.
+        if (removed or any(t.more.get("gone") for t in targets)) and "t" not in risk and (
+                repo.config.get("status.showuntrackedfiles") in ("no", "false", "off", "0") or hidden_edits(repo)):
+            risk += "tn"
         if set(risk) & set("tns"):
             copy = save(repo, risk, label, more)
             if copy and copy.lost:          # more than a few: do not spend the time, ask
@@ -1568,16 +1631,21 @@ def handle(group, until, facts, asks):
         for k, (f, t) in enumerate(group):  # each with its own options: `clean -x; clean -x -e .env`
             if "i" in t.risk:
                 names += ignored(repo, repo.top if "worktree" in t.more else repo.within(f), t.more)
+            elif t.more.get("onto"):        # `git mv -f` writes over an ignored file
+                names += ignored(repo, repo.within(f), {"paths": [
+                    p if p == _ANY else ":(literal)" + p for p in t.more["onto"]]})
             elif t.label == "git clean" and k:
                 names += freed(repo, repo.within(f), t, [u for _, u in group[:k] if set(u.risk) & set("tn")])
         if names:
             asks.append("NOT SAVED: `%s` can delete files in %s that git ignores, and those are never copied "
                         "into git: %s." % (label, where, _some(dict.fromkeys(names))))
-        for sub in submodules(repo) if removed and "t" in risk else []:
+        subs = submodules(repo) if removed and "t" in risk else []
+        for sub in subs:
             r = Repo(sub, until=until)
             if not r.open():
                 continue
-            if any(r.status()[1:]):
+            subs += submodules(r)           # and theirs
+            if any(r.status()[1:]) or hidden_edits(r):
                 asks.append("NOT SAVED: `%s` deletes the submodule %s, which has unsaved edits. A copy would "
                             "lie in this worktree's part of .git and go with it." % (label, _text(sub, 300)))
             names = ignored(r, r.top, {})
@@ -1647,9 +1715,10 @@ def answer(payload):
     if not isinstance(text, str) or not _GIT.search(text) or not _RISKY.search(text):
         return None
     import time
-    cwd, until, facts, asks, queue = payload.get("cwd"), time.monotonic() + SECONDS, [], [], {}
-    reader = Reader(cwd if isinstance(cwd, str) and os.path.isdir(cwd) else os.getcwd(),
-                    until - SECONDS * 0.7)          # the rest is for the copies
+    cwd = payload.get("cwd")
+    cwd = cwd if isinstance(cwd, str) and os.path.isdir(cwd) else os.getcwd()
+    until, facts, asks, queue = time.monotonic() + SECONDS, [], [], {}
+    reader = Reader(cwd, until - SECONDS * 0.7)     # the rest is for the copies
     targets = reader.read_all(text)
     for t in targets:
         for folder in worktree_folders(t, until) if "worktree" in t.more else [t.folder]:
@@ -1828,9 +1897,7 @@ def restore(folder, ref, wanted, to=None):
     scratch = tempfile.mkdtemp(prefix="save-a-copy-")
     try:
         now = store(repo, list(saved), scratch, write=False)
-        flagged = repo.hidden()
-        dirty |= {p for p, (m, o) in store(repo, flagged, scratch, write=False).items()
-                  if [m.encode(), o.encode()] != flagged[p]}
+        dirty |= hidden_edits(repo)
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     back, same, kept, gone = [], [], [], []

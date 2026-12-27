@@ -201,9 +201,53 @@ def test_what_each_command_can_wipe(at, command, risk):
     ("D=$(git -C wt rev-parse --show-toplevel); cd $D && git reset --hard", ["wt"]),
     ("cd wt; pushd; git reset --hard", [".", "wt"]),
     ("D=w; D+=t; cd $D && git reset --hard", ["wt"]),
+    # the fourth review: $'...' holds escapes, $"..." is a text, and a quoted backtick stays one
+    ("bash -c $'cd wt\\ngit reset --hard\\n'", ["wt"]),
+    ("bash -c $'cd \\x77\\164\\ngit reset --hard'", ["wt"]),
+    ("git checkout $'\\u0066.txt'", ["."]),
+    ("bash -c $'echo it\\'s\\ngit reset --hard'", ["."]),
+    ("bash -c $'\\cjgit reset --hard'", ["."]),          # not read, so it counts as able to wipe
+    ("bash -c $\"cd wt; git reset --hard\"", ["wt"]),
+    ("cat <<$'E'\nx\nE\ngit reset --hard", ["."]),
+    ("cat <<$\"E\"\nx\nE\ngit reset --hard", ["."]),
+    ("bash -c 'x=`git reset --hard`'", ["."]),
+    ("bash -c \"x=\\`git reset --hard\\`\"", ["."]),
+    ("echo 'a `git reset --hard` in a text'", []),
+    # zsh's options of cd, and the way back through the stack
+    ("cd -q wt && git reset --hard", ["wt"]),
+    ("cd wt; cd ~-; git reset --hard", ["."]),
+    ("pushd wt; pushd in; popd; popd; git reset --hard", ["wt/in", "wt", "."]),
+    ("pushd wt; pushd in; pushd +1; git reset --hard", ["wt", ".", "wt/in"]),
 ])
 def test_which_folder_is_meant(at, command, folders):
     assert list(dict.fromkeys(f for f, _ in at(command))) == folders
+
+
+@pytest.mark.parametrize("command", [
+    "cd link/.. && git reset --hard", "cd link; cd ..; git reset --hard", "cd -P link/.. && git reset --hard",
+    "set -P; cd link/..; git reset --hard", "pushd link/..; git reset --hard",
+])
+def test_cd_through_a_link_can_go_two_ways(tmp_path, command):
+    """By the name it stays here, by the disk it does not. A shell option decides, so both are saved."""
+    here, far = os.path.realpath(str(tmp_path / "wt")), os.path.realpath(str(tmp_path / "far"))
+    os.makedirs(here)
+    os.makedirs(far + "/off")
+    os.symlink(far + "/off", here + "/link")
+
+    def folders(text):
+        return {os.path.realpath(t.folder) for t in sac.Reader(here).read_all(text)}
+    assert folders(command) == {here, far}
+    assert folders("git -C link/.. reset --hard") == {far}      # git goes by the disk
+
+
+def test_cd_by_other_rules_is_named(at, monkeypatch):
+    for command in ("CDPATH=far; cd wt && git reset --hard", "CDPATH=.:far; cd nope; git reset --hard",
+                    "CDPATH=$(cat x); cd wt; git reset --hard", "cd old new && git reset --hard"):
+        assert (".", "t") in at(command) and len(set(at.unknown)) == 1, command
+    monkeypatch.setenv("CDPATH", ".:/far")
+    for command in ("cd wt && git reset --hard", "cd ./nope; git reset --hard", "cd ../wt; git reset --hard", "cd; git status"):
+        at(command)
+        assert at.unknown == [], command
 
 
 @pytest.mark.parametrize("command", [

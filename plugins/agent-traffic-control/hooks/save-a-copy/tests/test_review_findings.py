@@ -3,6 +3,7 @@ work without a word. Those that only concern reading the command are in test_rea
 import os
 import shutil
 import subprocess
+import time
 
 import pytest
 
@@ -497,3 +498,133 @@ def test_clean_leaves_a_repository_inside_alone(nested):
     assert nested.hook("git clean -fdx")[1]
     nested.git("clean", "-fdx")
     assert not inner.path.exists()
+
+
+# ---- the fourth review ----
+@pytest.mark.parametrize("args", [
+    "-x keys", "-x keys/", "-x keys/k", "-x *.env", "-x d", "-x d/keys", "-x .", "-X keys", "-x :(glob)**/k", "-x :!d", "-x ke*",
+    "-x a.txt", "-x nope", "-x keys/rep", "-fx keys/rep", "-x fresh", "-x -e k keys", "-x -e keys keys", "-x", "-xd", "-x *.log",
+])
+def test_clean_with_a_path_enters_folders_without_d(repo, args):
+    """git: "If a <pathspec> is specified, -d is irrelevant". Its own dry run says what would go."""
+    repo.write(".gitignore", ".env\nkeys/\nout/\n*.log\n")
+    repo.git("commit", "-qam", "ignore")
+    ignored = [".env", "keys/k", "keys/x.env", "d/keys/q", "out/o", "fresh/y.log"]
+    for n in ignored + ["fresh/new"]:
+        repo.write(n, "x")
+    repo.git("init", "-q", "keys/rep")
+    repo.write("keys/rep/r", "x")
+    would = [r[len("Would remove "):] for r in repo.git("clean", "-n", *args.split()).splitlines() if r.startswith("Would remove")]
+    goes = [n for n in ignored if any(n == w or w.endswith("/") and n.startswith(w) for w in would)]
+    said, asks = repo.hook("git clean -f " + " ".join("'%s'" % a for a in args.split()))
+    assert asks == bool(goes or args == "-fx keys/rep"), said
+    named = said.split("into git: ")[1].split(".\n")[0].rstrip(".").split(", ") if goes and "and " not in said.split("into git: ")[1] else []
+    for n in goes if named else []:
+        assert any(n == m or m.endswith("/") and n.startswith(m) for m in named), (n, named)
+    for m in named:
+        assert any(n.startswith(m) for n in goes), (m, goes)
+
+
+def test_clean_with_a_path_and_a_large_new_file_in_there(heavy):
+    assert heavy.hook("git clean -f data")[1] and not heavy.hook("git clean -f")[1]
+
+
+@pytest.mark.parametrize("command, asks", [
+    ("git mv -f b.txt .env", True), ("git mv -f b.txt out", True), ("git mv --force a.txt b.txt out/", True), ("git mv -kf b.txt out", True),
+    ("cd d && git mv -f c.txt ../.env", True), ("git mv -f b.txt $UNKNOWN", True), ("git mv -f $UNKNOWN out", True),
+    ("git mv -f a.txt out", False), ("git mv -f b.txt d", False), ("git mv -f b.txt new.txt", False), ("git mv -fn b.txt .env", False),
+    ("git mv b.txt .env", False), ("git mv -f b.txt fresh.txt", False),
+])
+def test_mv_onto_an_ignored_file_is_asked_about(repo, command, asks):
+    for n in (".env", "out/b.txt", "new.txt"):
+        repo.write(n, "only here " + n)
+    said, asked = repo.hook(command)
+    assert asked == asks and (("b.txt" if "out" in command else ".env") in said.split("into git: ")[-1]) >= asks, said
+    subprocess.run(["sh", "-c", command.replace("$UNKNOWN", "b.txt" if "out" in command else ".env")], cwd=str(repo.path),
+                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    kept = all(repo.read(n) == "only here " + n for n in (".env", "out/b.txt"))
+    assert kept != asks                                 # so it really was at risk, or was not
+
+
+@pytest.mark.parametrize("command", [
+    "bash -c $'git reset --hard\\n'", "bash -c $'cd d\\ngit reset --hard'", "printf 'cd d\\ngit reset --hard\\n' | sh",
+    "bash -c 'x=`git checkout -- a.txt`'", "bash -c $\"git reset --hard\"",
+])
+def test_escapes_through_the_whole_hook(repo, command):
+    """In `\ngit` the first filter saw one word, "ngit", and nothing was read at all."""
+    repo.write("a.txt", "edited\n")
+    repo.hook(command)
+    assert [repo.saved(r, "a.txt") for r in repo.refs()] == ["edited"]
+    subprocess.run(["bash", "-c", command], cwd=str(repo.path), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    assert repo.read("a.txt") == "one\n"
+
+
+@pytest.fixture
+def deep_tree(parent, tmp_path):
+    """A linked worktree with a submodule that has a submodule."""
+    outer = Folder(tmp_path / "outer")
+    outer.path.mkdir()
+    outer.git("init", "-q")
+    outer.git("-c", "protocol.file.allow=always", "submodule", "add", "-q", str(parent.path), "mid")
+    outer.git("commit", "-qm", "mid")
+    outer.git("worktree", "add", "-q", "--detach", str(tmp_path / "tree"))
+    Folder(tmp_path / "tree").git("-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init", "--recursive")
+    return outer, Folder(tmp_path / "tree")
+
+
+def test_hidden_and_nested_edits_in_the_submodules_of_a_removed_worktree(deep_tree):
+    outer, tree = deep_tree
+    command = "git worktree remove --force ../tree"
+    assert outer.hook(command) == ("", False)
+    inner = Folder(tree.path / "mid/sub")
+    inner.write("a.txt", "edited\n")                    # a submodule of a submodule
+    said, asks = outer.hook(command)
+    assert asks and "mid/sub, which has unsaved edits" in said
+    inner.git("update-index", "--assume-unchanged", "a.txt")
+    said, asks = outer.hook(command)
+    assert asks and "mid/sub, which has unsaved edits" in said
+    inner.write("a.txt", "one\n")                       # the flag alone is no edit
+    assert outer.hook(command) == ("", False)
+
+
+@pytest.mark.parametrize("flag", ["--assume-unchanged", "--skip-worktree"])
+def test_a_removal_without_force_that_git_does_not_refuse(three, tmp_path, flag):
+    """git refuses if it sees edits. These it does not see."""
+    tree = Folder(tmp_path / "wt-1")
+    tree.git("update-index", flag, "a.txt")
+    (tree.path / "new.txt").unlink()
+    assert tree.git("status", "--porcelain") == ""      # what git looks at before it removes
+    said, asks = three.hook("git worktree remove ../wt-1")
+    assert [three.saved(r, "a.txt") for r in three.refs()] == ["wt-1"] and "worktree add" in said and not asks
+
+
+def test_a_removal_where_the_settings_hide_new_files(three, tmp_path):
+    tree = Folder(tmp_path / "wt-1")
+    tree.write("a.txt", "one\n")
+    three.hook("git worktree remove ../wt-1")
+    assert three.refs() == []                           # git refuses, so nothing is at risk
+    three.git("config", "status.showUntrackedFiles", "no")
+    assert tree.git("status", "--porcelain") == ""
+    three.hook("git worktree remove ../wt-1")
+    assert [three.saved(r, "new.txt") for r in three.refs()] == ["new in wt-1"]
+
+
+@pytest.mark.parametrize("command", ["git submodule deinit sub", "git rm -q sub"])
+def test_a_submodule_with_hidden_edits_that_goes_without_force(parent, command):
+    sub = Folder(parent.path / "sub")
+    sub.git("update-index", "--assume-unchanged", "a.txt")
+    sub.write("a.txt", "edited\n")
+    said, _ = parent.hook(command)
+    assert [sub.saved(r, "a.txt") for r in sub.refs()] == ["edited"] and "newer edits: " in said
+
+
+def test_a_git_that_runs_out_of_time_can_clean_up(repo, tmp_path, monkeypatch):
+    """Killed outright, git leaves its lock files, and then the person's next git command fails."""
+    fake = tmp_path / "bin/git"
+    fake.parent.mkdir()
+    fake.write_text("#!/bin/sh\ntrap 'echo cleaned > \"%s/end\"; exit 1' TERM\necho > \"%s/on\"\nwhile :; do sleep 0.05; done\n" % (tmp_path, tmp_path))
+    fake.chmod(0o755)
+    monkeypatch.setattr(shutil, "which", lambda name: str(fake))
+    with pytest.raises(sac.OutOfTime):
+        sac.Repo(str(repo.path), until=time.monotonic() + 1).git("status")
+    assert (tmp_path / "on").exists() and (tmp_path / "end").exists()
