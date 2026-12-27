@@ -233,6 +233,11 @@ class Undoing(Case):
         self.check({"figures.md": self.s.text("figures.md").replace("row 3 | 30", "row 3 | 10")})
         self.assertEqual(self.undone(), [3])
 
+    def test_a_figure_put_back_beside_an_edit(self):
+        self.check({"figures.md": self.s.text("figures.md").replace("row 7 | 70", "row 7 | 10").replace("row 8 | 10", "row 8 | 12")})
+        self.assertEqual(self.undone(), [2])
+        self.assertIn('put back in 1 line(s): "| row 7 | 70 |" becomes "| row 7 | 10 |" again', self.out)
+
     def test_a_new_value_is_silent(self):
         self.check({"figures.md": self.s.text("figures.md").replace("row 7 | 70", "row 7 | 75").replace("row 3 | 30", "row 3 | 35"),
                     "conf.yaml": "top:\n  inner: 1\n    other: 3\n"})
@@ -284,6 +289,10 @@ class Undoing(Case):
         self.check({"figures.md": self.s.text("figures.md").replace("row 3 | 30", "row 3 | 15")}, written=0.5)
         self.silent()
 
+
+class WhichFiles(Case):
+    """The same question for other kinds of files and landings, and how much it looks at and prints."""
+
     def test_files_that_have_no_lines_to_compare(self):
         self.check({"picture": b"\0one"})
         self.assertEqual(self.undone(), [8])
@@ -322,6 +331,13 @@ class Undoing(Case):
         self.assertIn("10 warning(s). Decide", self.out)
         self.run_it("--all")
         self.assertEqual(len(self.undone()), 9)
+
+    def test_a_long_subject_keeps_its_number(self):
+        self.s.land("word " * 40 + "(#88)", 11, {"long.md": "one long subject\n"})
+        self.s.push(**{"heads/main": self.s.main})
+        self.check({"long.md": "mine\n"})
+        self.assertEqual(self.undone(), [88])
+        self.assertNotIn("word " * 25, self.out)
 
     def test_a_landing_by_merge_commit_counts(self):
         side = self.s.commit(self.s.first, {"side.md": "side one\nside two\n"}, "inner", 11)
@@ -417,6 +433,19 @@ class TheRest(Case):
             out = self.run_it("--before-delete", "mine")
             self.assertEqual((self.code, "git push" in out), (1, False), why)
             self.assertIn(why, out)
+        self.gh(list_head=[self.pr], list_base=[])
+        with mock.patch.object(self.lc, "PAGE", 1):
+            out = self.run_it("--before-delete", "mine")
+        self.assertEqual((self.code, "git push" in out), (4, False))
+        self.assertIn("a full page of 1, there may be more", out)
+        # the command that it prints: it refuses after a push, and deletes otherwise
+        command = re.search(r"^git push .*", self.run_it("--before-delete", "mine"), re.M).group()
+        for shell in filter(shutil.which, ("bash", "zsh")):
+            for tip, code in ((self.s.first, 1), (head, 0)):
+                self.s.push(**{"heads/mine": tip})
+                self.assertEqual(subprocess.run([shell, "-c", command], capture_output=True).returncode, code, shell)
+                self.assertEqual(git(self.s.remote, "for-each-ref", "refs/heads/mine") == "", code == 0)
+        self.s.push(**{"heads/mine": head})
         self.gh(list_head=[self.pr], list_base=[], list_base_fails="")
         out = self.run_it("--before-delete", "mine")
         self.assertEqual((self.code, "git push" in out), (4, False))
@@ -624,7 +653,9 @@ FAULTS = {
          ("waived = [n for n in removed if n in undone and n not in back]", "waived = []", "old_files_on_top"),
          ("len(back) + len(waived) == len(removed):", "True:", "a_new_value"),
          ("        self.judge_places(path, makers", "        0 and self.judge_places(path, makers", "one_figure"),
-         ("if not now or not all(n in cutters for n in now):", "if not now:", "a_new_value"),
+         ("if all(n in cutters for n in now) else same_but_figures", "if all(n in cutters for n in now) else (lambda a, b: False)",
+          "a_figure_put_back_beside"),
+         ('"".join(re.findall(r"\\(#\\d+\\)$", subject))', '""', "a_long_subject"),
          ("        for old, new in self.moved.items():", "        for old, new in ():", "a_file_that_moves"),
          ("4 * sum(1 for n in gone if n in self.fresh) >= 3 * len(gone)", "False", "an_addition")],
         [("if written >= commit.when:\n                        return False", "if False:\n                        return False", "a_conflict_settled_with"),
@@ -663,10 +694,11 @@ FAULTS = {
          ("        if not c.files:\n", "        if False:\n", "too_late"),
          ("        found = self.based_on(self.a.before_delete)", "        found = 0", "before_delete"),
          ("        elif not merged:", "        elif False:", "before_delete"),
+         ("        if len(found) >= PAGE:", "        if False:", "before_delete"),
          ("elif self.tip and self.tip not in", "elif False and self.tip not in", "before_delete"),
          ('if any(p["state"] == "OPEN" for p in own):', "if False:", "before_delete"),
-         ('"number,state,headRefOid,baseRefName,isCrossRepository") if not p["isCrossRepository"]]',
-          '"number,state,headRefOid,baseRefName,isCrossRepository")]', "before_delete"),
+         ('"number,state,headRefOid,baseRefName,isCrossRepository")) if not p["isCrossRepository"]]',
+          '"number,state,headRefOid,baseRefName,isCrossRepository"))]', "before_delete"),
          ("        if self.stop:\n            return EXIT_STOP", "        if False:\n            return EXIT_STOP", "before_delete")]],
     "NotRead": [
         [("        if code:\n            # the tree", "        if False:\n            # the tree", "a_conflict"),
@@ -693,20 +725,22 @@ FAULTS = {
          ("if a.days < 1 or", "if", "a_failure_of")]]}
 
 
+CASES = Undoing, WhichFiles, TheRest, NotRead
+
+
 class Faults:
     """Each test can fail: a copy of the program with one fault turns the named test red."""
-    kind, part = "", 0
+    faults = ()
 
     def test_a_planted_fault_is_noticed(self):
         with open(SCRIPT, encoding="utf-8") as fh:
             text = fh.read()
-        case, wrong = globals()[self.kind], []
-        tests = sorted((t for t in dir(case) if t.startswith("test_")), key=len)
-        for old, new, name in FAULTS[self.kind][self.part]:
+        wrong, tests = [], sorted(((t, case) for case in CASES for t in dir(case) if t.startswith("test_")), key=lambda x: len(x[0]))
+        for old, new, name in self.faults:
             if text.count(old) != 1:
                 wrong.append("found %d times: %r" % (text.count(old), old))
                 continue
-            test = next(t for t in tests if t.startswith("test_" + name) or t.startswith("test_a_branch_that_is_" + name))
+            test, case = next(x for x in tests if x[0].startswith(("test_" + name, "test_a_branch_that_is_" + name)))
             with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(globals(), SCRIPT=write(tmp, "landing_check.py", text.replace(old, new))):
                 compile(text.replace(old, new), "fault", "exec")
                 result = unittest.TestResult()
@@ -717,16 +751,16 @@ class Faults:
 
 
 for _kind, _parts in FAULTS.items():
-    for _part in range(len(_parts)):
-        _name = "FaultsIn%s%d" % (_kind, _part + 1)
-        globals()[_name] = type(_name, (Faults, unittest.TestCase), {"kind": _kind, "part": _part, "__doc__": Faults.__doc__})
+    _all = [fault for part in _parts for fault in part]
+    for _at in range(0, len(_all), 6):  # a few in each class, so that one class stays short
+        _name = "FaultsIn%s%d" % (_kind, _at // 6 + 1)
+        globals()[_name] = type(_name, (Faults, unittest.TestCase), {"faults": _all[_at:_at + 6], "__doc__": Faults.__doc__})
 
 
 class EveryTestHasAFault(unittest.TestCase):
     def test_no_test_is_left_out(self):
-        for kind, parts in FAULTS.items():
-            names = tuple("test_" + x + n for part in parts for _, _, n in part for x in ("", "a_branch_that_is_"))
-            self.assertEqual([t for t in dir(globals()[kind]) if t.startswith("test_") and not t.startswith(names)], [])
+        names = tuple("test_" + x + n for parts in FAULTS.values() for part in parts for _, _, n in part for x in ("", "a_branch_that_is_"))
+        self.assertEqual([t for case in CASES for t in dir(case) if t.startswith("test_") and not t.startswith(names)], [])
 
 
 if __name__ == "__main__":

@@ -43,15 +43,23 @@ It changes nothing except what a fetch changes, and stops after 60 seconds (`--s
 removal is meant. The program also prints doubled file numbers, closing words before an issue number, and open pull
 requests that are based on this branch.
 
-**How often it warns.** Replayed over 386 landings of the public repository `astral-sh/uv` (December 2026), it warned on
-37, about 1 in 10. Going by their titles, those removals were meant: code taken out again soon after it was added, or
-version numbers in a lock file at a release. A rule that warns whenever somebody's lines are gone warned on 13 of 37.
-For the other side we planted mistakes in the same repository. It warned on all 66 old trees committed on new `main`,
-on 25 of 26 single lines put back, and on 24 of 25 conflicts settled with the branch's old file.
+**How often it warns.** Replayed over 386 landings of the public repository `astral-sh/uv` (December 2026), it said
+"undoes" or "would vanish" on 37, about 1 in 10. On the 166 of them that the rule had not been tuned on, it was 18. Most
+look meant from their titles, such as code taken out soon after it was added, or versions in a lock file at a release. We
+did not ask the authors. The other kinds of warnings were not counted.
+For the other side, we planted mistakes in the same repository:
+
+| Planted | It warned on |
+|---|---|
+| an old tree, committed on new `main` | 60 of 60 |
+| one line put back, where old and new line are much alike | 20 of 21 |
+| a conflict settled by keeping the branch's whole old file | 21 of 21, and named the right landing in 19 |
 
 **What it can't see:**
 - a **new** value written over somebody's landed one. Most honest edits do that, so it stays silent
 - a part of an addition that goes, while some of its lines stay
+- an addition that goes while most of its lines are new in another file: that counts as moved
+- an old line that comes back and also stands elsewhere in that file, or comes back in other words
 - after a rebase, a conflict over one line that was settled with the branch's own value
 - indentation put back in one line, when its commit changed other things in that file too
 - work that landed more than 60 days before the newest commit on `main` (`--days`), and edits that you have not committed

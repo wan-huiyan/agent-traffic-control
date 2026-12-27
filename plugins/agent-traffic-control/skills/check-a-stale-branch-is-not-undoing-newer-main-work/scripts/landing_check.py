@@ -67,6 +67,8 @@ QUIET = ["-c", "core.hooksPath=" + os.devnull, "-c", "core.fsmonitor=false", "-c
 CANNOT_SEE = """\
 an edit that writes a NEW value over somebody's landed one: that is what most honest pull requests do
 a part of an addition that goes, while some of its lines stay
+an addition that goes while most of its lines are new in another file: that counts as moved
+an old line that comes back and also stands elsewhere in that file, or comes back in other words
 a conflict over one line that was settled with the branch's own value in a rebase: it looks like a later edit
 a change of spaces alone that is put back in a line, when its commit changed other things in that file too
 landings from before the date below, and whether a removal is meant
@@ -163,9 +165,13 @@ def pair(now, then):
     return tuple(("..." if start else "") + short(x[start:]) for x in (now, then))
 
 
+def same_but_figures(one, two):
+    return re.sub(rb"[0-9]+", b"0", one) == re.sub(rb"[0-9]+", b"0", two)
+
+
 def similar(one, two):
     """Are these two versions of one line? The same but for the figures, or half of the words in common."""
-    if re.sub(rb"[0-9]+", b"0", one) == re.sub(rb"[0-9]+", b"0", two):
+    if same_but_figures(one, two):
         return True
     a, b = (collections.Counter(re.findall(rb"[0-9A-Za-z_\x80-\xff]+", x)) for x in (one, two))
     return 4 * sum((a & b).values()) >= sum(a.values()) + sum(b.values())
@@ -387,12 +393,13 @@ class Compare:
         main, trial = self.files[path][2:]
         before, found = self.lines(main), {}
         for was, now in self.places(main, trial):
-            if not now or not all(n in cutters for n in now):
-                continue  # something new stands there: an edit
-            for line in (n for n in now if not before[n]):  # a line that main has elsewhere proves nothing
-                for own in was if len(was) * len(now) < 10000 else ():
+            # where something new stands too, it is an edit: then only a figure that is put back counts
+            alike = similar if all(n in cutters for n in now) else same_but_figures
+            for line in (n for n in now if n in cutters and not before[n]):  # a line that main has elsewhere proves nothing
+                self.clock.left()
+                for own in was:
                     maker = makers.get(own)
-                    if maker and maker.sha not in whole and maker.when >= cutters[line].when and similar(own, line):
+                    if maker and maker.sha not in whole and maker.when >= cutters[line].when and alike(own, line):
                         found.setdefault(maker, []).append((own, line))
                         break
         for commit, pairs in found.items():
@@ -405,18 +412,18 @@ class Compare:
             return self.counts[main, trial]
         found = []
         for blob, other in ((main, trial), (trial, main)):
-            changed, ends = self.lines(blob) - self.lines(other), collections.defaultdict(list)
+            changed, ends = self.lines(blob) - self.lines(other), collections.defaultdict(dict)
             last, block = b"", []
             for row in (self.text.get(blob) or b"").split(b"\n") + [b"end"]:
                 row = self.bare.get(row, b"") if row != b"end" else b"end"
                 if row and row in changed:
                     block.append(row)
                 elif row:
-                    ends[last, row].append(block)
+                    ends[last, row][tuple(block)] = True
                     last, block = row, []
             found.append(ends)
-        self.counts[main, trial] = [(was, now) for key in found[0] if key in found[1]
-                                    for was in found[0][key] if was for now in found[1][key][:20]]
+        self.counts[main, trial] = [(was, now) for key in found[0] if key in found[1] and self.clock.left()
+                                    for was in found[0][key] if was for now in found[1][key]]
         return self.counts[main, trial]
 
     def lost_in_conflict(self, path, commit, gone, older):
@@ -567,7 +574,7 @@ class Check:
         else:
             if not self.branch:
                 raise Unread("this folder is on no branch: give the number of the pull request")
-            found = [p for p in self.gh("pr", "list", "--head", self.branch, "--state", "open", "--limit", str(PAGE), "--json", self.PR)
+            found = [p for p in self.whole(self.gh("pr", "list", "--head", self.branch, "--state", "open", "--limit", str(PAGE), "--json", self.PR))
                      if not p["isCrossRepository"] or p["headRefOid"] == self.folder]
             if len(found) != 1:
                 raise Unread("%s open pull request(s) from the branch %s: give its number" % (len(found) or "no", shown(self.branch)))
@@ -635,10 +642,13 @@ class Check:
                       "close them" % (len(found), shown(self.pr["baseRefName"])), found)
         self.did.append("pull requests based on it")
 
-    def based_on(self, branch):
-        found = self.gh("pr", "list", "--base", branch, "--state", "open", "--limit", str(PAGE), "--json", "number,title")
+    def whole(self, found):
         if len(found) >= PAGE:
-            self.unread.append("open pull requests based on the branch: a full page of %d, there may be more" % PAGE)
+            self.unread.append("a list of pull requests: a full page of %d, there may be more" % PAGE)
+        return found
+
+    def based_on(self, branch):
+        found = self.whole(self.gh("pr", "list", "--base", branch, "--state", "open", "--limit", str(PAGE), "--json", "number,title"))
         return ["#%d %s" % (p["number"], shown(p["title"])) for p in found]
 
     def needs(self, *names):
@@ -705,7 +715,10 @@ class Check:
             self.report_undone(c)
 
     def name(self, commit):
-        return "%s %s \"%s\"" % (commit.sha[:9], commit.day, shown(commit.subject[:100].strip()))
+        subject = commit.subject
+        if len(subject) > 100:  # the number of the pull request stands at the end
+            subject = subject[:90].strip() + "... " + "".join(re.findall(r"\(#\d+\)$", subject))
+        return "%s %s \"%s\"" % (commit.sha[:9], commit.day, shown(subject.strip()))
 
     def report_undone(self, c):
         landed = collections.defaultdict(list)
@@ -775,8 +788,8 @@ class Check:
 
     def read_own(self):
         self.needs("tip_read")
-        own = [p for p in self.gh("pr", "list", "--head", self.a.before_delete, "--state", "all", "--limit", str(PAGE), "--json",
-                                  "number,state,headRefOid,baseRefName,isCrossRepository") if not p["isCrossRepository"]]
+        own = [p for p in self.whole(self.gh("pr", "list", "--head", self.a.before_delete, "--state", "all", "--limit", str(PAGE), "--json",
+                                             "number,state,headRefOid,baseRefName,isCrossRepository")) if not p["isCrossRepository"]]
         self.did.append("%d pull request(s) from it" % len(own))
         merged = [p for p in own if p["state"] == "MERGED"]
         if any(p["state"] == "OPEN" for p in own):
