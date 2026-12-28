@@ -4,7 +4,7 @@ listing_tier: short
 description: |
   A review or audit agent with shell access says your edit is missing, or before sending one into a worktree with uncommitted work: its git checkout, restore or stash can revert your file.
 author: Claude Code
-version: 1.2.1
+version: 1.3.0
 date: 2026-12-26
 symptom_area: sub
 symptom: "A review agent reports your edit as \"missing\" or \"not persisted\" although you just wrote it."
@@ -62,7 +62,9 @@ This is distinct from its siblings:
    `grep -c "<the thing>" <file>` and `git status --short`. If it's gone from a
    file you edited but didn't revert, an agent clobbered it.
 2. **Re-apply the reverted edit.** Look in `git stash list` first: if the agent
-   ran `git stash`, the edit is there. Otherwise take it from your conversation.
+   ran `git stash`, the edit is there. If the [`save-a-copy` hook](#a-hook-that-keeps-a-copy)
+   is installed, look in `git for-each-ref refs/save-a-copy`. Otherwise take it from your
+   conversation.
 3. **Re-run the suite** to confirm green again, then **commit immediately** (stage
    explicit paths; `git add` any new untracked files the agents flagged).
 4. **Triage the rest of the review honestly:** separate the *phantom* findings
@@ -82,6 +84,20 @@ This is distinct from its siblings:
 - If you must review uncommitted work in place, explicitly instruct the agents:
   "do NOT run `git checkout`/`git restore`/`git stash`/`git reset` — read the
   working-tree files as-is."
+
+### A hook that keeps a copy
+
+The helper that runs `git checkout` never reads this page, so this plugin also has a hook,
+[`save-a-copy`](https://github.com/wan-huiyan/agent-traffic-control/tree/main/plugins/agent-traffic-control/hooks/save-a-copy).
+It is off until you install it. Before a git command that can wipe unsaved edits, it copies them
+into the repository, outside your branches and the stash list, and prints the command that brings
+them back. That command never overwrites newer edits. If it could not copy something, it says
+NOT SAVED and asks you. Claude Code's documentation says that such hooks also run for a helper's
+commands; this one has not been tried in a live helper yet.
+
+It does **not** cover: files lost through `rm`, `mv`, `>` or an editor; scripts and aliases that call
+git inside; edits made earlier in the same command; a folder known only when the command runs, which it
+names but does not copy; ignored files such as `.env`, which it asks about but never copies. It does not stop the false "missing" finding either. **So commit first all the same.**
 
 ## Variant: self-inflicted — `git checkout` to restore a mutation test (v1.1.0)
 

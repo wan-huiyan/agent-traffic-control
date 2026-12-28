@@ -50,3 +50,29 @@ $ git push origin feature/example-branch
 permissionDecision: ask
 reason: This session resumed after an interruption and has unreviewed subagent work outstanding: Fix three disclosure defects, Review the readability commit. Confirm each has been re-verified end to end before shipping.
 (Claude Code stops and waits for a person to approve the push)
+
+=== save-a-copy
+
+# Two files hold edits that nobody has committed:
+$ git status --short
+ M price.py
+ M stock.py
+
+# A helper wants to compare with the last commit. Before its command runs, the hook adds:
+$ git checkout -- .
+save-a-copy: Before `git checkout`, the unsaved edits in /work/shop were copied (2 changed files): refs/save-a-copy/main-folder/20261226T215933Z-95fce5fbef
+This brings them back, all or only the files named after it, and never overwrites newer edits: /usr/bin/python3 /work/tools/save_a_copy.py restore /work/shop refs/save-a-copy/main-folder/20261226T215933Z-95fce5fbef
+
+# The edits are gone (the first command prints nothing), and the second one brings them back:
+$ git status --short
+$ /usr/bin/python3 /work/tools/save_a_copy.py restore /work/shop refs/save-a-copy/main-folder/20261226T215933Z-95fce5fbef
+save-a-copy: put back 2 files: price.py, stock.py
+$ git status --short
+ M price.py
+ M stock.py
+
+# Something it does not copy: the hook asks.
+$ git clean -fdx
+permissionDecision: ask
+reason: save-a-copy: NOT SAVED: `git clean` can delete files in /work/shop that git ignores, and those are never copied into git: .env.
+Commit or copy them elsewhere first, or approve to go ahead without a copy.

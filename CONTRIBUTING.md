@@ -28,7 +28,7 @@ applies to the skill listing.
 8. `plugins/agent-traffic-control/hooks/resume-gate/tests` — the hook's pytest suite.
 9. `…/tests/mutation_check.py` — the **mutation check**: it breaks each of that hook's guards
    in turn and fails if the suite does not notice.
-10. The same two steps for `hooks/leg-guard`.
+10. The same two steps for `hooks/leg-guard`, and for `hooks/save-a-copy`.
 11. `tests/claim` (the issue claim, against a stand-in `gh`) and `tests/repo` (the symptom page,
     README links, the recorded transcripts, the claim race, `control-tower`'s wake-up program
     and lesson list, the clean-up program and the deploy guard on scratch repositories).

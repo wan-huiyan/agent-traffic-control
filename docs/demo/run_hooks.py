@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Run both hooks for real and print what each one says when it stops something.
+"""Run the three hooks for real and print what each one says when it acts.
 
     python3 docs/demo/run_hooks.py > docs/demo/hook-output.txt
 
 Needs pytest (for the toy peer run). Changes nothing outside a temporary folder
 and installs nothing: each hook script is run directly and fed the JSON that
 Claude Code sends it on stdin. The peer test run is a toy that sleeps; the
-interrupted session is the made-up fixture in the hook's own tests.
+interrupted session is the made-up fixture in the hook's own tests. For save-a-copy
+the temporary folder is printed as /work.
 """
 import json
 import os
@@ -21,6 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 HOOKS = os.path.join(ROOT, "plugins/agent-traffic-control/hooks")
 LEG = os.path.join(HOOKS, "leg-guard/leg_guard.py")
 GATE = os.path.join(HOOKS, "resume-gate/resume_gate.py")
+COPY = os.path.join(HOOKS, "save-a-copy/save_a_copy.py")
 FIXTURE = os.path.join(HOOKS, "resume-gate/tests/fixtures/incident.jsonl")
 HOOK_PYTHON = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable
 
@@ -104,11 +106,62 @@ def resume_gate(work):
         print("(Claude Code stops and waits for a person to approve the push)")
 
 
+def save_a_copy(work):
+    work = os.path.realpath(work)
+    shop, tools = os.path.join(work, "shop"), os.path.join(work, "tools")
+    os.mkdir(tools)
+    program = shutil.copy(COPY, tools)
+    env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_AUTHOR_NAME="demo", GIT_AUTHOR_EMAIL="demo@invalid",
+               GIT_COMMITTER_NAME="demo", GIT_COMMITTER_EMAIL="demo@invalid")
+
+    def sh(command, show=True):
+        r = subprocess.run(["/bin/sh", "-c", command], cwd=shop, env=env, capture_output=True, text=True)
+        if show:
+            print(("$ %s\n%s" % (command, r.stdout + r.stderr)).replace(work, "/work").rstrip())
+        return r
+
+    def write(name, text):
+        with open(os.path.join(shop, name), "w") as fh:
+            fh.write(text)
+
+    print("\n=== save-a-copy")
+    subprocess.run(["git", "init", "-q", shop], check=True)
+    write("price.py", "PRICE = 1\n")
+    write("stock.py", "STOCK = 1\n")
+    write(".gitignore", ".env\n")
+    sh("git add . && git commit -q -m first", show=False)
+    write("price.py", "PRICE = 2\n")
+    write("stock.py", "STOCK = 2\n")
+    write(".env", "TOKEN=x\n")
+    print("\n# Two files hold edits that nobody has committed:")
+    sh("git status --short")
+    print("\n# A helper wants to compare with the last commit. Before its command runs, the hook adds:")
+    out = json.loads(hook(program, [], {"cwd": shop, "tool_input": {"command": "git checkout -- ."}}, env).stdout)
+    said = out["hookSpecificOutput"]
+    if "permissionDecision" in said:
+        sys.exit("save-a-copy asked, although it could copy everything")
+    sh("git checkout -- .")
+    print(said["additionalContext"].replace(work, "/work"))
+    print("\n# The edits are gone (the first command prints nothing), and the second one brings them back:")
+    sh("git status --short")
+    back = sh(said["additionalContext"].split("newer edits: ")[1])
+    sh("git status --short")
+    if back.returncode or open(os.path.join(shop, "price.py")).read() != "PRICE = 2\n":
+        sys.exit("save-a-copy did not bring the edits back")
+
+    print("\n# Something it does not copy: the hook asks.")
+    print("$ git clean -fdx")
+    out = json.loads(hook(program, [], {"cwd": shop, "tool_input": {"command": "git clean -fdx"}}, env).stdout)
+    print("permissionDecision: %s" % out["hookSpecificOutput"]["permissionDecision"])
+    print("reason: %s" % out["hookSpecificOutput"]["permissionDecisionReason"].replace(work, "/work"))
+
+
 def main():
     work = tempfile.mkdtemp(prefix="hook-demo-")
     try:
         leg_guard(work)
         resume_gate(work)
+        save_a_copy(work)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
