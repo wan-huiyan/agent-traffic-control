@@ -338,7 +338,7 @@ minimum:
   > [permission rules](https://code.claude.com/docs/en/permissions) document that (read on 28 December
   > 2026), but there is no error to notice if it fails: an `if` pattern that matches nothing looks
   > exactly like one that has not matched yet. The exposure is bare `git -C <path> push` and nothing
-  > else. `test_ship_conditions_cover_git_dash_c_push` pins that the string is *emitted*; no Python
+  > else: the other conditions do not depend on it. `test_ship_conditions_cover_git_dash_c_push` pins that the string is *emitted*; no Python
   > test can show that the harness *honours* it.
 - `gh pr edit <n> --add-label auto-deploy` — **triggers a deployment with no push or merge verb at
   all.** The incident session ran exactly this.
@@ -370,8 +370,9 @@ remains is a group matching bare `Bash` with no condition — so **every** Bash 
 ship condition (seven times over), each prompt preceded by a full JSON parse of the transcript.
 Silent, and the opposite of the intent.
 
-**The matcher is unanchored**, tested with `RegExp.prototype.test`, so `"Bash"` also matches
-`BashOutput`. Use `"^Bash$"`.
+**A matcher with any character besides letters, digits, `_`, `-`, spaces, `,` and `|` is an unanchored
+pattern**, so `"Bash.*"` also matches `BashOutput`. Plain letters are an exact name. `"^Bash$"` means one
+tool either way.
 
 Use `if` rather than a hand-rolled regex over the command string. The built-in does per-subcommand
 parsing including `$()` and backticks; a hand-rolled regex is strictly weaker and loses to `git -C`,

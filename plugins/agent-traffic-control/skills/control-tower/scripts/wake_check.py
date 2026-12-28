@@ -142,7 +142,7 @@ def read_counts(read, a):
 
 def read_open(read, a):
     cmd = ["gh", "pr", "list", "--repo", a.repo, "--state", "open", "--limit", str(PAGE),
-           "--json", "number,isDraft,mergeable,mergeStateStatus,autoMergeRequest,headRefOid"]
+           "--json", "number,isDraft,mergeable,mergeStateStatus,autoMergeRequest,headRefOid,baseRefName"]
     prs = read.json(cmd)
     if any(p["mergeable"] == "UNKNOWN" for p in prs):
         # GitHub works this out only when asked, so the second answer knows more than the first
@@ -185,7 +185,11 @@ def graphql(read, a, query, *more):
 
 
 def check_landed(read, a, counts, prs):
-    """Open pull requests whose last commit is part of a pull request that was merged into the default branch."""
+    """Open pull requests whose last commit is part of a pull request that was merged into the default branch.
+
+    That is not yet "landed": the merge can have been reverted, or a later commit of the batch dropped the work.
+    And a release, main into production, has main's last commit, so it always looks like this.
+    """
     seen, main = prs(), counts()["branch"]
     ask = "query($o:String!,$n:String!){repository(owner:$o,name:$n){%s}}"
     one = ('p%d:object(oid:"%s"){... on Commit{associatedPullRequests(first:30){totalCount '
@@ -197,7 +201,7 @@ def check_landed(read, a, counts, prs):
         except Unread as e:
             return group, str(e)
 
-    landed, unread, why = [], [], ""
+    landed, elsewhere, unread, why = [], [], [], ""
     with ThreadPoolExecutor(WORKERS) as pool:
         for group, answer in pool.map(look, [seen[i:i + GROUP] for i in range(0, len(seen), GROUP)]):
             for p in group:
@@ -209,12 +213,16 @@ def check_landed(read, a, counts, prs):
                 about = about["associatedPullRequests"]
                 into = [x["number"] for x in about["nodes"]
                         if x["state"] == "MERGED" and x["baseRefName"] == main and x["number"] != p["number"]]
-                if into:
+                if into and p["baseRefName"] == main:
                     landed.append("#%d (in #%d)" % (p["number"], into[0]))
+                elif into:
+                    elsewhere.append("#%d (in #%d, aims at %s)" % (p["number"], into[0], p["baseRefName"]))
                 elif about["totalCount"] > len(about["nodes"]):
                     unread.append(p)
                     why = "its last commit is in more pull requests than were read"
-    text = ["%d open although a merged one contains them%s" % (len(landed), ": " + names(landed, 60) if landed else "")]
+    text = ["%d open whose last commit is inside a merged one%s" % (len(landed), ": " + names(landed, 60) if landed else "")]
+    if elsewhere:
+        text.append("not counted, because closing it can stop a release: %s" % names(elsewhere, 10))
     if unread:
         text.append("not read for %s: %s" % (numbers(unread), why))
     missing = not_all_read(counts, seen)
@@ -348,14 +356,20 @@ def check_claims(read, a, counts, prs):
     issues = graphql(read, a, """query($o:String!,$n:String!){repository(owner:$o,name:$n){
       issues(states:OPEN,labels:["wip"],first:100){totalCount nodes{number updatedAt
         closedByPullRequestsReferences(first:10){nodes{number state}}
-        comments(last:100){nodes{body createdAt authorAssociation viewerDidAuthor author{login}}}}}}}""")["issues"]
+        comments(last:100){totalCount nodes{body createdAt authorAssociation viewerDidAuthor author{login}}}}}}}""")["issues"]
     before, here, stale = stamp(a.now - dt.timedelta(hours=a.claim_hours)), sessions_here(a.sessions), []
     for i in issues["nodes"]:
         if i["updatedAt"] >= before or any(p["state"] == "OPEN" for p in i["closedByPullRequestsReferences"]["nodes"]):
             continue
-        held, since = claim.holder([claim.Comment(c) for c in i["comments"]["nodes"]])
-        who = "no session named" if not held else "session %s since %s, %s" % (
-            held, since[:10], "running on this computer" if held in here else "not seen on this computer")
+        said = i["comments"]["nodes"]
+        try:
+            if i["comments"]["totalCount"] > len(said):         # the claim itself can be older than these
+                said = read.json(["gh", "issue", "view", str(i["number"]), "--repo", a.repo, "--json", "comments"])["comments"]
+            held, since = claim.holder([claim.Comment(c) for c in said])
+            who = "no session named" if not held else "session %s since %s, %s" % (
+                held, since[:10], "running on this computer" if held in here else "not seen on this computer")
+        except Unread as e:
+            who = "holder not read: %s" % e
         stale.append("#%d (%s)" % (i["number"], who))
     text = ["%d claimed" % issues["totalCount"], "%d without a sign for %d hours and without a linked open pull request%s" % (
         len(stale), a.claim_hours, ": " + names(stale, 10) if stale else "")]
@@ -376,17 +390,23 @@ def check_hooks(read, a, counts, prs):
         raise Unread("no hooks in this plugin's folder")
     text, states = [], set()
     for h in hooks:
+        said = ""
         try:
-            word = read.run([sys.executable, "-B", os.path.join(folder, h, "install.py"), "--check"]).split("  ")[0].splitlines()[0]
+            said = read.run([sys.executable, "-B", os.path.join(folder, h, "install.py"), "--check"])
+            word = said.split("  ")[0].splitlines()[0]
         except Unread as e:
-            word = "not read (%s)" % str(e)[:80]
+            word = "not read (%s)" % str(e).split("failed: ")[-1][:120]
         # off is fine, because every hook is off until somebody installs it
         state = {"CURRENT": "OK", "NOT INSTALLED": "OK", "STALE": "ACT"}.get(word, "UNKNOWN")
-        if state == "ACT" and h in a.by_design:
+        if "the program is missing" in said:        # nobody means that, and it can block every call
+            state, word = "ACT", "STALE, its program is missing"
+        elif state == "ACT" and h in a.by_design:
             state, word = "OK", "different by design"
+        if "disableAllHooks is on" in said and state != "ACT" and word != "NOT INSTALLED":
+            state, word = "ACT", "switched off: disableAllHooks is on"
         states.add(state)
         text.append("%s %s" % (h, word.lower() if word in ("CURRENT", "NOT INSTALLED") else word))
-    return next(s for s in ("ACT", "UNKNOWN", "OK") if s in states), ", ".join(text)
+    return next(s for s in ("ACT", "UNKNOWN", "OK") if s in states), ", ".join(text) + " (in your own settings file)"
 
 
 def check_plugin(read, a, counts, prs):

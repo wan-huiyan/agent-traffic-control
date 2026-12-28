@@ -31,8 +31,8 @@ The [`resume-gate`](../../hooks/resume-gate/) hook in this same plugin is an aut
 for one case: the interrupted session itself is resumed.
 It runs on `SessionStart:resume`, detects the two ways a subagent dies (the harness's own
 partial-output notice for a synchronous one; a non-`completed` task-notification status for an
-async one), names each affected subagent, and puts an `ask` prompt in front of push / merge /
-deploy until they have been re-verified. Its warning points back here. **A new session that picks
+async one), names each affected subagent, and puts an `ask` prompt in front of `git push` and
+the publishing tools on its list (not merges) until they have been re-verified. Its warning points back here. **A new session that picks
 up a dead one's work gets no warning and no `ask`**: the start-up part does not run there, and the
 hook reads only the current session's transcript. In that case step 4 below depends on you.
 

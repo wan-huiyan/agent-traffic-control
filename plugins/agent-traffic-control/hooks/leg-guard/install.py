@@ -4,7 +4,7 @@
     python3 install.py --check      CURRENT, STALE, NOT INSTALLED or CANNOT COMPARE; changes nothing
     python3 install.py              copy the hook to ~/.claude/tools/leg-guard/ and
                                     point settings.json at that copy
-    python3 install.py --uninstall  remove the entry, then the copy
+    python3 install.py --uninstall  remove the entry; the copy stays
 
 RUN A COPY, NEVER THE CHECKOUT
 ------------------------------
@@ -59,8 +59,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SCRIPT = HERE / "leg_guard.py"
-# Anchored: the matcher is an UNANCHORED regex, so a bare "Bash" also matches
-# "BashOutput" and any future tool whose name contains it.
+# Anchored, so that it stays one tool even where a matcher is read as a pattern.
 MATCHER = "^Bash$"
 INTERPRETER = "/usr/bin/python3"   # absolute: hooks do not inherit a login PATH
 DEPLOY_DIR = Path.home() / ".claude" / "tools" / "leg-guard"
@@ -95,19 +94,35 @@ def script_of(handler):
     """The path of our program in a settings entry, or None for somebody else's entry.
 
     The entry need not be the one written here: it can start a wrapper script or another
-    interpreter first, with our program as an argument.
+    interpreter first, with our program as an argument, or name its words in `args`.
     """
-    command = str(handler.get("command", "")) if isinstance(handler, dict) else ""
+    if not isinstance(handler, dict):
+        return None
+    command = str(handler.get("command", ""))
     try:
         words = shlex.split(command)
     except ValueError:
         words = command.split()
-    for word in words:
+    args = handler.get("args")
+    for word in words + ([str(a) for a in args] if isinstance(args, list) else []):
         if os.path.basename(word) == PROGRAM:
-            return os.path.expanduser(word)
+            return os.path.expandvars(os.path.expanduser(word))
     # inside a longer quoted command, such as sh -c '...'
     found = re.search(r"""[^\s'"=;&|()]*(?<![\w.-])%s(?![\w.])""" % re.escape(PROGRAM), command)
-    return os.path.expanduser(found.group(0)) if found else None
+    return os.path.expandvars(os.path.expanduser(found.group(0))) if found else None
+
+
+def reaches(matcher, name):
+    """Does a matcher let this tool through? Claude Code's rule: nothing or * is every tool,
+    plain letters are exact names, anything else is a pattern."""
+    if matcher in (None, "", "*"):
+        return True
+    if re.fullmatch(r"[A-Za-z0-9_\-, |]+", str(matcher)):
+        return name in [word.strip() for word in re.split(r"[,|]", str(matcher))]
+    try:
+        return bool(re.search(str(matcher), name))
+    except re.error:
+        return False
 
 
 def groups(settings):
@@ -231,10 +246,13 @@ def check(settings: dict) -> tuple[str, list[str]]:
     for g, h in mine:
         if "if" in g:
             wrong.append("an `if` sits beside `matcher` instead of inside the handler, where nothing reads it")
-        if g.get("matcher") != MATCHER:
-            wrong.append("the matcher is %r, not %r" % (g.get("matcher"), MATCHER))
-        started = " ".join(str(h["command"]).split(script_of(h))[0].split()) if script_of(h) in str(h["command"]) else INTERPRETER
-        if started.rstrip("'\"") != INTERPRETER:
+        if not reaches(g.get("matcher"), "Bash"):
+            wrong.append("the matcher %r never lets it run" % g.get("matcher"))
+        if h.get("type") != "command" or h.get("async"):
+            wrong.append("it is not a plain command that Claude Code waits for, so it cannot refuse anything")
+        command = str(h.get("command"))
+        started = " ".join(command.split(script_of(h))[0].split()).rstrip(" '\"") if script_of(h) in command else INTERPRETER
+        if started != INTERPRETER:
             notes.append("started by %s, not by %s as this installer writes it" % (started, INTERPRETER))
     if settings.get("disableAllHooks"):
         notes.append("WARNING: disableAllHooks is on, so no hook runs at all")
@@ -259,18 +277,17 @@ def main(argv=None) -> int:
             print("  " + note)
         return 0
 
+    if path.exists() and not os.access(str(path), os.W_OK):
+        sys.exit("refusing to touch %s: it is read-only, and somebody may mean that" % path)
     if a.uninstall:
+        out = [str(h.get("command")) for g in groups(settings) for h in g.get("hooks", []) if script_of(h)]
         settings, what = uninstall(settings)
         if what == "removed":
             write(path, settings, before)
-        print("%s: %s" % (what, path))
-        usual = Path.home() / ".claude" / "settings.json"
-        still = usual.exists() and any(script_of(h) for g in groups(read(usual)[0]) for h in g.get("hooks", []))
-        if deployed.exists() and what == "removed" and not still:
-            deployed.unlink()               # only after nothing points at it: a missing program blocks every call
-            print("removed %s" % deployed)
-        elif deployed.exists():
-            print("the program stays, because another settings file may use it: %s" % deployed)
+        print("\n  ".join(["%s: %s" % (what, path)] + out))
+        if deployed.exists():               # nobody can list every settings file that may point at it
+            print("the program stays: %s. Delete it only when no other settings file points at it: "
+                  "a missing program blocks every Bash call there" % deployed)
         return 0
 
     if not SCRIPT.exists():
@@ -287,6 +304,8 @@ def main(argv=None) -> int:
         write(path, settings, before)
     state, notes = check(read(path)[0])     # read it BACK, do not trust the write
     print("%s: %s" % (what, path))
+    undo = "python3 %s --uninstall" % shlex.quote(str(HERE / "install.py"))
+    print("to undo: " + undo + (" --settings " + shlex.quote(a.settings) if a.settings != ap.get_default("settings") else ""))
     print("\n  ".join([state] + notes + watched(settings, Path.cwd())))
     return 0 if state == "CURRENT" else 1
 
