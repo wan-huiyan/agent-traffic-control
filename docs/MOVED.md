@@ -187,7 +187,7 @@ The full old wording is at tag v2.6.0, in `plugins/agent-traffic-control/skills/
 ## Merged on 2026-12-28 (version 2.15.0): the blind comparison
 
 Only a coordinator needs this page, and it was hidden, so it is a part of `control-tower` now, at two thirds of its length.
-The full old text is at tag v2.14.0.
+The full old text is at tag v2.11.0.
 
 | Old name | Now part of |
 |---|---|
