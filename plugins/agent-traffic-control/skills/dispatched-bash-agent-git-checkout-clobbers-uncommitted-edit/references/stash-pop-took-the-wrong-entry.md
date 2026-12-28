@@ -18,7 +18,8 @@ recovery below restores the entry.
   ```
 
   If the id has scrolled away, `git fsck --unreachable --no-reflogs | grep commit` lists candidates;
-  read each with `git log -1 <id>`.
+  read each with `git log -1 <id>`. The entry is the one whose message starts `WIP on` or `On`. `index on` and
+  `untracked files on` are only its parts, and storing one of those loses the rest.
 
 ## Then clean up
 

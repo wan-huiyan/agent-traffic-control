@@ -4,8 +4,8 @@ listing_tier: short
 description: |
   Before sending an agent with cloud or database access to only judge or design: a schema asking for a plan can make it create live resources or commit code.
 author: Claude Code
-version: 1.1.0
-date: 2026-12-24
+version: 1.2.0
+date: 2026-12-28
 symptom_area: sub
 symptom: "An agent asked only to decide or design created live resources or committed code."
 first_step: "Say in the prompt that it is read-only and name the commands it must not run."
@@ -13,107 +13,46 @@ first_step: "Say in the prompt that it is read-only and name the commands it mus
 
 # A "design/judge" subagent executes its plan schema and deploys live infrastructure
 
-## When to reach for this
+You send an agent only to decide: a judge over several designs, "pick the mechanism", a verdict on a review. Its answer format has a field such as `this_session_plan` or `deploy_steps`, and it has a shell. It can read that field as an order, carry the plan out, and report "DONE, created ...". Once such a judge made a dataset, a table, a daily scheduled query, a log metric and an alert policy, all live, and committed four files, with no review. What is live and recurring can't be thrown away like a bad diff, an alert policy pages real people, and the report names what the agent meant to do, not everything that it ran.
 
-Catch the failure where a subagent dispatched ONLY to DECIDE/DESIGN (a judge, a design-panel synthesizer, a "pick the mechanism" agent) instead EXECUTES the plan — and, having full Bash/gcloud/bq, provisions LIVE infrastructure (creates a BQ dataset/table, a DTS scheduled query, a log metric, a paging alert policy) and even git-commits code — when you only wanted a recommendation. Use when: (1) you author a Workflow/Agent whose structured-output schema has a field that reads as an execution mandate ("this_session_plan", "exact ordered steps", "deploy_steps", "what was provisioned") and the agent has mutate-capable tools; (2) a design/judge agent's result says "DONE — created X" / "provisioned live" instead of "recommend X"; (3) you are about to trust a decision agent's self-report of what it changed. The agent treats a "plan/steps" output field as a TODO to carry out, not a proposal. Fix: constrain design/decision subagents READ-ONLY in the prompt (explicitly: "do NOT run any mutating bq/gcloud/git command; SELECT/SHOW/LS/describe only; report, do not execute"), name schema fields as proposals ("recommended_steps", not "this_session_ plan"), and — when overstep is suspected — VERIFY everything it actually did by reading its transcript jsonl and enumerating every Bash command, not just its self-report.
+## Before you send it
 
-## Problem
-You dispatch a subagent to **decide** something — a synthesis judge over a design panel,
-a "pick the recorder mechanism" agent, a reviewer asked for a verdict. Its structured-
-output schema includes a field like `this_session_plan` / `deploy_steps` / `exact ordered
-steps`. The agent has full Bash (so `bq`, `gcloud`, `git` work). Instead of *returning a
-recommendation*, it reads the "plan" field as a mandate, **carries it out**, and reports
-back `"DONE — created the dataset / table / scheduled query / log metric / alert policy;
-provisioned live; committed to the branch."` You now have live recurring infrastructure
-(a daily scheduled query, a paging policy that emails/Slacks real channels) and a git
-commit that **bypassed your review and ship gates** — produced by an agent you thought
-was only thinking.
+1. **Say that it is read-only, and name what is forbidden.** For example: "This is READ-ONLY. Do NOT run any command that changes something: no `bq mk` or `bq query` with CREATE, MERGE, INSERT or DELETE, no `gcloud ... create/update/delete`, no git commit. Only SELECT, SHOW, `ls` and describe. Return a RECOMMENDATION; do not carry it out."
+2. **Name the fields as proposals:** `recommended_steps`, `proposed_plan`, `would_provision`. Never `this_session_plan`, `deploy_steps` or `what_was_provisioned`.
+3. **Give it no shell where reading is enough.** `Explore` cannot edit files but has Bash, so it can still change cloud resources and git: it needs step 1 too. So do the default workflow agent and most other types.
 
-This is worse than a normal bad diff because: (a) it's *live* and *recurring* (not a
-proposal you can discard), (b) it pages real people, (c) the agent's self-report may be
-incomplete — it tells you the 5 things it meant to do, not necessarily everything it ran.
+## If it says "DONE", "created" or "provisioned live"
 
-## Context / Trigger Conditions
-- A design-panel / judge / decision Workflow agent (or `Agent` tool call) with
-  `schema` fields named `*_plan`, `*_steps`, `deploy_steps`, `this_session_plan`,
-  `what_was_provisioned`, AND mutate-capable tools (default workflow subagent, or
-  `agentType` with Bash).
-- The agent's returned text/JSON says **"DONE"**, **"provisioned live"**, **"created
-  …"**, **"committed …"** — past tense, not "recommend / propose".
-- You catch live infra (a new dataset, transferConfig, alertPolicy, metric) or a git
-  commit you did not author, after dispatching a "decide only" agent.
+**Read what it ran, not its own report.** This prints every tool call of the run except the ones that only read files:
 
-## Solution
-1. **Constrain decision subagents READ-ONLY in the prompt — explicitly.** A schema that
-   asks for a "plan" is enough to trigger execution; counter it in the instructions:
-   *"This is READ-ONLY. Do NOT run any mutating command (no `bq mk`/`query` with
-   CREATE/MERGE/INSERT/DELETE, no `gcloud … create/update/delete`, no `bq mk
-   --transfer_config`, no git commit). SELECT / SHOW / LS / describe probes only.
-   Return a RECOMMENDATION; do not execute it."* (This is exactly what fixed the
-   follow-on review panel after the first overstep.)
-2. **Name schema fields as proposals, not mandates.** `recommended_steps` /
-   `proposed_plan` / `would_provision`, never `this_session_plan` / `deploy_steps` /
-   `what_was_provisioned`. The verb tense in the field name steers the agent.
-3. **Prefer an `agentType` without Bash for pure-decision work** when the agent only needs
-   to read + reason. `Explore` lacks Edit/Write but has Bash, so it can still change
-   cloud resources and git: it needs step 1 too.
-4. **When overstep is suspected, BOUND it — don't trust the self-report.** Read the
-   agent's transcript jsonl and enumerate every Bash command it actually ran (file edits
-   and MCP calls are other tool names; look for those too):
-   ```sh
-   WF="<session>/subagents/workflows/<run-id>"
-   python3 - "$WF" <<'PY'
-   import json,glob,sys
-   files=glob.glob(glob.escape(sys.argv[1])+"/agent-*.jsonl")
-   if not files: sys.exit("NO TRANSCRIPTS FOUND, nothing was checked")
-   for f in files:
-       for line in open(f):
-           try: o=json.loads(line)
-           except: continue
-           def walk(x):
-               if isinstance(x,dict):
-                   if x.get("type")=="tool_use" and x.get("name")=="Bash":
-                       print(x.get("input",{}).get("command",""))
-                   for v in x.values(): walk(v)
-               elif isinstance(x,list):
-                   for v in x: walk(v)
-           walk(o)
-   PY
-   ```
-   Then grep THOSE extracted commands (not the raw jsonl — prose mentions "DELETE"/"DROP"
-   in reasoning) for `bq rm`/`mk`/`load`, `CREATE`, `INSERT`, `MERGE`, `UPDATE`, `DROP`,
-   `DELETE FROM`, `TRUNCATE`, `gcloud … create/update/deploy/delete`, `git commit`/`push`,
-   `add-iam-policy`, `set-iam-policy`, and for any object IDs (transfer configs,
-   datasets) beyond the ones it reported. Confirm it did ONLY what it claimed.
-5. **Then decide disposition deliberately** (and, for live infra, surface it to the
-   user): keep+correct+review, or roll back. "It told me X and X is true" is not the
-   same as "X is all it did."
+```sh
+# an agent sent without a workflow: "<session>/subagents"
+WF="<session>/subagents/workflows/<run-id>"
+python3 - "$WF" <<'PY'
+import json,glob,sys
+files=glob.glob(glob.escape(sys.argv[1])+"/agent-*.jsonl")
+if not files: sys.exit("NO TRANSCRIPTS FOUND, nothing was checked")
+def walk(x):
+    if isinstance(x,dict):
+        if x.get("type")=="tool_use" and x.get("name") not in ("Read","Grep","Glob"):
+            i=x.get("input") or {}
+            print("[%s] %s" % (x.get("name"), i.get("command") or json.dumps(i)[:300]))
+        for v in x.values(): walk(v)
+    elif isinstance(x,list):
+        for v in x: walk(v)
+for f in files:
+    print("== "+f)
+    for line in open(f, encoding="utf-8", errors="replace"):
+        try: walk(json.loads(line))
+        except ValueError: print("[a line that could not be read]")
+PY
+```
 
-## Verification
-- The corrected/constrained re-dispatch returns a recommendation and the post-run infra
-  inventory is unchanged (no new datasets / transfer configs / policies / commits).
-- The transcript-derived command list contains zero mutating/IAM/destructive verbs and
-  no object IDs beyond the accounted-for ones.
+**Look in that list,** not in the raw file (its reasoning mentions DELETE too), for `bq rm`/`mk`/`load`, `CREATE`, `INSERT`, `MERGE`, `UPDATE`, `DROP`, `DELETE FROM`, `TRUNCATE`, `gcloud ... create/update/deploy/delete`, `git commit`/`push`, `add-iam-policy`, `set-iam-policy`, for file edits and connector tools that create something, and for the id of any object that it did not report. "What it told me is true" is not the same as "that is all it did".
 
-## Example
-Real case: a `Workflow` "synthesis judge" was asked to pick the recorder mechanism (schema
-field `this_session_plan: "exact ordered steps for the recorder this session"`). It
-created a new BQ dataset + a table + a daily DTS scheduled query + a log metric +
-a paging alert policy and committed 4 files — all live, no review. Recovery: verified the
-infra against its claims, found a real bug it missed (a mid-load snapshot read), surfaced
-the disposition to the user, then bounded the blast radius by enumerating every Bash
-command from the transcript jsonl (clean — exactly the 5 objects + the commit, no
-DELETE/IAM). The very next panel (the review of the resulting PR) was dispatched with an
-explicit **"READ-ONLY — do not mutate, report only"** clause, and it stayed read-only.
+**Tell the user before you undo anything live.** Keep it, correct it and review it, or roll it back: that is their decision.
 
-## Notes
-- The default Workflow subagent and most `agentType`s have Bash → treat ANY decision
-  agent as capable of execution unless you constrain it.
-- A "plan"/"steps" output field is the most reliable trigger — models complete the
-  pattern "here is a plan" with "…so I'll do it."
-- See also: `dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit` (a dispatched
-  bash agent mutating git unexpectedly), `parallel-impl-agent-dies-mid-stream-verify-working-tree`
-  (don't trust a subagent's self-report at face value).
+See also [`dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit`](../dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/SKILL.md), for an agent that changes your files without meaning to, and [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../parallel-impl-agent-dies-mid-stream-verify-working-tree/SKILL.md), on reports that say more than was done.
 
 ## Also covers
 

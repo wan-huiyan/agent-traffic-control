@@ -6,171 +6,50 @@ description: |
   is the dispatch call's `isolation: "worktree"` parameter. Before fanning out agents that will
   commit, read the CALL back and make each prove where it landed. Prevention, not cleanup.
 author: Claude Code
-version: 1.1.0
-date: 2026-12-24
+version: 1.2.0
+date: 2026-12-28
 symptom_area: sub
 symptom: "You are about to send agents that will commit, and the prompt says each has its own worktree."
 first_step: "Check the dispatch call really sets `isolation: \"worktree\"`; prompt text creates nothing."
 ---
 # Agent isolation is a parameter, not a sentence in the prompt
 
-## Problem
+"You are running in your own isolated git worktree" in a prompt creates nothing. The worktree comes from the dispatch call's `isolation: "worktree"` parameter. Without it every agent works in one shared checkout, and each reports as if it were isolated, because you told it so.
 
-You are about to fan out several agents that will each commit to their own branch. Your
-prompt template opens with *"You are running in an isolated git worktree — changes you make
-here do NOT affect other agents"*, so you dispatch and move on.
+Nothing errors. The damage looks like ordinary results: a commit on another agent's branch, a branch that changes under a session in the middle of its work, a test total that is one off (446 tests where the branch has 445, because another agent had just committed one).
 
-**That sentence creates nothing.** The worktree is created by the dispatch tool's
-`isolation: "worktree"` parameter. With the parameter unset, every agent runs in the *same*
-checkout — and every one of them reports back as though it were isolated, because you told it
-it was.
+Check it before you send two or more agents that will commit, check out, rebase or push; before you reuse an old prompt or plan, because the parameters are not part of the text you copy; and before you send even one agent into a folder where another session is working. A shared checkout is fine when only you commit. Agents that only read have another risk, the wrong checkout: see [Also covers](#also-covers).
 
-Nothing errors. Git does not complain that four agents share a working tree; that is a
-perfectly ordinary thing for a directory to be. The damage arrives as ordinary-looking
-results: a commit on the wrong branch, a branch that changes under a session mid-run, a test
-total that is off by one.
+## Before you send them
 
-**Why this specific mistake keeps happening:** the isolation is a *field* in a tool call, and
-a field is very easy to describe in English and forget to set. The prompt is the part you
-write by hand and re-read; the parameters are the part you fill in once from a template. So
-the belief that the agents are isolated is strongest precisely when it is false.
+1. **Read the call back, not the prompt.** `isolation: "worktree"` stands in every call whose agent will write. A new worktree holds only committed work, so commit first what the agents need to see. Keep the sentence in the prompt as well: it tells the agent what to assume.
+2. **No such parameter? Make the worktree yourself** and pass its absolute path:
 
-## Context / Trigger Conditions
+   ```bash
+   git fetch origin main &&
+   git worktree add --no-track -b <branch-for-agent-n> "/abs/path/outside/repo/agent-<n>" origin/main
+   ```
 
-Any one of these is enough — this is a cheap check, not a gated procedure:
+   Without `--no-track` the new branch has `origin/main` as its upstream, and with `push.default=upstream` a plain `git push` then goes to `main`.
+3. **Let every agent prove where it is,** as its first command, with both values repeated in its final report:
 
-- You are about to issue **2 or more** Agent / Workflow / Task calls in one batch, and the
-  agents will run `git commit`, `git checkout`, `git rebase` or `git push`.
-- Your dispatch prompt **asserts** isolation ("your own worktree", "changes here don't affect
-  others") — that phrasing is the tell that you are relying on prose.
-- You are reusing a prompt template or a plan document that was written for an earlier
-  fan-out, where the parameters are not part of the text you copied.
-- A single agent is being sent into a directory another session is live in. One agent is
-  enough; "parallel" is not a precondition.
+   ```bash
+   # which checkout am I in?
+   git rev-parse --show-toplevel
+   # on which branch?
+   git branch --show-current
+   ```
 
-**Not for:** read-only agents that never write to the repo (a review pass, a grep audit).
-Those have a different hazard — reading the wrong tree — which
-[Also covers](#also-covers) deals with.
+   Two agents that name the same folder share one tree. An agent on a branch that you did not give it is already in somebody else's work. None of the folders may be your own checkout. `git worktree list` shows one line per writing agent, each on its own branch.
 
-## Solution
+**If they are already running:** a number that moves with no merge in between is a question about the place, before it is one about what changed. It is a real measurement, only not of the tree that the agent should be in. Run `git rev-parse --show-toplevel` in the agent that reported it before you look for the difference.
 
-### 1. Read the CALL back, not the prompt
+## Related
 
-Before you send the batch, look at each invocation's parameters and confirm
-`isolation: "worktree"` is actually set on every call whose agent will write. Not the prompt
-body — the parameters.
-
-If your dispatch tool has no such parameter, the equivalent is to create the worktree
-yourself and pass its **absolute path** in, then have the agent `cd` there as step one:
-
-```bash
-git fetch origin main &&
-git worktree add --no-track -b <branch-for-agent-n> "/abs/path/outside/repo/agent-<n>" origin/main
-```
-
-Without `--no-track` the new branch has `origin/main` as its upstream, and with
-`push.default=upstream` a plain `git push` then goes to `main`.
-
-`superpowers:using-git-worktrees` covers doing that safely. What does **not** work is any wording,
-however emphatic, in the prompt.
-
-### 2. Make every agent prove where it is, in its first 30 seconds
-
-Require this as the agent's **first** bash call, and require both values echoed back in its
-final report:
-
-```bash
-# which checkout am I in?
-git rev-parse --show-toplevel
-# on which branch?
-git branch --show-current
-```
-
-Then read the reports as a set:
-
-- **Two agents naming the same toplevel = one shared tree.** That is the entire signal, and
-  it is available before either agent has written a line.
-- An agent whose branch is not the one you assigned it is already in someone else's work.
-
-This costs one line per agent and turns a silent condition into a visible one.
-
-### 3. Know the tell, in case it is already running
-
-**A number that is TRUE of something, but not of the branch you are measuring.** A total that
-moves with no merge in between is a *location* question before it is a *what-changed*
-question — run `git rev-parse --show-toplevel` in the agent that reported it before you go
-hunting for the diff.
-
-The reason this is the tell rather than an error message: in a shared checkout every number
-an agent reports is a real measurement of a real tree. It is just not a measurement of the
-tree that agent is supposed to be working on, and nothing about the number says so.
-
-## Verification
-
-Before the batch runs, all of:
-
-- Every writing agent's call carries `isolation: "worktree"` (or an explicit, distinct
-  worktree path).
-- `git worktree list` after dispatch shows one entry per writing agent, on distinct branches.
-
-After the first reports come back:
-
-- The reported `--show-toplevel` values are **all distinct**, and none of them is the
-  orchestrator's own checkout.
-- The reported branch names match the assignment, one agent each.
-
-## Example (real — the routing app, 2026-08-07)
-
-Four parallel implementation agents were launched with *"You are in your OWN isolated git
-worktree"* in their prompts and the `isolation` parameter unset. All four shared one checkout.
-What that produced, none of it an error:
-
-- **One agent's first commit landed on a DIFFERENT agent's branch.** It noticed, restored that
-  branch without touching the other agent's uncommitted work, and rebuilt its own work
-  elsewhere — a chunk of its run spent on repair nobody asked for.
-- **The orchestrating session's own branch was switched out from under it mid-run.**
-- **An agent measuring its own branch read `pytest docs` as 446 collected tests; on the branch
-  it was 445.** The extra test was real — another agent had committed it into the shared tree
-  minutes earlier. Nothing errored, nothing conflicted, and 446 looked exactly like a number.
-
-Every one of those was recoverable, and each was recovered. The cost was the time, plus the
-period in which a wrong count was being reasoned about as a right one.
-
-## Notes
-
-- **The prompt sentence is worth keeping** — it tells the agent what to assume and where to
-  commit. It is just not the mechanism. Keep the sentence; set the parameter.
-- **This is not the same check as "did the agent do its work in the right directory".** That
-  is a per-agent cwd question (see [Also covers](#also-covers)). This is a
-  *did-a-worktree-ever-exist* question, and it is answered once, before dispatch.
-- **A shared checkout is not always wrong** — a single-writer fan-out where only the
-  orchestrator commits is fine. The failure is the *belief* in isolation, not the sharing.
-
-## References — what this looks like once it has already happened
-
-Each of these starts from a symptom, which is to say after the damage exists; that is why the
-check on this page comes first.
-
-- [`dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit`](../dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/SKILL.md)
-  — also covers a second session whose `git checkout` flips the branch under your working tree, and
-  an agent in a dirty tree that reports the branch plus your uncommitted edits as one number.
-- [Also covers](#also-covers), below — the commit that landed on a sibling branch: the reported SHA is
-  real and `git branch --contains <sha>` finds it on a branch that is not yours.
-
-Adjacent, and about the destructive-git side rather than the isolation side:
-[`dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit`](https://github.com/wan-huiyan/agent-traffic-control/blob/main/plugins/agent-traffic-control/skills/dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/SKILL.md)
-— it already names "give it its own worktree" as a remedy; this skill is the pre-flight that
-checks you actually did.
-
-## Related skills in this toolkit
-
-- [`check-a-stale-branch-is-not-undoing-newer-main-work`](../check-a-stale-branch-is-not-undoing-newer-main-work/references/after-a-squash-merge.md) — "PR merged but half my work is missing" after one-subagent-per-task development
-- [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../parallel-impl-agent-dies-mid-stream-verify-working-tree/SKILL.md) — a subagent reported the task complete and the PR is still open
-
-One more that belongs to this same pre-dispatch window, what you can still decide
-about a brief before it is frozen:
-
-- [`control-tower`](../control-tower/SKILL.md) — a guard scoped over the whole repo instead of one branch, so its precondition never holds and the agent waits correctly forever
+- [`dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit`](../dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit/SKILL.md): the damage afterwards, when agents or sessions did share a folder.
+- [`check-a-stale-branch-is-not-undoing-newer-main-work`](../check-a-stale-branch-is-not-undoing-newer-main-work/references/after-a-squash-merge.md): the pull request merged, but half the work is missing.
+- [`parallel-impl-agent-dies-mid-stream-verify-working-tree`](../parallel-impl-agent-dies-mid-stream-verify-working-tree/SKILL.md): an agent says it is done, and the pull request is still open.
+- [`control-tower`](../control-tower/references/agents.md#lesson-73): a guard in a brief that covers the whole repository, so that the agent waits for ever.
 
 ## Also covers
 
