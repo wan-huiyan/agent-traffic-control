@@ -99,7 +99,7 @@ def telling(pid, table, children, above=(), own=None):
     `above` are the programs between this one and its session."""
     command, held = table[pid][2], children.get(pid, ())
     same_call = own in table and abs(table[pid][1] - table[own][1]) <= TOGETHER
-    if pid == own or same_call and pid not in above and above and FILTER.match(command):
+    if pid == own or same_call and pid not in above and table[pid][0] in above and FILTER.match(command):
         return []
     shell = SHELL.match(command)
     if not shell and not (pid in above and same_call):

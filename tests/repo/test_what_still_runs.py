@@ -203,6 +203,12 @@ class WhatStillRuns(unittest.TestCase):
         said = self.inventory(rows, 53)[1]
         assert "awk -f simulate.awk\n" in said and "sort-photos all\n" in said, said
 
+    def test_a_filter_of_another_session_is_never_left_out(self):
+        rows = f"  50 20 00:02 {self.WRAP % 'python3 what_still_runs.py | grep RUNS'}\n  51 50 00:01 python3 what_still_runs.py\n  52 50 00:01 grep RUNS\n" \
+               f"  60 30 00:03 {self.WRAP % 'awk -f simulate.awk & python3 worker.py & wait'}\n  61 60 00:03 awk -f simulate.awk\n  62 60 00:03 python3 worker.py\n"
+        said = self.inventory(rows, 51, {20: ("Quiet", "busy"), 30: ("Waiter", "idle")})[1]
+        assert "awk -f simulate.awk\n" in said and "python3 worker.py\n" in said and "grep RUNS" not in said, said
+
     def test_a_program_that_calls_this_one_is_shown(self):
         for keeper in ("python3 keeper.py", "bash ./nightly.sh"):
             rows = f"  50 20 01:30:00 {self.WRAP % keeper}\n  51 50 01:30:00 {keeper}\n  52 51 00:01 python3 what_still_runs.py\n"
