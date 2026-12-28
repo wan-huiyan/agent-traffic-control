@@ -173,13 +173,14 @@ nothing and starts with one of these:
 
 | It says | It means |
 |---|---|
-| `CURRENT` | the program is the one in this folder, and every entry is there and can run |
+| `CURRENT` | the program is the one in this folder, and every entry is there and can run. A `WARNING` line below it says when all hooks are switched off |
 | `STALE` | something differs, and the lines below say what: an older version, a change made on this machine, entries taken out, an entry that can never run, a program that is missing. Compare before you replace anything |
 | `NOT INSTALLED` | no entry in the settings file |
-| `CANNOT COMPARE` | you ran the installed copy, so there is nothing to compare it with |
+| `CANNOT COMPARE` | you ran the installed copy, so there is nothing to compare it with; or an entry names the program by a path that can't be followed from here (after a `cd`, or behind a variable that only Claude Code sets): look yourself whether it is there |
 
 It also knows the hook when a wrapper script or another interpreter starts it, and it looks at one settings
-file only: name another with `--settings`.
+file only: the one in `CLAUDE_CONFIG_DIR` if that is set, else `~/.claude/settings.json`. Name another with
+`--settings`. Installing prints every entry that it replaced.
 
 The installer resolves the interpreter to the absolute path `/usr/bin/python3` rather than relying
 on `python3` being found on `PATH`, because **the PATH a hook runs under is not an interactive
@@ -260,7 +261,7 @@ a plugin cache directory, or `/tmp`.**
 cd plugins/agent-traffic-control/hooks/resume-gate
 # or: uv run --python 3.11 --with pytest python -m pytest tests/ -q
 python3 -m pytest tests/ -q
-# 61 mutations, exit 0 = every one killed
+# 67 mutations, exit 0 = every one killed
 python3 tests/mutation_check.py
 ```
 
@@ -273,7 +274,7 @@ than as a byproduct of `pytest`.
 
 ### The mutation harness is committed, and that is the point
 
-`tests/mutation_check.py` holds all 61 mutations with the guard each one deletes. Run it; do not
+`tests/mutation_check.py` holds all 67 mutations with the guard each one deletes. Run it; do not
 take a score on trust.
 
 An earlier revision of this file claimed "25 mutations, 25 killed" with no list committed. An

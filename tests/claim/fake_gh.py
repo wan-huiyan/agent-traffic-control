@@ -9,6 +9,7 @@ Environment:
   FAKE_GH_FAIL     name of a call that must fail: view, comment, edit or user
   FAKE_GH_BARRIER  folder; each view of an unclaimed issue waits there until two
                    sessions have read it, so both see it free before either writes
+  FAKE_GH_ARRIVES  a comment as JSON that somebody else posts just before this session's own
   FAKE_GH_LOG      file that gets one line per call
 """
 import fcntl
@@ -72,7 +73,8 @@ def main(args):
         comment = {"body": body, "author": {"login": login}, "createdAt": "2026-01-31T09:00:00Z"}
         if role:
             comment["authorAssociation"] = role
-        with_state(lambda s: s["comments"].append(comment))
+        early = [json.loads(os.environ["FAKE_GH_ARRIVES"])] if os.environ.get("FAKE_GH_ARRIVES") else []
+        with_state(lambda s: s["comments"].extend(early + [comment]))
         return
     if args[:2] == ["issue", "edit"]:
         fail_if("edit")

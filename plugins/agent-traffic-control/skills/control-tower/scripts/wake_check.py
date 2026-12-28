@@ -142,7 +142,7 @@ def read_counts(read, a):
 
 def read_open(read, a):
     cmd = ["gh", "pr", "list", "--repo", a.repo, "--state", "open", "--limit", str(PAGE),
-           "--json", "number,isDraft,mergeable,mergeStateStatus,autoMergeRequest,headRefOid,baseRefName"]
+           "--json", "number,isDraft,mergeable,mergeStateStatus,autoMergeRequest,headRefOid,headRefName,baseRefName"]
     prs = read.json(cmd)
     if any(p["mergeable"] == "UNKNOWN" for p in prs):
         # GitHub works this out only when asked, so the second answer knows more than the first
@@ -188,7 +188,8 @@ def check_landed(read, a, counts, prs):
     """Open pull requests whose last commit is part of a pull request that was merged into the default branch.
 
     That is not yet "landed": the merge can have been reverted, or a later commit of the batch dropped the work.
-    And a release, main into production, has main's last commit, so it always looks like this.
+    And a release, main into production, has main's last commit, so it always looks like this. A member that is
+    stacked on another member aims at that one's branch, so a base that is itself an open pull request counts.
     """
     seen, main = prs(), counts()["branch"]
     ask = "query($o:String!,$n:String!){repository(owner:$o,name:$n){%s}}"
@@ -202,6 +203,7 @@ def check_landed(read, a, counts, prs):
             return group, str(e)
 
     landed, elsewhere, unread, why = [], [], [], ""
+    stacked_on = {p["headRefName"] for p in seen} - {main}
     with ThreadPoolExecutor(WORKERS) as pool:
         for group, answer in pool.map(look, [seen[i:i + GROUP] for i in range(0, len(seen), GROUP)]):
             for p in group:
@@ -213,7 +215,8 @@ def check_landed(read, a, counts, prs):
                 about = about["associatedPullRequests"]
                 into = [x["number"] for x in about["nodes"]
                         if x["state"] == "MERGED" and x["baseRefName"] == main and x["number"] != p["number"]]
-                if into and p["baseRefName"] == main:
+                stacked = p["baseRefName"] in stacked_on and p["headRefName"] != main     # from main: a release
+                if into and (stacked or p["baseRefName"] == main):
                     landed.append("#%d (in #%d)" % (p["number"], into[0]))
                 elif into:
                     elsewhere.append("#%d (in #%d, aims at %s)" % (p["number"], into[0], p["baseRefName"]))
@@ -222,7 +225,7 @@ def check_landed(read, a, counts, prs):
                     why = "its last commit is in more pull requests than were read"
     text = ["%d open whose last commit is inside a merged one%s" % (len(landed), ": " + names(landed, 60) if landed else "")]
     if elsewhere:
-        text.append("not counted, because closing it can stop a release: %s" % names(elsewhere, 10))
+        text.append("not counted, because they aim at another branch, and closing a release would stop it: %s" % names(elsewhere, 10))
     if unread:
         text.append("not read for %s: %s" % (numbers(unread), why))
     missing = not_all_read(counts, seen)
@@ -381,6 +384,8 @@ def check_claims(read, a, counts, prs):
 
 def check_hooks(read, a, counts, prs):
     """Each hook's own `install.py --check` compares what is installed with this plugin's copy."""
+    # the installers follow the same variable, so this is the file that they read
+    own = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "settings.json")
     folder = os.path.join(ROOT, "hooks")
     try:
         hooks = [h for h in sorted(os.listdir(folder)) if os.path.isfile(os.path.join(folder, h, "install.py"))]
@@ -392,7 +397,7 @@ def check_hooks(read, a, counts, prs):
     for h in hooks:
         said = ""
         try:
-            said = read.run([sys.executable, "-B", os.path.join(folder, h, "install.py"), "--check"])
+            said = read.run([sys.executable, "-B", os.path.join(folder, h, "install.py"), "--check", "--settings", own])
             word = said.split("  ")[0].splitlines()[0]
         except Unread as e:
             word = "not read (%s)" % str(e).split("failed: ")[-1][:120]
@@ -406,7 +411,7 @@ def check_hooks(read, a, counts, prs):
             state, word = "ACT", "switched off: disableAllHooks is on"
         states.add(state)
         text.append("%s %s" % (h, word.lower() if word in ("CURRENT", "NOT INSTALLED") else word))
-    return next(s for s in ("ACT", "UNKNOWN", "OK") if s in states), ", ".join(text) + " (in your own settings file)"
+    return next(s for s in ("ACT", "UNKNOWN", "OK") if s in states), ", ".join(text) + " (in %s)" % own
 
 
 def check_plugin(read, a, counts, prs):

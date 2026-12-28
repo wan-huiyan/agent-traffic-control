@@ -40,7 +40,7 @@ git rev-parse 'HEAD^{tree}'
 
 ### 18. Landing a batch moves main, and that can empty the queue
 
-**Rule.** Straight after each landing, do four things for the next batch. Merge main into it with the tree-preserving merge from lesson 6. Re-point its queue lines at the merged head. Restart the queue runner. Then decide which deferred pull requests to refresh. A batch further back that is already frozen gets main once, when it is next to land (lesson 76).
+**Rule.** Straight after each landing, do four things for the next batch. Merge main into it with the tree-preserving merge from lesson 6. Re-point its queue lines at the merged head. Restart the queue runner. Then decide which deferred pull requests to refresh. A batch further back that is already frozen gets main once, when it is next to land (lesson 76). Until then take its waiting jobs out of the queue: the machine would refuse them.
 
 **Why.** The test machine requires every job's commit to contain current main. After a landing, each queued job pinned to an older commit fails that check. The runner defers them all and exits with "queue empty", and that includes the next batch's own jobs.
 
@@ -124,7 +124,7 @@ git merge-base --is-ancestor "$head" <batch head> \
   || echo "left open: #<member>"
 ```
 
-If it says "left open", find out which check failed and say why: that work may not have landed. The last check merges the member into main on trial, and the result must be main itself. It also fails when main has changed the same lines since, so right after the landing it says most. Later, compare the files as below.
+If it says "left open", find out which check failed and say why: that work may not have landed. The last check merges the member into main on trial, and after a squash merge the result must be main itself. It also fails when main has changed the same lines since, or lines next to them, so right after the landing it says most. Later, compare the files as below.
 
 **When the batch branch is gone, or somebody else built it,** compare content. The batch's subject lists what was put in when it was built, and a member that kept committing afterwards is still named. "All its commits are older than the merge" proves nothing, and after a squash neither does a failed ancestry test. In one case a named member still had 261 added and 257 removed lines that never landed.
 
@@ -205,7 +205,7 @@ gh run list --workflow <ci workflow> --branch main --limit 3 --json conclusion,e
 
 ### 49. Catch rule breaks with a fast local lint before any test run, and never let a lint that did not run say "clean"
 
-**Rule.** Many tests only read files as text and assert a phrase, a list, a pin or a count. Run those rules, a compile check and a pinned linter for misspelt names as one fast checker before every push, and as an early step in CI so they still block. It ends with one of three lines: clean, with how many rules and files it scanned; N findings; or SKIPPED, with the reason and a non-zero exit. A missing tool, a wrong interpreter, a placeholder base revision or zero files scanned is SKIPPED, never clean. Docs call the script and never copy its logic. Move a test into the checker only after you planted its defect and watched the new rule go red.
+**Rule.** Many tests only read files as text and assert a phrase, a list, a pin or a count. Run those rules, a compile check and a pinned linter for misspelt names as one fast checker before every push, and as an early step in CI so they still block. It ends with one of three lines: clean, with how many rules and files it scanned, at least one file for each rule; N findings; or SKIPPED, with the reason and a non-zero exit. A missing tool, a wrong interpreter, a placeholder base revision or zero files scanned is SKIPPED, never clean. Docs call the script and never copy its logic. Move a test into the checker only after you planted its defect and watched the new rule go red.
 
 **Why.** In one busy month 30 of 56 failed CI runs failed only on text rules or a misspelt name, each to be found in seconds. And one checker had scanned zero files on every install for weeks, and said "clean" every time.
 

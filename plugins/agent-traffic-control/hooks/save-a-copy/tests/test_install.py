@@ -23,7 +23,7 @@ def home(tmp_path):
     (h / ".claude").mkdir(parents=True)
 
     def run(*args):
-        p = subprocess.run([sys.executable, str(HOOK / "install.py")] + list(args), env=dict(os.environ, HOME=str(h)),
+        p = subprocess.run([sys.executable, str(HOOK / "install.py")] + list(args), env=dict({k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}, HOME=str(h)),
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         run.rc, run.out = p.returncode, p.stdout.decode()
         return run.out
