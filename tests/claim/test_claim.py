@@ -132,7 +132,7 @@ class Claim(unittest.TestCase):
         self.write_state(comments=[dict(self.comment("claim", "sess-zzzz"), author=None)])
         r = self.run_claim("sess-aaaa", FAKE_GH_ROLE="")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("a deleted account wrote it", r.stdout)
+        self.assertIn("GitHub does not list a deleted account as owner", r.stdout)
 
     def test_both_read_it_as_free_and_only_one_wins(self):
         barrier = os.path.join(self.tmp, "barrier")
