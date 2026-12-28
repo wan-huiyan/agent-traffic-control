@@ -148,6 +148,19 @@ def write(path, settings, before):
     replace(path, text.encode("utf-8"))
 
 
+def missing(h):
+    """The program this entry starts, if it can be followed from here and isn't there. Python then blocks every matching call."""
+    word = re.search(r"""'[^']*save_a_copy\.py'|"[^"]*save_a_copy\.py"|[^\s'"=;&|()]*save_a_copy\.py""", str(h.get("command", "")))
+    if not word:
+        return None
+    path = word.group(0)
+    if path[0] == '"':                              # as the shell reads it: no ~ inside quotes, and nothing at all inside '...'
+        path = os.path.expandvars(path[1:-1])
+    else:
+        path = path[1:-1] if path[0] == "'" else os.path.expandvars(os.path.expanduser(path))
+    return path if (os.path.isabs(path) or path[0] == "~") and not os.path.isfile(path) else None
+
+
 def check(settings, deployed):
     """(CURRENT, STALE or NOT INSTALLED, notes)."""
     mine = [(g, h) for g in groups(settings) for h in g.get("hooks", []) if is_ours(h)]
@@ -156,6 +169,7 @@ def check(settings, deployed):
     notes = []
     if not any(shlex.quote(str(deployed)) in str(h.get("command", "")) for _, h in mine):
         notes.append("the entry points somewhere else than %s. If you installed with --deploy-dir, give it here too" % deployed)
+        notes += ["the program is missing: %s" % path for path in sorted({missing(h) for _, h in mine} - {None})]
     elif not deployed.exists():
         notes.append("the program is missing: %s" % deployed)
     elif deployed.read_bytes() != SCRIPT.read_bytes():

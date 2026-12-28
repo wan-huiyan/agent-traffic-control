@@ -473,6 +473,8 @@ def test_check_knows_the_hook_behind_a_wrapper_and_names_what_was_taken_out(home
         assert first_words(run) == "STALE", run.stdout
         assert "not in the settings as this installer writes them: Bash(git push:*)" in run.stdout and "on purpose" in run.stdout
         assert "started by" in run.stdout and "list of publishing tools" not in run.stdout, run.stdout
+        assert "is not started with" not in run.stdout, run.stdout
+        assert ("cannot tell from here" in run.stdout) == ("$@" in start), run.stdout
         assert "removed" in installer(home, "--uninstall").stdout
         assert settings_of(home) == {}
 
@@ -535,6 +537,15 @@ def test_check_knows_entries_that_never_run_or_cannot_ask(home):
     program = str(home / ".claude" / "tools" / "resume-gate" / "resume_gate.py")
     said = changed(home, lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].update(command="/usr/bin/python3 pre-tool-use " + program))
     assert said.startswith("STALE  ") and "is not started with pre-tool-use" in said
+    for extra in ("--mode pre-tool-use", "x pre-tool-use", "pre-tool-use-now"):     # the program reads its first word and no other
+        said = changed(home, lambda s: every(s, command=lambda h: h["command"].replace("pre-tool-use", extra)))
+        assert said.startswith("STALE  ") and "is not started with pre-tool-use" in said, said
+        said = changed(home, lambda s: every(s, args=lambda h: [program] + (extra.split() if h["command"].endswith("use") else ["session-start"]),
+                                             command="/usr/bin/python3"))
+        assert said.startswith("STALE  ") and "is not started with pre-tool-use" in said, said
+    for good in ("'pre-tool-use'", '"pre-tool-use"', "pre-tool-use || true", "pre-tool-use; true"):
+        said = changed(home, lambda s: every(s, command=lambda h: h["command"].replace("pre-tool-use", good)))
+        assert "is not started with" not in said, said
     for key in ("async", "asyncRewake"):
         said = changed(home, lambda s: every(s, **{key: True}))
         assert said.startswith("STALE  ") and "cannot ask" in said, key

@@ -38,6 +38,9 @@ CONFIG_HOOKS = "hooks named in the config run"
 
 # (what is broken, file, old text, new text, the test that must notice)
 MUTATIONS = [
+    ("--check does not look for the program where the entry points", I,
+     """for path in sorted({missing(h) for _, h in mine} - {None})]""", """for path in ()]""",
+     INST + "check_looks_for_the_program_where_the_entry_points"),
     # ---- what it answers ----
     ("it answers allow when a copy was made", P,
      '    if asks:\n        out["permissionDecision"] = "ask"',

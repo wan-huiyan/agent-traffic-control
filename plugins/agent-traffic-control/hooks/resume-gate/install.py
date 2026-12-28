@@ -428,8 +428,14 @@ def check(settings, script):
             wrong.append("%s: it stands under %s, where it does nothing" % (entry, event))
         elif (start or h.get("if")) and not reaches(g.get("matcher"), tool):
             wrong.append("%s: the matcher %r never lets it run" % (entry, g.get("matcher")))
-        if mode not in " ".join([str(h.get("command"))] + [str(a) for a in h.get("args") or []]).split(PROGRAM)[-1]:
-            wrong.append("%s: the program is not started with %s" % (entry, mode))
+        line = " ".join([str(h.get("command"))] + [str(a) for a in h.get("args") or []])
+        before, _, words = line.rpartition(PROGRAM)
+        if not re.match(r"""['"]?\s+(['"]?)%s\1(?![\w-])""" % mode, words):       # it reads its first word, and no other
+            if mode in words and not re.match(r"""\s*\S*python[\d.]*(?:\s+-\w+)*\s+['"]?[^\s'"]*$""", before):
+                unsure = True               # a wrapper stands in front and may pass the words on in its own way
+                notes.append("%s: cannot tell from here whether the program is started with %s" % (entry, mode))
+            else:
+                wrong.append("%s: the program is not started with %s" % (entry, mode))
         if start and h.get("if"):
             wrong.append("%s: it has an `if`, and Claude Code never runs such an entry on this event" % entry)
         if isinstance(h.get("args"), list) and shutil.which(str(h.get("command"))) is None:
