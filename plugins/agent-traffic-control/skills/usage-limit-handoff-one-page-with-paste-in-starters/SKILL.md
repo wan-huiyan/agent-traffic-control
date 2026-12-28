@@ -83,7 +83,7 @@ The page is at its oldest when the user says "I'm switching": helpers handed bac
    ```
 
    A session that says "finished" has only finished its turn; its tests, watchers and queue keepers go on. One coordinator had looked at its own programs and at the two sessions the user pointed to. Six more sessions had something running, among them the one that gave out turns on the shared laptop.
-   **EARLY means: you have to look.** Whatever began in a session's first 90 seconds is a tool server or work, and the program can't tell them apart. On one computer all seven were work. What looks like a password is printed as `***`; read the lines all the same before they go on a page.
+   **EARLY means: you have to look.** Whatever began in a session's first 90 seconds is a tool server or work, and the program can't tell them apart. On one computer all seven were work. What looks like a password is printed as `***`; read the lines all the same before they go on a page: the list of programs drops quotes, so a password with a blank in it can stay half visible.
    **It can't see a program that has left its session** (`nohup`, `tmux`, a service): add `--also WORD` with a word from its command.
    **It can't see reminders set inside a session** (scheduled prompts). They end with the session, and nobody misses them until the hour has passed. Have each session list its own with the time and the full text; on that day there were seven, one due within 90 minutes.
 2. **One row for each line it prints:** what it is, what is saved so far, what is lost if it stops, the command that starts it again. Sort by what must start first; whatever hands out turns or places comes before the jobs that wait for it.
