@@ -81,7 +81,7 @@ A short sha returns 0 runs whatever the truth is. A run can also just be slow to
 
 ```bash
 PR=<n>; CHECK="<name of the check>"
-# pass, fail, pending, skipping or cancel; empty when there is no such row
+# prints pass, fail, pending, skipping or cancel, and nothing when there is no such row
 row() { gh pr checks "$1" --json name,bucket --jq ".[] | select(.name==\"$2\") | .bucket"; }
 for _ in $(seq 1 40); do
   s=$(row "$PR" "$CHECK"); [ -n "$s" ] && [ "$s" != "pending" ] && break; sleep 30
