@@ -100,6 +100,11 @@ class WhatStillRuns(unittest.TestCase):
                 assert "hunter" not in said and "***" in said, said
         assert "hunt" not in tool.short("run --token hunter2hunter2", 20), "cut first, half of it would stay"
 
+    def test_the_first_of_several_passwords_ends_the_line(self):
+        for command in ("curl -u alice:hunter2 https://one --next -u bob:other https://two", "curl --token hunter2 -u bob:other https://two",
+                        "mysql -phunter2 -e 1; mysql -pother", "curl -H 'Authorization: hunter2' -u bob:other https://two"):
+            assert "hunter" not in tool.short(command, 300), tool.short(command, 300)
+
     def test_a_key_is_known_by_its_look_and_a_password_in_an_address(self):
         made_up = "hunter2" * 3
         for command in ("run gh" + "p_%s x", "run s" + "k-%s x", "run s" + "k_live_%s x", "cat <<EOF\\012s" + "k-%s\\012EOF\\012 x", "psql postgres://me:%s@host/x", "psql postgres://me:p@%s@host/x"):
