@@ -100,6 +100,30 @@ def test_again_writes_nothing(home):
     assert "was not installed" in home("--uninstall") and home.settings.stat().st_ino == stamp.st_ino
 
 
+def test_check_looks_for_the_program_where_the_entry_points(home, tmp_path):
+    """Installed with --deploy-dir and then deleted: --check spoke only of another place, and python blocks every matching call."""
+    there = tmp_path / "a folder" / "save_a_copy.py"
+    there.parent.mkdir()
+    def entry(command):
+        home("--uninstall")
+        home.put({"hooks": {"PreToolUse": [{"matcher": "^Bash$", "hooks": [{"type": "command", "command": command}]}]}})
+        return home("--check")
+    for command in ("python3 /missing/custom/save_a_copy.py", "python3 '%s'" % there, 'python3 "$HOME/nowhere/save_a_copy.py"'):
+        assert entry(command).startswith("STALE") and "the program is missing" in home.out, command
+    there.write_text("print()")
+    assert entry("python3 '%s'" % there).startswith("STALE") and "somewhere else" in home.out and "missing" not in home.out
+
+
+def test_a_link_where_the_program_belongs_becomes_a_file_of_its_own(home, tmp_path):
+    theirs = tmp_path / "checkout.py"
+    theirs.write_text("# somebody's checkout")
+    home.program.parent.mkdir(parents=True)
+    home.program.symlink_to(theirs)
+    assert home() and home.rc == 0
+    assert not home.program.is_symlink() and theirs.read_text() == "# somebody's checkout"
+    assert home("--check").startswith("CURRENT")
+
+
 def test_check_tells_what_is_stale(home):
     home()
     home.program.write_text("# older\n")

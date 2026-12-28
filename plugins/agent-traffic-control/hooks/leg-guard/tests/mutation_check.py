@@ -92,6 +92,8 @@ MUTATIONS = [
 ]
 
 INSTALLER_MUTATIONS = [
+    ("installing writes through a link into somebody's checkout",
+     "    replace(dest, SCRIPT.read_bytes(), 0o644, follow=False)", "    replace(dest, SCRIPT.read_bytes(), 0o644)"),
     ("uninstalling takes somebody else's hook in a shared group",
      "        if inner:\n            kept.append(dict(g, hooks=inner))",
      "        if False:\n            kept.append(dict(g, hooks=inner))"),

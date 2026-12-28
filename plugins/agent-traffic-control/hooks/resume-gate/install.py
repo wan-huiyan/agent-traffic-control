@@ -358,9 +358,10 @@ def read(path):
     return settings, text
 
 
-def replace(path, data, mode=None):
-    """Write the whole file or nothing. A link stays a link, the permissions stay."""
-    path = pathlib.Path(os.path.realpath(path))
+def replace(path, data, mode=None, follow=True):
+    """Write the whole file or nothing. A settings file that is a link stays one, and the permissions stay.
+    The hook's own program takes follow=False: it must not live, or change, in the checkout a link leads to."""
+    path = pathlib.Path(os.path.realpath(path)) if follow else path
     path.parent.mkdir(parents=True, exist_ok=True)
     if mode is None:
         mode = path.stat().st_mode & 0o777 if path.exists() else 0o600
@@ -428,8 +429,14 @@ def check(settings, script):
             wrong.append("%s: it stands under %s, where it does nothing" % (entry, event))
         elif (start or h.get("if")) and not reaches(g.get("matcher"), tool):
             wrong.append("%s: the matcher %r never lets it run" % (entry, g.get("matcher")))
-        if mode not in " ".join([str(h.get("command"))] + [str(a) for a in h.get("args") or []]).split(PROGRAM)[-1]:
-            wrong.append("%s: the program is not started with %s" % (entry, mode))
+        line = " ".join([str(h.get("command"))] + [str(a) for a in h.get("args") or []])
+        before, _, words = line.rpartition(PROGRAM)
+        if not re.match(r"""['"]?\s+(['"]?)%s\1(?![\w-])""" % mode, words):       # it reads its first word, and no other
+            if mode in words and not re.match(r"""\s*\S*python[\d.]*(?:\s+-\w+)*\s+['"]?[^\s'"]*$""", before):
+                unsure = True               # a wrapper stands in front and may pass the words on in its own way
+                notes.append("%s: cannot tell from here whether the program is started with %s" % (entry, mode))
+            else:
+                wrong.append("%s: the program is not started with %s" % (entry, mode))
         if start and h.get("if"):
             wrong.append("%s: it has an `if`, and Claude Code never runs such an entry on this event" % entry)
         if isinstance(h.get("args"), list) and shutil.which(str(h.get("command"))) is None:
