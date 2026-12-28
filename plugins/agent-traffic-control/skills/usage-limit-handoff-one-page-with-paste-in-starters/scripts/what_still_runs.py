@@ -42,10 +42,11 @@ FILTER = re.compile(r"^(\S*/)?(grep|sed|awk|sort|wc|tee|less|jq)(?=\s|$)")
 TOGETHER = 10              # seconds: what began this close to this program belongs to the same call
 STATES = {"idle", "busy", "waiting"}
 NAME = r"(?:token|secret|passw(?:or)?d|passphrase|credentials?|(?:api|access|private|secret)[-_]?key)"
-SECRET = re.compile(r"""(?ix) (?: (?:""" + NAME + r"""|[-_](?:key|pass|pwd)) \\*["']?\s*[=:]                    # NAME=value, "name": "value"
-                              | (?<![\w-])--?(?:[\w-]{0,40}""" + NAME + r"""|(?:[\w-]{0,40}-)?(?:key|pass(?:in|out)?))[\s=]
-                              | \bauthorization\\*["']?\s*: | \bbearer\s | \bsshpass\s+-p | \bmysql\w*\s(?:.*\s)?-p(?=\S)
-                              | \b(?:curl|wget)\s(?:.*\s)?(?:-u|--user)[\s=]*[^\s:]*: ) (?=.*\S)""")
+SECRETS = [re.compile("(?i)" + pattern + r"(?=.*\S)") for pattern in (
+    r"(?:" + NAME + r"|[-_](?:key|pass|pwd))\\*[\"']?\s*[=:]",                                   # NAME=value, "name": "value"
+    r"(?<![\w-])--?(?:[\w-]{0,40}" + NAME + r"|(?:[\w-]{0,40}-)?(?:key|pass(?:in|out)?))[\s=]",    # --name value
+    r"\bauthorization\\*[\"']?\s*:", r"\bbearer\s", r"\bsshpass\s+-p", r"\bmysql\w*\s(?:.*?\s)??-p(?=\S)",
+    r"\b(?:curl|wget)\s(?:.*?\s)??(?:-u|--user)[\s=]*[^\s:]*:")]
 ADDRESS = re.compile(r"(://[^\s/:@]*:)\S+@")                       # a password in an address ends at the last @
 KEY = re.compile(r"\b(?:sk[-_]|gh[a-z]_|github_pat_|glpat-|xox[a-z]-|AKIA|AIza|eyJ)[\w.-]{8,}")
 
@@ -124,9 +125,9 @@ def short(command, width):
         command = re.sub(r"\S*$", "...", command[:most])           # no half key at the end
     command = re.sub(r"\\*\\01[12]", " ", command)                # how ps on a Mac writes a new line and a tab
     command = KEY.sub("***", ADDRESS.sub(r"\1***@", command))
-    found = SECRET.search(command)
-    if found:
-        command = command[:found.end()] + "*** (the rest is hidden)"
+    ends = [found.end() for found in (secret.search(command) for secret in SECRETS) if found]
+    if ends:                                                       # where the first of them begins
+        command = command[:min(ends)] + "*** (the rest is hidden)"
     command = re.sub(r"^/\S*/(?=[^\s/]+(\s|$))", "", command)      # python3 script.py, not the whole way to python3
     command = " ".join(command.replace(str(Path.home()), "~").split())
     return command if len(command) <= width else command[: width - 3] + "..."
