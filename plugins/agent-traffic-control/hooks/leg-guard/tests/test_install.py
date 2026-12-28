@@ -228,11 +228,55 @@ def test_check_agrees_with_what_really_starts():
         said = _check_with(d, options, **changed)
         assert _really(d, command, args) == 2 and said.startswith("STALE  ") and "the program is missing" in said, (command, args, said)
     for command, args in ((py + " ~%s" % at, None), (py + ' "$HOME%s"' % at, None), (py + ' "$HOME"%s' % at, None),
-                          ("sh -c '%s ~%s'" % (py, at), None), ("sh", ["-c", "%s ~%s" % (py, at)]), (py + " $HOME" + at, None)):
+                          (py + " -B $HOME" + at, None), (py + " $HOME" + at, None)):
         d, options = _installed()
         changed = {"command": command} if args is None else {"command": command, "args": args}
         said = _check_with(d, options, **changed)
         assert _really(d, command, args) == 0 and said.startswith("CURRENT  "), (command, args, said)
+
+
+def test_check_calls_nothing_current_that_it_cannot_read():
+    """All of these said CURRENT. Most block every call, never run, or lose the refusal; two are sound."""
+    for command, args in (("sh -c 'python3 \"~%s\"'", None), ("python3 '%s' || true", None), ("python3 '%s'; exit 0", None), ("python3 '%s' | tee -a /dev/null", None),
+                          ("python3 '%s' &", None), ("timeout 5 python3 '%s'", None), ("'%s'", None), ("python3", ["'%s'"]), ("python3", ["%s now"]),
+                          ("test -f '%s' && python3 /gone/leg_guard.py", None), ("sh", ["-c", "python3 '%s'"]), ("env X=1 python3 '%s'", None), ("/usr/bin/true '%s'", None), ('python3 "$(echo \'%s\')"', None)):
+        d, options = _installed()
+        at = "/leg-guard/leg_guard.py" if "~" in command else str(d / "leg-guard" / "leg_guard.py")
+        changed = {"command": command % at if "%s" in command else command}
+        if args:
+            changed["args"] = [a % at if "%s" in a else a for a in args]
+        said = _check_with(d, options, **changed)
+        assert said.startswith("CANNOT COMPARE  ") and "cannot tell from here" in said, (changed, said)
+    d, options = _installed()
+    sound = "[ -f '/old/leg_guard.py' ] && python3 /old/leg_guard.py || python3 '%s'" % (d / "leg-guard" / "leg_guard.py")
+    said = _check_with(d, options, command=sound)
+    assert said.startswith("CANNOT COMPARE  ") and "is missing" not in said, said
+
+
+def test_check_reads_a_home_folder_with_a_blank_as_sh_does():
+    d = Path(tempfile.mkdtemp()) / "a home"
+    d.mkdir()
+    assert _run(home=str(d)).returncode == 0
+    settings, at = d / ".claude" / "settings.json", "/.claude/tools/leg-guard/leg_guard.py"
+    before = json.loads(settings.read_text())
+    for command, sound in (("python3 $HOME" + at, False), ('python3 ~"%s"' % at, False), ('python3 "$HOME%s"' % at, True), ("python3 ~" + at, True)):
+        before["hooks"]["PreToolUse"][0]["hooks"][0]["command"] = command
+        settings.write_text(json.dumps(before))
+        said = _run("--check", home=str(d)).stdout
+        assert (_really(d, command) == 0) == sound == said.startswith("CURRENT  "), (command, said)
+
+
+def test_check_knows_an_interpreter_that_is_not_there_and_a_program_it_cannot_read():
+    d, options = _installed()
+    program = d / "leg-guard" / "leg_guard.py"
+    said = _check_with(d, options, command="/usr/local/bin/python3.99 '%s'" % program)
+    assert said.startswith("STALE  ") and "there is no /usr/local/bin/python3.99" in said, said
+    d, options = _installed()
+    program = d / "leg-guard" / "leg_guard.py"
+    program.chmod(0)
+    if not os.access(str(program), os.R_OK):
+        p = _run("--check", *options)
+        assert p.returncode == 0 and p.stdout.startswith("STALE  ") and "cannot be read" in p.stdout, p.stdout + p.stderr
 
 
 def test_check_does_not_guess_a_path_it_cannot_follow():
@@ -294,7 +338,7 @@ def test_check_knows_the_hook_behind_a_wrapper():
     (d / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [{"matcher": "^Bash$", "hooks": [
         {"type": "command", "command": "/bin/sh /opt/hooks/launch.sh %s" % program, "timeout": 10}]}]}}))
     p = _run("--check", *args)
-    assert p.stdout.startswith("CURRENT  ") and "started by /bin/sh /opt/hooks/launch.sh" in p.stdout, p.stdout
+    assert p.stdout.startswith("CANNOT COMPARE  ") and "started by /bin/sh /opt/hooks/launch.sh" in p.stdout, p.stdout
 
 
 def test_check_beside_the_installed_program_does_not_compare_it_with_itself():
