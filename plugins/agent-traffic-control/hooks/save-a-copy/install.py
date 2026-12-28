@@ -43,7 +43,7 @@ import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent / "save_a_copy.py"
-MATCHER = "^Bash$"                  # anchored: a bare "Bash" also matches BashOutput
+MATCHER = "^Bash$"                  # one tool, even where a matcher is read as a pattern
 INTERPRETER = "/usr/bin/python3"    # absolute: hooks do not inherit a login PATH
 USERS = "settings-files.json"       # beside the program: which settings files use it
 TIMEOUT_S = 40                      # above the hook's own limit, or it could not say NOT SAVED
@@ -154,7 +154,9 @@ def check(settings, deployed):
     if not mine:
         return "NOT INSTALLED", ["no entry in the settings"] + ["the program is there without one: %s" % deployed] * deployed.exists()
     notes = []
-    if not deployed.exists():
+    if not any(shlex.quote(str(deployed)) in str(h.get("command", "")) for _, h in mine):
+        notes.append("the entry points somewhere else than %s. If you installed with --deploy-dir, give it here too" % deployed)
+    elif not deployed.exists():
         notes.append("the program is missing: %s" % deployed)
     elif deployed.read_bytes() != SCRIPT.read_bytes():
         notes.append("the installed program differs from this one")
@@ -187,7 +189,8 @@ def users(deployed):
 def main(argv=None):
     home = Path(os.path.expanduser("~"))
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--settings", default=str(home / ".claude" / "settings.json"))
+    ap.add_argument("--settings", default=os.path.join(
+        os.environ.get("CLAUDE_CONFIG_DIR") or str(home / ".claude"), "settings.json"))
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--uninstall", action="store_true")
     ap.add_argument("--deploy-dir", default=str(home / ".claude" / "tools" / "save-a-copy"))
@@ -203,6 +206,8 @@ def main(argv=None):
             print("  " + n)
         return 0
 
+    if path.exists() and not os.access(str(path), os.W_OK):
+        sys.exit("refusing to touch %s: it is read-only, and somebody may mean that" % path)
     if a.uninstall:
         what = remove(settings)
         if what == "removed":

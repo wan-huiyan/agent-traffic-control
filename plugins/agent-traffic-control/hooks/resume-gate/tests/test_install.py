@@ -43,9 +43,8 @@ def test_bash_handler_matches_on_tool_name_not_command():
 
 
 def test_bash_matcher_is_anchored_so_it_does_not_also_match_bashoutput():
-    """The matcher is an UNANCHORED regex (RegExp.prototype.test), so a bare
-    "Bash" also matches BashOutput and any future Bash-prefixed tool. Only
-    the exact tool name should be gated."""
+    """Plain letters are an exact name, but a matcher with any other character is an
+    UNANCHORED pattern: "Bash.*" also matches BashOutput. "^Bash$" is one tool either way."""
     import re
 
     cfg = install.build_config("/x/resume_gate.py", [])
@@ -313,7 +312,8 @@ def installer(home, *args, **kw):
     folder = kw.get("folder", home / ".claude" / "tools" / "resume-gate")
     return subprocess.run([sys.executable, "-B", str(folder / "install.py"), "--settings",
                            str(home / ".claude" / "settings.json")] + list(args),
-                          capture_output=True, text=True, timeout=60, env=dict(os.environ, HOME=str(home)))
+                          capture_output=True, text=True, timeout=60, env=dict({k: v for k, v in os.environ.items()
+                          if k != "CLAUDE_CONFIG_DIR"}, HOME=str(home)))
 
 
 def settings_of(home):
@@ -471,7 +471,7 @@ def test_check_knows_the_hook_behind_a_wrapper_and_names_what_was_taken_out(home
             "SessionStart": full["SessionStart"], "PreToolUse": ours}}), encoding="utf-8")
         run = installer(home, "--check", folder=HOOK)
         assert first_words(run) == "STALE", run.stdout
-        assert "not in the settings: Bash(git push:*)" in run.stdout and "on purpose" in run.stdout
+        assert "not in the settings as this installer writes them: Bash(git push:*)" in run.stdout and "on purpose" in run.stdout
         assert "started by" in run.stdout and "list of publishing tools" not in run.stdout, run.stdout
         assert "removed" in installer(home, "--uninstall").stdout
         assert settings_of(home) == {}
@@ -522,7 +522,7 @@ def test_quotes_around_the_path_are_no_other_way_to_start_it(home):
 def test_check_knows_entries_that_never_run_or_cannot_ask(home):
     def first(**values):
         return lambda s: s["hooks"]["PreToolUse"][0].update(values)
-    for text in ("Bash(git *)", "^BashOutput$", "Write", "("):
+    for text in ("Bash(git *)", "^BashOutput$", "Write", "(", "(?i)^bash$", r"\ABash\Z"):
         said = changed(home, first(matcher=text))
         assert said.startswith("STALE  ") and "Bash(git push:*): the matcher" in said, text
     said = changed(home, lambda s: s["hooks"]["SessionStart"][0].update(matcher="startup"))
@@ -532,8 +532,28 @@ def test_check_knows_entries_that_never_run_or_cannot_ask(home):
     for mode in ("", "session-start"):              # no mode makes the program exit 2, which blocks every call
         said = changed(home, lambda s: every(s, command=lambda h: h["command"].replace("pre-tool-use", mode)))
         assert said.startswith("STALE  ") and "is not started with pre-tool-use" in said, mode
-    said = changed(home, lambda s: every(s, **{"async": True}))
-    assert said.startswith("STALE  ") and "cannot ask" in said
+    program = str(home / ".claude" / "tools" / "resume-gate" / "resume_gate.py")
+    said = changed(home, first(command="/usr/bin/python3 pre-tool-use " + program))
+    assert said.startswith("STALE  ") and "is not started with pre-tool-use" in said
+    for key in ("async", "asyncRewake"):
+        said = changed(home, lambda s: every(s, **{key: True}))
+        assert said.startswith("STALE  ") and "cannot ask" in said, key
+    said = changed(home, lambda s: s["hooks"]["SessionStart"][0]["hooks"][0].update({"if": "Bash(git push:*)"}))
+    assert said.startswith("STALE  ") and "never runs such an entry" in said, said
+    for text in ('"~/.claude/tools/resume-gate/resume_gate.py"', "'$HOME/.claude/tools/resume-gate/resume_gate.py'"):
+        said = changed(home, lambda s: every(s, command=lambda h: h["command"].replace(program, text)))
+        assert said.startswith("STALE  ") and "the program is missing" in said, said
+    said = changed(home, lambda s: every(s, command=lambda h: h["command"].replace(program, '"$CLAUDE_PROJECT_DIR"/resume_gate.py')))
+    assert said.startswith("CANNOT COMPARE  ") and "cannot follow this path" in said, said
+
+
+def test_installing_names_what_it_replaced(home):
+    program = str(home / ".claude" / "tools" / "resume-gate" / "resume_gate.py")
+    both = "/usr/bin/true --greet; /usr/bin/python3 %s session-start" % program
+    changed(home, lambda s: s["hooks"]["SessionStart"][0]["hooks"][0].update(command=both))
+    said = installer(home).stdout
+    assert "replaced these entries" in said and both in said, said
+    assert "replaced these entries" not in installer(home).stdout
 
 
 def test_a_settings_file_that_somebody_locked_is_left_alone(home):
