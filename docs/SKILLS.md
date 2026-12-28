@@ -1,9 +1,9 @@
 # All skills
 
-All 20 skills in the `agent-traffic-control` plugin, grouped by the moment they belong to. To search by
+All 19 skills in the `agent-traffic-control` plugin, grouped by the moment they belong to. To search by
 error message or by what you see on screen, use
 [the symptom page](../plugins/agent-traffic-control/skills/find-by-symptom/SYMPTOMS.md) instead. 18 are listed for Claude and
-2 are hidden; a hidden skill is reached by opening its file.
+1 is hidden; it is reached by opening its file.
 
 Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old one went.
 
@@ -42,7 +42,6 @@ Looking for a name that is not here? [MOVED.md](MOVED.md) says where every old o
 
 | Skill | Role |
 |---|---|
-| [**owner-judges-two-versions-blind**](../plugins/agent-traffic-control/skills/owner-judges-two-versions-blind/) | Somebody will compare two versions without knowing which is which, while several sessions write to them all day. Agree the size first, lock the rules before any result, and give every session the list of what nobody may say. |
 | [**parallel-impl-agent-dies-mid-stream-verify-working-tree**](../plugins/agent-traffic-control/skills/parallel-impl-agent-dies-mid-stream-verify-working-tree/) | A subagent or workflow run stopped, or says it is done: one table for finding what it really left (edits, commits, files, a pull request, a review), and the checks before you rerun, finish or merge it. *Merged from four skills.* |
 | [**design-subagent-with-plan-schema-executes-and-deploys-live-infra**](../plugins/agent-traffic-control/skills/design-subagent-with-plan-schema-executes-and-deploys-live-infra/) | A "design/judge" subagent handed a plan schema can execute it and deploy live infrastructure — constrain it to proposing. |
 | [**prove-test-failures-pre-existing-via-clean-worktree**](../plugins/agent-traffic-control/skills/prove-test-failures-pre-existing-via-clean-worktree/) | Before panic-debugging (or waving off) test failures in files your diff never touched, prove they're pre-existing by replaying against a clean worktree. |

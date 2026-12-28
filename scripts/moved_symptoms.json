@@ -684,5 +684,12 @@
   "area": "wt",
   "symptom": "You are about to say what CLAUDE.md requires, in a worktree created days ago.",
   "first_step": "Fetch, then read it from the default branch: `git show origin/main:CLAUDE.md`."
+ },
+ {
+  "old": "owner-judges-two-versions-blind",
+  "link": "control-tower/references/blind-comparison.md",
+  "area": "wf",
+  "symptom": "Somebody is about to judge two versions blind, and several sessions already know which is which.",
+  "first_step": "Ask how many items they want to judge, then write the rules and the list of what nobody may say."
  }
 ]

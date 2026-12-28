@@ -3,8 +3,8 @@ name: control-tower
 listing_tier: short
 description: Use when a session is told it is the coordinator of a pull request queue, a shared test machine, a shared laptop and peer agent sessions. Covers batching, duplicate test jobs, the census when a batch is built, turn-taking.
 author: Claude Code
-version: 1.17.1
-date: 2026-12-26
+version: 1.18.0
+date: 2026-12-28
 ---
 # Control tower: running the queue as the coordinator
 
@@ -66,6 +66,8 @@ Read the file before that kind of work. [references/lessons.md](references/lesso
 | start, stop or watch anything on a shared laptop | 9, 10, 11, 12, 16, 20, 27, 28, 29, 35, 47, 63, 74, 77, 80 | [laptop.md](references/laptop.md) |
 | answer the owner, or report to them | 57, 58, 59, 60, 61, 64, 78, 81 | [owner-goals.md](references/owner-goals.md) |
 | start or brief an agent, relay its report, or ask the owner | 13, 14, 15, 17, 22, 31, 33, 36, 37, 48, 50, 51, 52, 53, 54, 55, 56, 66, 73 | [agents.md](references/agents.md) |
+
+Before somebody judges two versions without knowing which is which, read [blind-comparison.md](references/blind-comparison.md): your status messages are what gives it away.
 
 What went wrong each time is in [pitfalls.md](references/pitfalls.md).
 
