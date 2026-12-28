@@ -124,7 +124,7 @@ git merge-base --is-ancestor "$head" <batch head> \
   || echo "left open: #<member>"
 ```
 
-If it says "left open", find out which check failed and say why: that work may not have landed. The last check merges the member into main on trial, and the result must be main itself. It also fails when main has changed the same lines since, so right after the landing it says most. Later, compare the files as below.
+If it says "left open", find out which check failed and say why: that work may not have landed. The last check merges the member into main on trial, and after a squash merge the result must be main itself. It also fails when main has changed the same lines since, or lines next to them, so right after the landing it says most. Later, compare the files as below.
 
 **When the batch branch is gone, or somebody else built it,** compare content. The batch's subject lists what was put in when it was built, and a member that kept committing afterwards is still named. "All its commits are older than the merge" proves nothing, and after a squash neither does a failed ancestry test. In one case a named member still had 261 added and 257 removed lines that never landed.
 
