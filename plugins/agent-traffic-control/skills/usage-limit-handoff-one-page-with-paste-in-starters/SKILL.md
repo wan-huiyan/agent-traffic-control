@@ -3,8 +3,8 @@ name: usage-limit-handoff-one-page-with-paste-in-starters
 listing_tier: short
 description: |
   A usage limit is near, or another account or a fresh session must take over several live workstreams: write one handover page with a paste-in starter for each.
-version: 1.3.0
-date: 2026-12-26
+version: 1.4.0
+date: 2026-12-28
 author: wan-huiyan
 symptom_area: claim
 symptom: "A usage-limit warning while several workstreams are live."
@@ -55,7 +55,8 @@ them. Handovers went wrong the same few ways, repeatedly:
      files to read first. The user pastes it; they do not explain anything.
 4. **A "live right now" section**: every background loop (what it runs, its log, how to stop it
    safely), every hold or grant on a shared host and when it ends, every uncommitted edit on disk
-   (path and owner), every scheduled check.
+   (path and owner), every scheduled check. **Of every session, not only yours:** let the program
+   under "The last round" print them, don't recall them.
 5. **A "changed under you" section**: tool quirks, credentials or settings that differ for the new
    account, and the one command that proves each works.
 6. **Last line: what to do first.** Usually "read this page to the bottom, then check the live
@@ -70,6 +71,30 @@ them. Handovers went wrong the same few ways, repeatedly:
 - **Change the owner on every open item.** After one handover that had been accepted in writing, 15 goals still named a session that had stopped, and several drafts belonged to no goal. Read the list back and look for names of anyone who has gone.
 - **Carry refusals and open questions as they are.** If a guard refused a step, write "refused, needs the user's yes", not "still to do". Passing it on as an ordinary task routes around the guard.
 - **If someone else will check the successor, write them a separate page**: read only, what "finished" means for each item, how to prove each claim, what was not approved. The work handover does not answer those questions.
+
+### The last round, right before the switch
+
+The page is at its oldest when the user says "I'm switching": helpers handed back after you wrote it. Do this round then, even if the page was finished an hour ago.
+
+1. **What still runs, in all sessions.** It reads only and takes a second. If the path below still shows a variable, put this file's folder there:
+
+   ```bash
+   python3 "${CLAUDE_SKILL_DIR}/scripts/what_still_runs.py"
+   ```
+
+   A session that says "finished" has only finished its turn; its tests, watchers and queue keepers go on. One coordinator had looked at its own programs and at the two sessions the user pointed to. Six more sessions had something running, among them the one that gave out turns on the shared laptop.
+   **EARLY means: you have to look.** Whatever began in a session's first 90 seconds is a tool server or work, and the program can't tell them apart. On one computer all seven were work. What looks like a password is printed as `***`; read the lines all the same before they go on a page.
+   **It can't see a program that has left its session** (`nohup`, `tmux`, a service): add `--also WORD` with a word from its command.
+   **It can't see reminders set inside a session** (scheduled prompts). They end with the session, and nobody misses them until the hour has passed. Have each session list its own with the time and the full text; on that day there were seven, one due within 90 minutes.
+2. **One row for each line it prints:** what it is, what is saved so far, what is lost if it stops, the command that starts it again. Sort by what must start first; whatever hands out turns or places comes before the jobs that wait for it.
+3. **Finish or stop, said for each.** Let short jobs end and put their results on the page. A long one whose results are saved as they come needn't hold up the switch. The user sees a list of sessions with marks: go through that list with them.
+4. **Notes older than the work.** Compare the time of each stream's note with its last turn, and ask only the older ones to renew it.
+5. **What is only on this computer:** commits that are on no remote, in every worktree used since the last switch. Name folder and commit, and mark the private ones "never push".
+6. **A landing in the middle gets its own page,** every command with its real numbers, and which open drafts it already contains.
+7. **Answers half given** on pages stored under the old account: read whether one was begun.
+8. **Then say what you looked at,** not "all clear", and what you couldn't see.
+
+Try each check on a case you know before you believe it. One reported every helper as broken off, because the record of a finished helper ends with its receipt and not with its answer.
 
 ### Rehearse it before you call it ready
 
