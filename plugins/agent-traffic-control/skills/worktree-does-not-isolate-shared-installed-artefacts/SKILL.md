@@ -4,8 +4,8 @@ listing_tier: name-led
 description: |
   A test or build result in a worktree contradicts one you trust, or shows code you reverted.
 author: Claude Code
-version: 1.2.0
-date: 2026-12-26
+version: 1.3.0
+date: 2026-12-28
 symptom_area: wt
 symptom: "A test result contradicts one you trust, or shows values from a build you reverted."
 first_step: "Compare file contents; caches, simulators and venvs are shared by all worktrees."
@@ -13,61 +13,21 @@ first_step: "Compare file contents; caches, simulators and venvs are shared by a
 
 # A worktree does not isolate anything installed outside it
 
-## When to reach for this
+A git worktree gives you your own source files and nothing else. Whatever is installed or cached under another key is shared by every worktree on the machine, so a test in one worktree can run another one's build. Nothing in the output says so. There is no error, only a complete and confident answer about the wrong code.
 
-A git worktree isolates the SOURCE TREE and nothing else. Anything installed or cached under a key that is not the worktree path — a simulator keyed by bundle id, DerivedData keyed by project path, a plugin cache keyed by version string, a venv keyed by package name — is shared by every worktree on the machine, so a build/test/run in one worktree can silently exercise ANOTHER worktree's artefact. Use when: (1) a test result contradicts one you already trust, or reports values from a build you reverted; (2) suites you never touched fail, or a "clean worktree" baseline disagrees with a full run; (3) two runs that should differ produce identical output, or a fix appears to have no effect; (4) several sessions/worktrees build the same app on one machine. Fix: check PROVENANCE (bytes and compiled-in source paths), not version labels; uninstall/pin the shared artefact rather than trusting a rebuild; and verify a staleness fix the way you verified the staleness.
-
-## Problem
-
-Worktrees make source isolation cheap, which makes it easy to believe the whole
-build is isolated. It is not. The worktree is one input; every other input is
-keyed by something else and is therefore **shared by every worktree on the
-machine**:
-
-| keyed by | shared artefact |
+| kept under | shared by all worktrees |
 |---|---|
-| package name | venv / editable install (see [Also covers](#also-covers)) |
-| bundle id | an installed app on a simulator/emulator/device |
-| project path *or* a hash of it | build caches (Xcode DerivedData, gradle, cargo target dirs) |
-| version string | a plugin/tool cache directory |
-| port | a dev server another worktree started |
+| package name | a Python environment, an editable install (see [Also covers](#also-covers)) |
+| bundle id | the installed app on a simulator, emulator or device: one app per id, the last install wins |
+| project path, or a hash of it | build caches (Xcode DerivedData, gradle, cargo target folders) |
+| version string | a plugin or tool cache folder: the same version published again leaves old content behind the right label |
+| port | a dev server that another worktree started |
 
-So a run in worktree A can exercise worktree B's artefact, and **nothing in the
-output says so**. There is no crash and no blank — just a confident, complete,
-internally consistent answer about the wrong code.
+**Suspect it when** a result contradicts one you trust, or shows the values of a build you reverted; when suites that your change never touched fail, or fail differently in two runs; when two runs that should differ agree, or a fix has no effect; or when a "clean worktree" baseline disagrees with the full run, because the baseline shares all of this too. If only your own suites fail, suspect your change first.
 
-## Context / Trigger Conditions
+## See what really ran
 
-- Several sessions or worktrees on one machine building the same app.
-- A test result **contradicts one you already trust** — especially if it reports
-  values matching a build you reverted earlier.
-- Suites your diff never touched fail, or fail *differently* between two runs.
-- A "clean worktree" baseline disagrees with a full run. **The baseline is not
-  automatically clean** — it shares every artefact in the table above.
-- A fix appears to have no effect, or a reverted bug still appears.
-
-## Why it happens
-
-Each of these caches is keyed on identity the worktree does not participate in.
-A simulator holds **one app per bundle id**, so whichever worktree installed
-last wins and the next `xcodebuild test` may reuse it. A tool cache directory
-named for a version is refreshed on the *version*, so republishing the same
-version leaves stale content behind a correct-looking label.
-
-**The three worst properties, in order:**
-
-1. **The failure is confident.** It produces detailed, plausible, wrong results
-   rather than an error.
-2. **Detection by counting does not work** where the artefact is an install
-   rather than a bundle — the cases *do* run.
-3. **The remedy is where the bug gets created.** Copying, syncing and caching
-   are exactly what you reach for to fix staleness, so a sync can reintroduce
-   it — including into the directory you were repairing.
-
-## Solution
-
-**1. Check provenance, not labels.** A version number, a directory name and a
-filename are labels; a label matching is not evidence the contents match.
+**Compare contents, not labels.** A version number, a folder name and a file name are only labels.
 
 ```bash
 # bytes, not names
@@ -75,31 +35,26 @@ md5 -q "$BUILT/App" ; md5 -q "$INSTALLED/App"
 diff -q <(git show HEAD:path/to/file) cache/path/to/file
 ```
 
-Best of all, use identity the toolchain compiled in. Test frameworks print the
-**source path recorded at compile time**; if it names another worktree, the run
-is void:
+The best proof is the source path that the toolchain compiled in, which test frameworks print. If it names another worktree, the run is void:
 
 ```bash
 grep -oE "/[^:]*/Tests/[^:]+\.(swift|py|ts)" run.log | sed 's|/Tests/.*||' | sort -u
 ```
 
-No output means the log holds no such path, not that the run is clean.
+No output means that the log holds no such path, not that the run is clean.
 
-**2. Prevent rather than detect**, where the artefact is an install:
+**Count the tests as well.** `xcodebuild test` can print `** TEST SUCCEEDED **` after it ran **zero** tests: an `-only-testing:` filter that names a method the built bundle does not have matches nothing, and that is no error. With an app that is installed wrongly, counting does not help, because the tests do run.
 
-```bash
-# before every run
-xcrun simctl uninstall "$UDID" com.example.app
-```
+**When two results contradict each other, stop reasoning and look.** Install the build somewhere fresh and look at it. That takes minutes and ends the argument.
 
-This deletes the app and its data, so use a simulator that only your session uses.
+## Keep them apart
 
-**3. Pin the shared cache to this worktree** where the tool allows it
-(`-derivedDataPath`, `PYTHONPATH`, `CARGO_TARGET_DIR`, `GRADLE_USER_HOME`).
+- **Remove the installed app before every run:** `xcrun simctl uninstall "$UDID" com.example.app`. This deletes the app and its data, so use a simulator that only your session uses. A `clean` and a `simctl erase` were seen not to be enough.
+- **Pin the shared cache to this worktree** where the tool allows it (`-derivedDataPath`, `PYTHONPATH`, `CARGO_TARGET_DIR`, `GRADLE_USER_HOME`).
+- **Use your project's own test wrapper, most of all in a hurry.** The one polluted run of a long day had gone around the wrapper that uninstalls the app.
+- **Mend a stale copy with care.** Copying and syncing is how the fault is made in the first place: one session, mending a cache folder named `1.14.1`, copied the content of 1.14.2 into it. Check the mend the way you found the fault: print on one line what each copy says it is and what it holds. Then run again and see the contradicting result change.
 
-**4. When two results contradict each other, stop reasoning and look.** Install
-the built artefact somewhere fresh and observe it directly. This is minutes and
-it terminates the argument.
+See also `prove-test-failures-pre-existing-via-clean-worktree`, whose baseline this can spoil. The machine itself is shared too: [`leg-guard`](../../hooks/leg-guard/) refuses to start a second heavy test run while another session's is going.
 
 ## Tests that rewrite real project files
 
@@ -108,58 +63,6 @@ time, with nothing else reading or writing the same files: in one checkout, anot
 read the half-changed file or save its own copy over it, and a test that is stopped partway never puts it
 back. Afterwards compare the file, byte for byte, with what it was before. If it differs, report that and
 do not quietly restore it, because the difference may be somebody's work or the sign of a broken test.
-
-## Verification
-
-- The provenance check prints a path, and it is **only this worktree**.
-- Re-run after the fix and confirm the contradicting result flips.
-- **Verify a staleness fix the way you verified the staleness** — print what
-  each artefact *declares* against what it *contains*, on one line, before
-  saying it is fixed.
-
-## Example
-
-One machine, ten worktrees, one iOS app, 2026-08-05. The same shape three times:
-
-1. **Stale test bundle.** `xcodebuild test` printed `** TEST SUCCEEDED **`
-   having executed **zero** cases — an `-only-testing:` filter naming a method
-   the built bundle predated matches nothing, and matching nothing is not an
-   error.
-2. **Stale install.** A simulator kept serving an app `xcodebuild` believed it
-   had replaced, through a `clean` and a `simctl erase`: seven failing suites
-   plus a layout guard reporting the **exact values of a build reverted an hour
-   earlier**. The same build, installed by hand on a second simulator and
-   photographed, was correct. Then a *clean-worktree baseline* ran test bundles
-   built by two **other** worktrees and was silently void — caught only because
-   the failure messages carried their compiled-in source paths.
-3. **Stale tool cache — self-inflicted.** A cache directory named `1.14.1` held
-   content 44 lines short of the published 1.14.1, so a skill step written the
-   day before was not running. **While syncing it, the session copied 1.14.2's
-   content into the `1.14.1` directory** — recreating "same version string,
-   different content", the defect it had just spent twenty minutes diagnosing.
-
-The run that got polluted was the one that bypassed the wrapper doing the
-uninstall. Use your own tooling, especially when you are in a hurry.
-
-## Notes
-
-- Scope check before blaming the shared artefact: if only *your* suites fail,
-  suspect your change first. This pattern's signature is failures in areas the
-  diff never touched, or two runs that should differ agreeing.
-- `simctl erase` does **not** guarantee a fresh install on the next run; it was
-  observed not to.
-
-## References
-
-- `prove-test-failures-pre-existing-via-clean-worktree` — the right method for
-  "mine or pre-existing?", and the one whose baseline this pattern can void.
-- `dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit`, `superpowers:using-git-worktrees`.
-- [`leg-guard`](../../hooks/leg-guard/) — **the machine is the shared artefact this
-  skill is about, and the one nothing isolates.** A worktree gives you a private
-  source tree and no private CPU, RAM or disk, so two sessions' test runs collide
-  however cleanly their trees are separated. This hook refuses to start a second
-  heavy local leg while a peer's is running, which is the only isolation available
-  for that particular shared artefact.
 
 ## Also covers
 
