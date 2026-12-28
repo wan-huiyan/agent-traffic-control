@@ -16,19 +16,22 @@ You own some or all of: the queue of open pull requests and the order they land 
 python3 "${CLAUDE_SKILL_DIR}/scripts/wake_check.py" --since <the time its last run printed> --production-cmd '<a command that prints the live commit>'
 ```
 
-If the path above still shows a variable, put this file's folder there. The program takes under a minute and only reads. Run it in the repository's folder, or add `--repo owner/name`. Each line says OK, ACT or UNKNOWN and what it read. Exit 3 means something to do, 4 means something unread, 0 means that every check it ran is OK. Write down the `--since` value it ends with, because it stores nothing. It repeats the old value when the list of runs did not reach back far enough, and the line then names the command that reads the rest. On a busy repository it can still miss a run that took over 6 hours, or an old one started again. `--help` lists the limits you can change, and `--by-design NAME` for a check that is red on purpose.
+If the path above still shows a variable, put this file's folder there. The program takes under a minute and only reads. Run it in the repository's folder, or add `--repo owner/name`. Each line says OK, ACT or UNKNOWN and what it read. Exit 3 means something to do, 4 means something unread, 0 means that every check it ran is OK. Write down the `--since` value it ends with, because it stores nothing. It repeats the old value when the list of runs did not reach back far enough, and the line then names the command that reads the rest. On a busy repository it can still miss a run that took over 6 hours, or an old one started again. `--help` lists the limits you can change, and `--by-design NAME` for a check that is red, or a hook that differs, on purpose.
 
 A program goes first because more words did not help: over three days with about 25 sessions, 12 failures repeated, and for 11 of them a rule existed and had been loaded.
 
 | ACT on | Do this now |
 |---|---|
-| open pull requests | Build a batch now, not one step on one pull request ([lesson 1](references/test-machine.md#lesson-1), [7](references/landing.md#lesson-7)), and close each landed batch's members whose head is inside the batch ([34](references/landing.md#lesson-34)). |
+| open pull requests | Build a batch now, not one step on one pull request ([lesson 1](references/test-machine.md#lesson-1), [7](references/landing.md#lesson-7)). |
+| landed but still open | The last commit of each is inside the merged one that the line names. Do the three checks of [lesson 34](references/landing.md#lesson-34), then close it. |
 | opened against closed | The queue grows however hard you work: tell the owner both numbers, and batch ([1](references/test-machine.md#lesson-1)). |
 | conflicts and behind | A conflict starts no new CI run: have the resolution pushed ([70](references/ci.md#lesson-70)) or put it in a batch ([45](references/batches.md#lesson-45)). Several behind: stop merging, land one at a time ([69](references/ci.md#lesson-69)). |
 | armed auto-merge | If the red check is required, it will never land and nobody is told; if not, it may land red. Make it a draft, then have it fixed ([39](references/landing.md#lesson-39)). |
 | GitHub Actions runs | Read each red run's log before you name a cause, red first ([44](references/test-machine.md#lesson-44), [63](references/laptop.md#lesson-63)). |
 | this plugin's version | You are reading old rules: update and reload ([62](references/installed-copy.md#lesson-62)). |
 | production | Merged is not live. The refused or skipped deploy is the next step ([65](references/landing.md#lesson-65)). |
+| installed hooks | STALE: run that hook's `install.py --check`. It is older, or somebody changed it here on purpose, so compare before you replace it; installing one is the owner's decision. Different on purpose: `--by-design <hook>`. |
+| claims | Ask the owner before you clear one: `claim.py release <n> --force`. "Not seen on this computer" is no proof that the session is gone ([gh-issue-claim-coordination](../gh-issue-claim-coordination/SKILL.md)). |
 | free disk, free memory | Start nothing heavy. Free only what can be rebuilt and is proven idle ([47](references/laptop.md#lesson-47), [74](references/laptop.md#lesson-74)). |
 
 **UNKNOWN is not OK.** Read that thing another way, or say that it is unread.
