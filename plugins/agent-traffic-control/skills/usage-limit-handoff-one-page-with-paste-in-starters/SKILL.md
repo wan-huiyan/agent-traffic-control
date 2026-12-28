@@ -83,6 +83,7 @@ The page is at its oldest when the user says "I'm switching": helpers handed bac
    ```
 
    A session that says "finished" has only finished its turn; its tests, watchers and queue keepers go on. One coordinator had looked at its own programs and at the two sessions the user pointed to. Six more sessions had something running, among them the one that gave out turns on the shared laptop.
+   **It can't see reminders set inside a session** (scheduled prompts). They end with the session, and nobody misses them until the hour has passed. Have each session list its own with the time and the full text; on that day there were seven, one due within 90 minutes.
 2. **One row for each line it prints:** what it is, what is saved so far, what is lost if it stops, the command that starts it again. Sort by what must start first; whatever hands out turns or places comes before the jobs that wait for it.
 3. **Finish or stop, said for each.** Let short jobs end and put their results on the page. A long one whose results are saved as they come needn't hold up the switch. The user sees a list of sessions with marks: go through that list with them.
 4. **Notes older than the work.** Compare the time of each stream's note with its last turn, and ask only the older ones to renew it.

@@ -13,7 +13,8 @@ One line for each program a session started, with how long it has run:
   UNKNOWN  something could not be read, so nothing is known about it
 
 Programs that began together with the session (its tool servers) are only counted. It can't see other computers,
-other users, cloud jobs, timers of the system, or a program that has left its session; use --also for the last.
+other users, cloud jobs, timers of the system, reminders set inside a session, or a program that has left its
+session; use --also for the last.
 
 Exit status: 0 nothing runs, 3 something runs, 4 something could not be read, 2 a wrong call.
 """
@@ -131,7 +132,7 @@ def report(table, running, unread, also, own, width, out):
         print(f"UNKNOWN  {one}", file=out)
     alive = sum(pid in table for pid in running)
     print(f"{alive} sessions running, {runs} lines above, {len(unread)} unknown. Not looked at: other computers, cloud "
-          "jobs, system timers" + ("" if also else ", programs without a session (--also WORD)") + ".", file=out)
+          "jobs, system timers, reminders inside a session" + ("" if also else ", programs without a session (--also WORD)") + ".", file=out)
     if not alive:
         print("UNKNOWN  no running session found, though this may be one: nothing is proved.", file=out)
         return 4
