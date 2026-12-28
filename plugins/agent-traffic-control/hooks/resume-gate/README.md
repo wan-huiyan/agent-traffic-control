@@ -176,7 +176,7 @@ nothing and starts with one of these:
 | `CURRENT` | the program is the one in this folder, and every entry is there and can run. A `WARNING` line below it says when all hooks are switched off |
 | `STALE` | something differs, and the lines below say what: an older version, a change made on this machine, entries taken out, an entry that can never run, a program that is missing. Compare before you replace anything |
 | `NOT INSTALLED` | no entry in the settings file |
-| `CANNOT COMPARE` | you ran the installed copy, so there is nothing to compare it with; or an entry names the program by a path that can't be followed from here (after a `cd`, or behind a variable that only Claude Code sets): look yourself whether it is there |
+| `CANNOT COMPARE` | you ran the installed copy, so there is nothing to compare it with; or an entry names the program by a path that can't be followed from here (after a `cd`, or behind a variable that only Claude Code sets): look yourself whether it is there; or an entry does more than start Python with the program (a wrapper, `\|\| true`, a second command), so nobody can tell from here whether it works |
 
 It also knows the hook when a wrapper script or another interpreter starts it, and it looks at one settings
 file only: the one in `CLAUDE_CONFIG_DIR` if that is set, else `~/.claude/settings.json`. Name another with
