@@ -22,7 +22,7 @@ Check it before you send two or more agents that will commit, check out, rebase 
 
 ## Before you send them
 
-1. **Read the call back, not the prompt.** `isolation: "worktree"` stands in every call whose agent will write. A new worktree holds only committed work, so commit first what the agents need to see. Keep the sentence in the prompt as well: it tells the agent what to assume.
+1. **Read the call back, not the prompt.** `isolation: "worktree"` stands in every call whose agent will write. The new worktree starts from the remote's default branch, usually `origin/main`, not from your branch. If the agents need work of yours that is not on main yet, commit it, and put the commit id in the prompt with the order to check it out first (`git switch --no-track -c <branch-for-agent-n> <sha>`). Or set `worktree.baseRef` to `"head"` in the settings, which starts from your last commit. Keep the sentence in the prompt as well: it tells the agent what to assume.
 2. **No such parameter? Make the worktree yourself** and pass its absolute path:
 
    ```bash

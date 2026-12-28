@@ -15,7 +15,7 @@ first_step: "Run `git status --short`; an agent's `git checkout` or `git restore
 
 You send an agent with a shell to review work in a worktree that holds uncommitted edits. To compare a file with the last commit, it runs `git checkout <path>`, `git restore <path>` or `git stash`. Your edit is gone, without any error. The agent then reads the file and reports the edit as "missing", "not persisted" or a blocker, and other agents that read the same file say so too: in one review two of four failed the work for this alone.
 
-**Signs:** `git status --short` no longer lists a file that you edited. The harness says that the file "was modified, either by the user or by a linter". Or tests that need the edit passed before you sent the agents, which proves that it was there. `git reflog` shows nothing, because no branch changed.
+**Signs:** `git status --short` no longer lists a file that you edited. The harness says that the file "was modified, either by the user or by a linter". Or tests that need the edit passed before you sent the agents, which proves that it was there. `git reflog` shows no change of branch. A line `reset: moving to HEAD` that you did not cause can be an agent's `git stash`: look in `git stash list`.
 
 ## Get it back
 
@@ -47,7 +47,7 @@ names but does not copy; ignored files such as `.env`, which it asks about but n
 
 ## You do it yourself: `git checkout` after a mutation test
 
-To prove that a test can fail, you break a guard in a source file, run the test, and put the file back with `git checkout -- <file>`. That restores the **last commit**, not the file as it was before you broke it. Every uncommitted edit in it is lost, and the tests go red again as if by a new bug. It works as long as the file has no uncommitted edits, so "it worked the last three times" proves nothing.
+To prove that a test can fail, you break a guard in a source file, run the test, and put the file back with `git checkout -- <file>`. That restores the version you **last staged, or else the last commit**, not the file as it was before you broke it. Every edit that you had not staged is lost, and the tests go red again as if by a new bug. It works as long as the file has no such edits, so "it worked the last three times" proves nothing. If tests that passed a moment ago fail now, look for your edit in the file first, and get it back as above.
 
 - **Copy the file** (simplest). This puts back the exact bytes, whatever the test returns:
   ```bash

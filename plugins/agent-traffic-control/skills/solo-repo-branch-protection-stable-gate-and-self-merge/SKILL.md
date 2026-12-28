@@ -95,7 +95,8 @@ If the push succeeds, protection is off and `main` has one extra commit that cha
 
 ## Notes
 
-- **When CI itself is broken and you must get past the gate,** switch off as little as possible: `gh api -X DELETE repos/<owner>/<repo>/branches/main/protection/enforce_admins` gives you back your administrator's bypass and leaves the rest. Switch it on again as soon as CI works, with `-X POST` on the same address. Deleting the whole protection opens `main` to any push until you run the PUT again.
+- **When CI itself is broken and you must get past the gate,** switch off as little as possible: `gh api -X DELETE repos/<owner>/<repo>/branches/main/protection/enforce_admins` gives you back your administrator's bypass and leaves the rest. Switch it on again as soon as CI works, with `-X POST` on the same address. Deleting the whole protection opens `main` to any push until you run the PUT again. Neither switches off a ruleset.
+- **For several repositories,** first confirm that each one has its own `test-gate` check; without it nothing can merge there.
 - `strict: true` means that a branch must be up to date with main before it merges. If it is behind, `gh pr update-branch <num>` merges main in without a force push.
 
 ## Related skills in this toolkit
