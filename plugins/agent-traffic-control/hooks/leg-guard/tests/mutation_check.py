@@ -96,7 +96,8 @@ INSTALLER_MUTATIONS = [
      "        if inner:\n            kept.append(dict(g, hooks=inner))",
      "        if False:\n            kept.append(dict(g, hooks=inner))"),
     ("a program that another settings file uses is deleted",
-     'and what == "removed" and not still:', 'and what == "removed":'),
+     '        if deployed.exists():               # nobody can list every settings file that may point at it\n',
+     '        if deployed.exists():\n            deployed.unlink()\n'),
     ("a program changed on this machine is lost",
      "        replace(kept, dest.read_bytes())", "        pass"),
     ("a program that differs is called CURRENT",
@@ -110,6 +111,18 @@ INSTALLER_MUTATIONS = [
      'str(env.get("LEG_GUARD_SUITES", "") if isinstance(env, dict) else "")', '""'),
     ("it does not say that it guards nothing here",
      "    if not any((folder / n).is_dir() for n in names):", "    if False:"),
+    ('check: $HOME in a path is taken for a missing program',
+     '            return os.path.expandvars(os.path.expanduser(word))', '            return os.path.expanduser(word)'),
+    ('check: a program named in `args` is not seen',
+     'if isinstance(args, list) else []', 'if False else []'),
+    ('install: a settings file that somebody locked is written',
+     '    if path.exists() and not os.access(str(path), os.W_OK):', '    if False:'),
+    ('install: the way back names the wrong settings file',
+     'if a.settings != ap.get_default("settings") else "")', 'if False else "")'),
+    ('check: an entry that can never run passes',
+     '        if not reaches(g.get("matcher"), "Bash"):', '        if False:'),
+    ('check: an entry that nobody waits for passes',
+     '        if h.get("type") != "command" or h.get("async"):', '        if False:'),
 ]
 
 

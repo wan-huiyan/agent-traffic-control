@@ -84,8 +84,9 @@ Remove it with `install.py --uninstall`. More: [leg-guard](plugins/agent-traffic
 
 ## Hook 2: `resume-gate`, no push on unreviewed agent work
 
-**Stops:** after an interrupted session is resumed, a push, merge or deploy while subagent work from
-before the interruption was never checked. It asks for your approval; it does not refuse outright.
+**Stops:** after an interrupted session is resumed, a `git push`, or a tool on its publishing list, while
+subagent work from before the interruption was never checked. It asks for your approval; it does not
+refuse outright. A merge (`gh pr merge`) does not ask.
 
 ```
 This session is resuming after an interruption. The following subagent work was produced but never
@@ -101,8 +102,8 @@ reason: This session resumed after an interruption and has unreviewed subagent w
 (Claude Code stops and waits for a person to approve the push)
 ```
 
-**Install.** It edits your global `~/.claude/settings.json` (keeping a backup), and it must be run from a
-folder that will not disappear, so copy it first:
+**Install.** It edits your global `~/.claude/settings.json`; `install.py --uninstall` takes out only its own
+entries. It must be run from a folder that will not disappear, so copy it first:
 
 ```bash
 git clone --depth 1 https://github.com/wan-huiyan/agent-traffic-control.git /tmp/agent-traffic-control
