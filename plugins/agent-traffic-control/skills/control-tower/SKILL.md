@@ -30,7 +30,7 @@ A program goes first because more words did not help: over three days with about
 | GitHub Actions runs | Read each red run's log before you name a cause, red first ([44](references/test-machine.md#lesson-44), [63](references/laptop.md#lesson-63)). |
 | this plugin's version | You are reading old rules: update and reload ([62](references/installed-copy.md#lesson-62)). |
 | production | Merged is not live. The refused or skipped deploy is the next step ([65](references/landing.md#lesson-65)). |
-| installed hooks | Run that hook's `install.py --check`. A missing program can block every call, and `disableAllHooks` stops them all. STALE: It is older, or somebody changed it here on purpose, so compare before you replace it; installing one is the owner's decision. Different on purpose: `--by-design <hook>`. |
+| installed hooks | Run that hook's `install.py --check`. A missing program can block every call, and `disableAllHooks` stops them all. STALE: it is older, or somebody changed it here on purpose, so compare before you replace it; installing one is the owner's decision. Different on purpose: `--by-design <hook>`, which never quiets a missing program. |
 | claims | Ask the owner before you clear one: `claim.py release <n> --force`. "Not seen on this computer" is no proof that the session is gone ([gh-issue-claim-coordination](../gh-issue-claim-coordination/SKILL.md)). |
 | free disk, free memory | Start nothing heavy. Free only what can be rebuilt and is proven idle ([47](references/laptop.md#lesson-47), [74](references/laptop.md#lesson-74)). |
 
