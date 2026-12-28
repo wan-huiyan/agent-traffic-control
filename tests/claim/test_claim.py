@@ -34,8 +34,8 @@ class Claim(unittest.TestCase):
             json.dump({"state": state,
                        "assignees": [{"login": a} for a in assignees],
                        "labels": [{"name": n} for n in labels],
-                       "comments": [{"body": b, "author": {"login": "octo"}}
-                                    for b in comments]}, fh)
+                       "comments": [c if isinstance(c, dict) else {"body": c, "author": {"login": "octo"}}
+                                    for c in comments]}, fh)
 
     def state(self):
         with open(self.state_path) as fh:
@@ -72,10 +72,61 @@ class Claim(unittest.TestCase):
         self.assertEqual(len(self.state()["comments"]), 1)
 
     def test_same_session_resumes_without_a_second_comment(self):
-        self.run_claim("sess-aaaa")
+        first = self.run_claim("sess-aaaa")
+        self.assertIn("CLAIMED: issue #7", first.stdout)
         r = self.run_claim("sess-aaaa")
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertEqual(len(self.state()["comments"]), 1)
+        # would catch: two workers that share one id and both read CLAIMED
+        self.assertIn("RESUMED: issue #7 already belonged to this session (sess-aaaa), since 2026-01-31T09:00:00Z", r.stdout)
+        self.assertNotIn("CLAIMED", r.stdout)
+
+    def comment(self, kind, sid, who="mona", role="NONE"):
+        return {"body": "<!-- atc-%s: %s -->" % (kind, sid), "author": {"login": who}, "authorAssociation": role,
+                "createdAt": "2026-01-30T09:00:00Z"}
+
+    def test_a_stranger_cannot_free_a_claim_by_copying_its_id(self):
+        self.run_claim("sess-aaaa")
+        state = self.state()
+        state["comments"].append(self.comment("release", "sess-aaaa"))
+        with open(self.state_path, "w") as fh:
+            json.dump(state, fh)
+        r = self.run_claim("sess-bbbb")
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        self.assertIn("NOTE: a release for session sess-aaaa does not count: mona wrote it", r.stdout)
+        self.assertIn("NOTE", self.run_claim("sess-aaaa", "release", "7").stdout)
+
+    def test_a_stranger_cannot_block_an_issue(self):
+        for role in ("NONE", "CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR"):
+            self.write_state(comments=[self.comment("claim", "sess-zzzz", role=role)])
+            r = self.run_claim("sess-aaaa")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("NOTE: a claim for session sess-zzzz does not count", r.stdout)
+            self.assertIn("CLAIMED", r.stdout)
+
+    def test_everybody_who_can_write_holds_a_claim(self):
+        for role in ("OWNER", "MEMBER", "COLLABORATOR"):
+            self.write_state(comments=[self.comment("claim", "sess-zzzz", role=role)])
+            r = self.run_claim("sess-aaaa")
+            self.assertEqual(r.returncode, 3, "%s: %s" % (role, r.stdout))
+            self.assertNotIn("NOTE", r.stdout)
+
+    def test_your_own_comment_counts_whatever_github_calls_you(self):
+        self.run_claim("sess-aaaa", FAKE_GH_ROLE="CONTRIBUTOR")
+        r = self.run_claim("sess-bbbb", FAKE_GH_ROLE="CONTRIBUTOR")
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+
+    def test_an_old_gh_that_does_not_say_who_wrote_it_loosens_nothing(self):
+        self.assertEqual(self.run_claim("sess-aaaa", FAKE_GH_ROLE="").returncode, 0)
+        self.assertNotIn("authorAssociation", self.state()["comments"][0])
+        self.assertEqual(self.run_claim("sess-bbbb", FAKE_GH_ROLE="").returncode, 3)
+        self.assertEqual(self.run_claim("sess-aaaa", "release", "7", FAKE_GH_ROLE="").returncode, 0)
+
+    def test_a_deleted_account_is_no_crash(self):
+        self.write_state(comments=[dict(self.comment("claim", "sess-zzzz"), author=None)])
+        r = self.run_claim("sess-aaaa", FAKE_GH_ROLE="")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("a deleted account wrote it", r.stdout)
 
     def test_both_read_it_as_free_and_only_one_wins(self):
         barrier = os.path.join(self.tmp, "barrier")

@@ -1,7 +1,7 @@
 # resume-gate — a hook, not a skill
 
 Flags subagent work an interrupted Claude Code session never reviewed, and puts a human keypress in
-front of push / merge / deploy while any of it is outstanding.
+front of `git push` and of publishing tools while any of it is outstanding.
 
 This is the **trigger**. The knowledge of what to do once you have been warned lives in the
 [`recover-killed-session-from-transcript-and-worktree`](../../skills/recover-killed-session-from-transcript-and-worktree/)
@@ -77,8 +77,16 @@ machine, nearly all of which never had anything outstanding.
 
 ## What it gates
 
-Push, merge, and deploy — **not commit**. Local commits are cheap and constant; blocking them is
-pure friction. The `PreToolUse` hook fires only on:
+**What asks today: `git push`, and tools that publish.** Not commit: local commits are cheap and
+constant, and blocking them is pure friction.
+
+> ⚠️ **A merge does not ask.** The installer writes entries for the `gh` commands below too, and until
+> 21 December 2026 they asked. Since then the program looks at the command again and lets every Bash
+> command through that holds no `git push`: Claude Code had sent it unrelated commands with `$(...)` in
+> them, several an hour. That also silenced `gh pr merge`, `gh pr create`, `gh pr edit`, `gh api` and
+> `gh release create`. If you need a stop there, use branch protection.
+
+The installer writes entries for:
 
 - `git push` (including the `git push origin <branch>:main` merge fallback — it contains "push" but
   not "merge", so a naive command-name check would miss it)
@@ -86,18 +94,18 @@ pure friction. The `PreToolUse` hook fires only on:
   this command starts `git -C`, not `git push`. Not hypothetical if you work out of worktrees, and
   `resume_gate.py` itself shells out this way.
 
-  > ⚠️ **This one is unverified.** `Bash(git -C * push:*)` puts a `*` in the *middle* of the
-  > pattern, and that syntax is not confirmed against a primary source — only the trailing `:*` form
-  > is. If a mid-pattern `*` is not honoured, **this condition silently never fires**, with no error
-  > either way. The other seven are unaffected, so the exposure is bare `git -C <path> push`. The
-  > test named `test_ship_conditions_cover_git_dash_c_push` pins that the string is *emitted*; it
-  > cannot show the harness honours it.
+  > ⚠️ **Not seen working yet.** `Bash(git -C * push:*)` puts a `*` in the *middle* of the pattern.
+  > Claude Code's [permission rules](https://code.claude.com/docs/en/permissions) document that, but
+  > nobody has watched a live session take this one, and a pattern that never matches gives no error.
+  > `test_ship_conditions_cover_git_dash_c_push` pins only that the string is *emitted*.
 - `gh pr merge`, `gh pr create`
 - `gh pr edit` (covers `--add-label auto-deploy`, which triggers a deployment with no push or merge
   verb in the command at all)
 - `gh api` (covers a PR merge done via the REST API, e.g. `gh api -X PUT .../pulls/<n>/merge`)
 - `gh release create`
-- any tool in the installed publish-tool set — see `DEFAULT_PUBLISH_TOOLS` in `install.py`
+- any tool that publishes — see `OWN_PUBLISH_TOOLS` and `CONNECTOR_PUBLISH_TOOLS` in `install.py`.
+  Connectors are matched by the end of the tool's name, because the server in the middle is often a
+  random id. Tools that only read stay silent, and so do messages between sessions of the desktop app
 
 When a session has outstanding work under either signature, these calls get
 `permissionDecision: "ask"` — a human keypress, not an auto-deny the model could route around by
@@ -146,20 +154,30 @@ This writes hook entries into `~/.claude/settings.json`, your **global** Claude 
 takes effect in every project on the machine, so run it deliberately rather than as a side effect of
 something else.
 
-**Back up your settings first**, and **never install from a plugin cache, a worktree, a branch
-checkout, or `/tmp`.** Copy the two `.py` files to a stable location and install from there:
+**Never install from a plugin cache, a worktree, a branch checkout, or `/tmp`.** Copy the two `.py`
+files to a stable location and install from there:
 
 ```bash
-cp ~/.claude/settings.json ~/.claude/settings.json.pre-resume-gate.bak
 mkdir -p ~/.claude/tools/resume-gate
 cp resume_gate.py install.py ~/.claude/tools/resume-gate/
 cd ~/.claude/tools/resume-gate && python3 install.py
 ```
 
-To uninstall: `cp ~/.claude/settings.json.pre-resume-gate.bak ~/.claude/settings.json`, or remove
-every hook entry whose `command` invokes `resume_gate.py` (under both `SessionStart` and
-`PreToolUse`). There is no uninstall script — the edit is small, and writing a second tool whose
-only job is to touch the same file is not worth it.
+**To uninstall:** `python3 ~/.claude/tools/resume-gate/install.py --uninstall`. It takes out this hook's
+own entries, one by one; other hooks and everything you changed since stay. Don't copy an old settings
+file back, as this page used to say: that also throws away every setting changed after the copy.
+
+**To see what is installed:** `python3 install.py --check`, run from the plugin's own folder. It changes
+nothing and starts with one of these:
+
+| It says | It means |
+|---|---|
+| `CURRENT` | the entries and the program are the ones in this folder |
+| `STALE` | something differs, and the lines below say what: an older version, a change made on this machine, entries taken out. Compare before you replace anything |
+| `NOT INSTALLED` | no entry in the settings file |
+| `CANNOT COMPARE` | you ran the installed copy, so there is nothing to compare it with |
+
+It also knows the hook when a wrapper script or another interpreter starts it.
 
 The installer resolves the interpreter to the absolute path `/usr/bin/python3` rather than relying
 on `python3` being found on `PATH`, because **the PATH a hook runs under is not an interactive
@@ -168,10 +186,10 @@ node was not on it.
 
 `install.py` prints the publish-tool set it is about to gate before writing anything, and re-running
 it is idempotent — it replaces its own previously-written handlers rather than duplicating them.
-**Re-run it after connecting a new MCP server** that can publish client-facing output. The installer
-cannot discover the harness's live tool list, so `DEFAULT_PUBLISH_TOOLS` is a maintained list, not a
-derived one, and it gates only whatever it knew about the last time you ran it. This is a knowing
-deviation from the design, recorded as such rather than quietly.
+**After connecting a new MCP server that can publish something, look whether the end of its tool's name
+is on the list**, add it if not, and run the installer again. The installer cannot discover the harness's
+live tool list, so the list is kept by hand and gates only what it names. This is a knowing deviation
+from the design, recorded as such rather than quietly.
 
 ## Three traps a maintainer must not walk into
 
@@ -239,21 +257,20 @@ a plugin cache directory, or `/tmp`.**
 cd plugins/agent-traffic-control/hooks/resume-gate
 # or: uv run --python 3.11 --with pytest python -m pytest tests/ -q
 python3 -m pytest tests/ -q
-# 41 mutations, exit 0 = every one killed
+# 52 mutations, exit 0 = every one killed
 python3 tests/mutation_check.py
 ```
 
-126 tests, stdlib plus pytest only. One of them writes a 200 MB transcript and deletes it again.
+Stdlib plus pytest only; one test also uses `node` if it is there. Another writes a 200 MB transcript and deletes it again.
 
-`tests/test_install.py` exercises the installer's **pure functions only** — `build_config()`,
-`unstable_install_reason()` and `missing_script_reason()`, all given fake paths. Nothing in the
-suite calls `install.main()`; that would write to the real `~/.claude/settings.json` on whatever
-machine runs the tests, which is exactly the side effect the Install section says to make
-deliberately rather than as a byproduct of `pytest`.
+`tests/test_install.py` runs the installer as a program only with a throwaway home folder **and**
+`--settings`. Without them it would write to the real `~/.claude/settings.json` on whatever machine
+runs the tests, which is exactly the side effect the Install section says to make deliberately rather
+than as a byproduct of `pytest`.
 
 ### The mutation harness is committed, and that is the point
 
-`tests/mutation_check.py` holds all 41 mutations with the guard each one deletes. Run it; do not
+`tests/mutation_check.py` holds all 52 mutations with the guard each one deletes. Run it; do not
 take a score on trust.
 
 An earlier revision of this file claimed "25 mutations, 25 killed" with no list committed. An

@@ -12,6 +12,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 HOOK = HERE.parent / "leg_guard.py"
+INSTALLER = HERE.parent / "install.py"
 
 MUTATIONS = [
     ("the block never fires",
@@ -90,17 +91,56 @@ MUTATIONS = [
      "        if False:\n            continue"),
 ]
 
+INSTALLER_MUTATIONS = [
+    ("uninstalling takes somebody else's hook in a shared group",
+     "        if inner:\n            kept.append(dict(g, hooks=inner))",
+     "        if False:\n            kept.append(dict(g, hooks=inner))"),
+    ("a program that another settings file uses is deleted",
+     'and what == "removed" and not still:', 'and what == "removed":'),
+    ("a program changed on this machine is lost",
+     "        replace(kept, dest.read_bytes())", "        pass"),
+    ("a program that differs is called CURRENT",
+     "        elif Path(path).read_bytes() != SCRIPT.read_bytes():\n            wrong",
+     "        elif False:\n            wrong"),
+    ("the program is compared with itself",
+     "        elif SCRIPT.exists() and os.path.samefile(path, SCRIPT):", "        elif False:"),
+    ("a missing program passes",
+     "        if not os.path.isfile(path):\n            wrong", "        if False:\n            wrong"),
+    ("the folders in the settings file are not read",
+     'str(env.get("LEG_GUARD_SUITES", "") if isinstance(env, dict) else "")', '""'),
+    ("it does not say that it guards nothing here",
+     "    if not any((folder / n).is_dir() for n in names):", "    if False:"),
+]
+
 
 def main() -> int:
-    original = HOOK.read_text()
+    failures = []
+    for file, mutations in ((HOOK, MUTATIONS), (INSTALLER, INSTALLER_MUTATIONS)):
+        failures += check(file, mutations)
+
+    r = subprocess.run([sys.executable, "-m", "pytest", str(HERE), "-q"],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        failures.append("the suite does not pass on the RESTORED files")
+
+    if failures:
+        for f in failures:
+            print("  FAIL: %s" % f)
+        return 1
+    print("all %d mutations caught; suite green on the restored files" % len(MUTATIONS + INSTALLER_MUTATIONS))
+    return 0
+
+
+def check(file, mutations) -> list:
+    original = file.read_text()
     failures = []
     try:
-        for name, old, new in MUTATIONS:
+        for name, old, new in mutations:
             if original.count(old) != 1:
                 failures.append("%s: anchor matched %d times, not 1"
                                 % (name, original.count(old)))
                 continue
-            HOOK.write_text(original.replace(old, new))
+            file.write_text(original.replace(old, new))
             r = subprocess.run([sys.executable, "-m", "pytest", str(HERE), "-q"],
                                capture_output=True, text=True)
             if r.returncode == 0:
@@ -109,19 +149,8 @@ def main() -> int:
             else:
                 print("  caught: %s" % name)
     finally:
-        HOOK.write_text(original)
-
-    r = subprocess.run([sys.executable, "-m", "pytest", str(HERE), "-q"],
-                       capture_output=True, text=True)
-    if r.returncode != 0:
-        failures.append("the suite does not pass on the RESTORED file")
-
-    if failures:
-        for f in failures:
-            print("  FAIL: %s" % f)
-        return 1
-    print("all %d mutations caught; suite green on the restored file" % len(MUTATIONS))
-    return 0
+        file.write_text(original)
+    return failures
 
 
 if __name__ == "__main__":

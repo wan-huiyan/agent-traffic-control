@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Install leg-guard into ~/.claude/settings.json (or --settings <path>).
 
-    python3 install.py --check      say what is installed, change nothing
+    python3 install.py --check      CURRENT, STALE, NOT INSTALLED or CANNOT COMPARE; changes nothing
     python3 install.py              copy the hook to ~/.claude/tools/leg-guard/ and
                                     point settings.json at that copy
     python3 install.py --uninstall  remove the entry, then the copy
@@ -14,7 +14,9 @@ and 2 is exactly the code that BLOCKS a PreToolUse call -- so checking out a
 branch without the file, or iCloud evicting it, would have blocked every Bash
 call on the machine. The hook now runs from a copy in ~/.claude/tools/leg-guard/,
 where every other hook here lives, with a 10 s timeout. Re-run this after
-changing leg_guard.py; `--check` says whether the copy is CURRENT or STALE.
+changing leg_guard.py; `--check` says whether the copy is CURRENT or STALE. If the
+copy was changed on this machine, installing keeps it beside the new one, with the
+date in its name.
 
 THE MISTAKE THAT MAKES THIS SILENT AND TOTAL
 --------------------------------------------
@@ -48,7 +50,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
+import shlex
 import sys
+import tempfile
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -59,126 +65,230 @@ MATCHER = "^Bash$"
 INTERPRETER = "/usr/bin/python3"   # absolute: hooks do not inherit a login PATH
 DEPLOY_DIR = Path.home() / ".claude" / "tools" / "leg-guard"
 TIMEOUT_S = 10   # caps any stall; a PreToolUse hook that times out does not block
+PROGRAM = "leg_guard.py"
 
 
 def _handler(deployed: Path) -> dict:
-    return {"type": "command", "command": "%s %s" % (INTERPRETER, deployed),
+    return {"type": "command", "command": "%s %s" % (INTERPRETER, shlex.quote(str(deployed))),
             "timeout": TIMEOUT_S}
 
 
-def deploy(dest_dir: Path) -> Path:
-    """Copy the hook into place atomically, then read the bytes back."""
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    dest = dest_dir / "leg_guard.py"
-    tmp = dest.with_suffix(".py.leg-guard-tmp")
-    tmp.write_bytes(SCRIPT.read_bytes())
-    tmp.replace(dest)
+def deploy(dest_dir: Path) -> tuple[Path, Path | None]:
+    """Copy the hook into place whole, then read the bytes back. Returns the copy, and where
+    an older or changed one was kept."""
+    dest, kept = dest_dir / PROGRAM, None
+    if dest.exists() and dest.read_bytes() != SCRIPT.read_bytes():
+        kept = dest.with_name("leg_guard.before-%s.py" % time.strftime("%Y%m%d-%H%M%S"))
+        replace(kept, dest.read_bytes())
+    replace(dest, SCRIPT.read_bytes(), 0o644)
     if dest.read_bytes() != SCRIPT.read_bytes():
         sys.exit("refusing to continue: %s does not match %s" % (dest, SCRIPT))
-    return dest
+    return dest, kept
 
 
-def copy_state(deployed: Path) -> str:
-    if not deployed.exists():
-        return "MISSING"
-    return "CURRENT" if deployed.read_bytes() == SCRIPT.read_bytes() else "STALE"
+# --- the settings file ---------------------------------------------------------------------------
+# read(), replace() and write() are the same as in the other two hooks' install.py. Each hook is
+# installed as single files, so there is no shared module; tests/repo/test_hook_installers.py
+# fails when one copy changes and the others do not.
 
+def script_of(handler):
+    """The path of our program in a settings entry, or None for somebody else's entry.
 
-def _is_ours(h: dict) -> bool:
-    return "leg_guard.py" in str(h.get("command", ""))
-
-
-def load(path: Path) -> dict:
-    if not path.exists():
-        return {}
+    The entry need not be the one written here: it can start a wrapper script or another
+    interpreter first, with our program as an argument.
+    """
+    command = str(handler.get("command", "")) if isinstance(handler, dict) else ""
     try:
-        return json.loads(path.read_text())
-    except json.JSONDecodeError as e:
-        sys.exit("refusing to touch %s: it is not valid JSON (%s)" % (path, e))
+        words = shlex.split(command)
+    except ValueError:
+        words = command.split()
+    for word in words:
+        if os.path.basename(word) == PROGRAM:
+            return os.path.expanduser(word)
+    # inside a longer quoted command, such as sh -c '...'
+    found = re.search(r"""[^\s'"=;&|()]*(?<![\w.-])%s(?![\w.])""" % re.escape(PROGRAM), command)
+    return os.path.expanduser(found.group(0)) if found else None
+
+
+def groups(settings):
+    """The PreToolUse list, or [] - and a clear stop if the file has another shape."""
+    hooks = settings.get("hooks", {})
+    pre = hooks.get("PreToolUse", []) if isinstance(hooks, dict) else None
+    if not isinstance(pre, list) or not all(isinstance(g, dict) and isinstance(g.get("hooks", []), list) for g in pre):
+        sys.exit("refusing to touch these settings: `hooks` does not have the shape Claude Code documents")
+    return pre
+
+
+def read(path):
+    """(settings, the file's text)."""
+    if not path.exists():
+        return {}, None
+    try:
+        text = path.read_text(encoding="utf-8")
+        settings = json.loads(text) if text.strip() else {}
+        json.dumps(settings, ensure_ascii=False).encode("utf-8")    # half a character could not be written back
+    except ValueError as e:
+        sys.exit("refusing to touch %s: it is not valid JSON in UTF-8 (%s)" % (path, e))
+    if not isinstance(settings, dict):
+        sys.exit("refusing to touch %s: it does not hold a JSON object" % path)
+    return settings, text
+
+
+def replace(path, data, mode=None):
+    """Write the whole file or nothing. A link stays a link, the permissions stay."""
+    path = Path(os.path.realpath(path))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if mode is None:
+        mode = path.stat().st_mode & 0o777 if path.exists() else 0o600
+    fd, tmp = tempfile.mkstemp(prefix=".leg-guard-", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.chmod(tmp, mode)
+        os.replace(tmp, str(path))
+    except BaseException:
+        os.unlink(tmp)
+        raise
+
+
+def write(path, settings, before):
+    indent = re.search(r'\n([ \t]+)"', before or "")
+    text = json.dumps(settings, indent=indent.group(1) if indent else 2, ensure_ascii=False) + "\n"
+    if (path.read_text(encoding="utf-8") if path.exists() else None) != before:
+        sys.exit("%s changed while this ran, so nothing was written. Run it again." % path)
+    replace(path, text.encode("utf-8"))
 
 
 def install(settings: dict, deployed: Path | None = None) -> tuple[dict, str]:
-    want = _handler(deployed or DEPLOY_DIR / "leg_guard.py")
-    hooks = settings.setdefault("hooks", {})
-    pre = hooks.setdefault("PreToolUse", [])
-    for entry in pre:
-        inner = entry.get("hooks", [])
-        if any(_is_ours(h) for h in inner):
-            for i, h in enumerate(inner):
-                if _is_ours(h):
-                    if h == want and entry.get("matcher") == MATCHER:
-                        return settings, "already installed, unchanged"
-                    inner[i] = want
-                    entry["matcher"] = MATCHER
-                    return settings, "updated in place"
-    pre.append({"matcher": MATCHER, "hooks": [want]})
-    return settings, "installed"
+    """Put exactly one current handler in. A group shared with other hooks keeps its matcher."""
+    want = {"matcher": MATCHER, "hooks": [_handler(deployed or DEPLOY_DIR / PROGRAM)]}
+    ours = [g for g in groups(settings) if any(script_of(h) for h in g.get("hooks", []))]
+    if ours == [want]:
+        return settings, "already installed, unchanged"
+    uninstall(settings)
+    settings.setdefault("hooks", {}).setdefault("PreToolUse", []).append(want)
+    return settings, "updated in place" if ours else "installed"
 
 
 def uninstall(settings: dict) -> tuple[dict, str]:
-    pre = settings.get("hooks", {}).get("PreToolUse", [])
-    before = len(pre)
-    kept = []
-    for entry in pre:
-        inner = [h for h in entry.get("hooks", []) if not _is_ours(h)]
-        if inner:
-            entry["hooks"] = inner
-            kept.append(entry)
-        elif not entry.get("hooks"):
+    """Take our handler out, and only what became empty by that."""
+    found, kept = False, []
+    for g in groups(settings):
+        inner = [h for h in g.get("hooks", []) if not script_of(h)]
+        if len(inner) == len(g.get("hooks", [])):
+            kept.append(g)
             continue
-    settings.setdefault("hooks", {})["PreToolUse"] = kept
-    return settings, "removed" if len(kept) != before else "was not installed"
+        found = True
+        if inner:
+            kept.append(dict(g, hooks=inner))
+    if not found:
+        return settings, "was not installed"
+    settings["hooks"]["PreToolUse"] = kept
+    if not kept:
+        del settings["hooks"]["PreToolUse"]
+        if not settings["hooks"]:
+            del settings["hooks"]
+    return settings, "removed"
 
 
-def describe(settings: dict) -> str:
-    for entry in settings.get("hooks", {}).get("PreToolUse", []):
-        for h in entry.get("hooks", []):
-            if _is_ours(h):
-                bad = "if" in entry
-                return ("INSTALLED  matcher=%r  command=%r%s"
-                        % (entry.get("matcher"), h.get("command"),
-                           "\n  WARNING: `if` sits next to `matcher`; the hook will NEVER fire"
-                           if bad else ""))
-    return "NOT INSTALLED"
+def watched(settings: dict, folder: Path) -> list[str]:
+    """Which test folders the hook will watch, and whether that means anything here."""
+    env = settings.get("env", {})
+    own = str(env.get("LEG_GUARD_SUITES", "") if isinstance(env, dict) else "") or os.environ.get("LEG_GUARD_SUITES", "")
+    names = [s.strip() for s in own.split(",") if s.strip()]
+    if not names:
+        text = SCRIPT.read_text(encoding="utf-8") if SCRIPT.exists() else ""
+        built_in = re.search(r"(?m)^DEFAULT_SUITES = \(([^)]*)\)", text)
+        names = re.findall(r'"([^"]+)"', built_in.group(1)) if built_in else []
+    lines = ["watches pytest runs that name: %s (%s)" % (
+        ", ".join(names) or "nothing it could read", "your own list" if own.strip(", ") else "the author's list, not yours")]
+    if not any((folder / n).is_dir() for n in names):
+        lines.append("none of these is a folder in %s: here it guards nothing" % folder)
+    if not own.strip(", "):
+        lines.append('to name your own, in the settings file:  "env": { "LEG_GUARD_SUITES": "tests,e2e" }')
+    return lines
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser()
+def check(settings: dict) -> tuple[str, list[str]]:
+    """(CURRENT, STALE, NOT INSTALLED or CANNOT COMPARE, notes)."""
+    mine = [(g, h) for g in groups(settings) for h in g.get("hooks", []) if script_of(h)]
+    if not mine:
+        return "NOT INSTALLED", ["no entry in the settings"]
+    wrong, notes, same_file = [], [], False
+    for path in sorted({script_of(h) for _, h in mine}):
+        if not os.path.isfile(path):
+            wrong.append("the program is missing: %s. Claude Code then blocks every Bash call" % path)
+        elif SCRIPT.exists() and os.path.samefile(path, SCRIPT):
+            same_file = True
+            notes.append("this installer lies beside the installed program, so the two cannot be compared: "
+                         "run --check from the plugin's own folder")
+        elif Path(path).read_bytes() != SCRIPT.read_bytes():
+            wrong.append("the installed program differs from this one. It is older, or somebody changed it on this "
+                         "machine, so compare before you replace it:")
+            wrong.append("  diff %s %s" % (shlex.quote(path), shlex.quote(str(SCRIPT))))
+    if len(mine) > 1:
+        wrong.append("there is more than one entry")
+    for g, h in mine:
+        if "if" in g:
+            wrong.append("an `if` sits beside `matcher` instead of inside the handler, where nothing reads it")
+        if g.get("matcher") != MATCHER:
+            wrong.append("the matcher is %r, not %r" % (g.get("matcher"), MATCHER))
+        started = " ".join(str(h["command"]).split(script_of(h))[0].split()) if script_of(h) in str(h["command"]) else INTERPRETER
+        if started.rstrip("'\"") != INTERPRETER:
+            notes.append("started by %s, not by %s as this installer writes it" % (started, INTERPRETER))
+    if settings.get("disableAllHooks"):
+        notes.append("WARNING: disableAllHooks is on, so no hook runs at all")
+    return ("STALE" if wrong else "CANNOT COMPARE" if same_file else "CURRENT"), wrong + notes
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--settings", default=str(Path.home() / ".claude" / "settings.json"))
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--uninstall", action="store_true")
     ap.add_argument("--deploy-dir", default=str(DEPLOY_DIR))
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     path = Path(os.path.expanduser(a.settings))
-    settings = load(path)
-    deploy_dir = Path(os.path.expanduser(a.deploy_dir))
-    deployed = deploy_dir / "leg_guard.py"
+    deployed = Path(os.path.abspath(os.path.expanduser(a.deploy_dir))) / PROGRAM
+    settings, before = read(path)
 
     if a.check:
-        print(describe(settings))
-        print("deployed copy: %s  (%s)" % (copy_state(deployed), deployed))
-        print("source:        %s" % SCRIPT)
+        state, notes = check(settings)
+        print("%s  %s" % (state, path))
+        for note in notes + watched(settings, Path.cwd()):
+            print("  " + note)
         return 0
 
     if a.uninstall:
         settings, what = uninstall(settings)
-    else:
-        if not SCRIPT.exists():
-            sys.exit("refusing to install: %s does not exist" % SCRIPT)
-        deploy(deploy_dir)                  # the copy exists BEFORE anything points at it
-        settings, what = install(settings, deployed)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".json.leg-guard-tmp")
-    tmp.write_text(json.dumps(settings, indent=2) + "\n")
-    tmp.replace(path)                       # atomic: never a half-written file
-    print("%s -> %s" % (what, path))
-    print(describe(load(path)))             # read it BACK, do not trust the write
-    if a.uninstall and deployed.exists():
-        deployed.unlink()                   # only after nothing points at it
-        print("removed %s" % deployed)
-    elif not a.uninstall:
-        print("deployed copy: %s  (%s)" % (copy_state(deployed), deployed))
-    return 0
+        if what == "removed":
+            write(path, settings, before)
+        print("%s: %s" % (what, path))
+        usual = Path.home() / ".claude" / "settings.json"
+        still = usual.exists() and any(script_of(h) for g in groups(read(usual)[0]) for h in g.get("hooks", []))
+        if deployed.exists() and what == "removed" and not still:
+            deployed.unlink()               # only after nothing points at it: a missing program blocks every call
+            print("removed %s" % deployed)
+        elif deployed.exists():
+            print("the program stays, because another settings file may use it: %s" % deployed)
+        return 0
+
+    if not SCRIPT.exists():
+        sys.exit("refusing to install: %s does not exist" % SCRIPT)
+    state, notes = check(settings)          # and a stop, before anything is copied, if the file has another shape
+    if state == "STALE":
+        print("replacing what differs from this installer's:")
+        print("\n".join("  " + note for note in notes))
+    _, kept = deploy(deployed.parent)       # the copy exists BEFORE anything points at it
+    if kept:
+        print("kept the program that was there: %s" % kept)
+    settings, what = install(settings, deployed)
+    if not what.startswith("already"):
+        write(path, settings, before)
+    state, notes = check(read(path)[0])     # read it BACK, do not trust the write
+    print("%s: %s" % (what, path))
+    print("\n  ".join([state] + notes + watched(settings, Path.cwd())))
+    return 0 if state == "CURRENT" else 1
 
 
 if __name__ == "__main__":

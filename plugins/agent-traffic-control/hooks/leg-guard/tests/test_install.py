@@ -23,9 +23,13 @@ sys.path.insert(0, str(HERE))
 import install as ins  # noqa: E402
 
 
-def _run(*args):
-    return subprocess.run([sys.executable, str(HERE / "install.py")] + list(args),
-                          capture_output=True, text=True, timeout=60)
+HOME = tempfile.mkdtemp()      # an empty home folder, so that no test reads the real one
+
+
+def _run(*args, **kw):
+    env = {k: v for k, v in os.environ.items() if k != "LEG_GUARD_SUITES"}
+    return subprocess.run([sys.executable, "-B", str(kw.get("program", HERE / "install.py"))] + list(args),
+                          capture_output=True, text=True, timeout=60, cwd=kw.get("cwd"), env=dict(env, HOME=kw.get("home", HOME)))
 
 
 def _entry(settings):
@@ -81,13 +85,13 @@ def test_check_reports_a_stale_or_missing_copy_rather_than_the_source_file():
     settings_path, tools = d / "settings.json", d / "tools" / "leg-guard"
     assert _run("--settings", str(settings_path), "--deploy-dir", str(tools)).returncode == 0
     ok = _run("--check", "--settings", str(settings_path), "--deploy-dir", str(tools))
-    assert "deployed copy: CURRENT" in ok.stdout, ok.stdout
+    assert ok.stdout.startswith("CURRENT  "), ok.stdout
     (tools / "leg_guard.py").write_text("# an older version\n")
     stale = _run("--check", "--settings", str(settings_path), "--deploy-dir", str(tools))
-    assert "deployed copy: STALE" in stale.stdout, stale.stdout
+    assert stale.stdout.startswith("STALE  ") and "compare before you replace it" in stale.stdout, stale.stdout
     (tools / "leg_guard.py").unlink()
     gone = _run("--check", "--settings", str(settings_path), "--deploy-dir", str(tools))
-    assert "deployed copy: MISSING" in gone.stdout, gone.stdout
+    assert gone.stdout.startswith("STALE  ") and "the program is missing" in gone.stdout, gone.stdout
 
 
 def test_uninstall_removes_the_entry_before_the_copy():
@@ -97,6 +101,117 @@ def test_uninstall_removes_the_entry_before_the_copy():
     p = _run("--uninstall", "--settings", str(settings_path), "--deploy-dir", str(tools))
     assert p.returncode == 0, p.stderr
     s = json.loads(settings_path.read_text())
-    assert not any("leg_guard.py" in h["command"]
-                   for e in s["hooks"]["PreToolUse"] for h in e["hooks"])
+    assert s == {}, "nothing of ours stays, and no empty list"
     assert not (tools / "leg_guard.py").exists()
+
+
+OTHER = {"type": "command", "command": "/usr/bin/true"}
+
+
+def _installed():
+    d = Path(tempfile.mkdtemp())
+    args = ("--settings", str(d / "settings.json"), "--deploy-dir", str(d / "leg-guard"))
+    assert _run(*args).returncode == 0
+    return d, args
+
+
+def test_uninstall_takes_itself_out_of_a_shared_group_and_says_so():
+    """It used to say "was not installed" here, although it had removed itself."""
+    d, args = _installed()
+    s = json.loads((d / "settings.json").read_text())
+    s["hooks"]["PreToolUse"][0]["hooks"].append(OTHER)
+    s["theme"] = "dark"
+    (d / "settings.json").write_text(json.dumps(s))
+    p = _run("--uninstall", *args)
+    assert p.returncode == 0 and p.stdout.startswith("removed: "), p.stdout + p.stderr
+    assert json.loads((d / "settings.json").read_text()) == {
+        "theme": "dark", "hooks": {"PreToolUse": [{"matcher": "^Bash$", "hooks": [OTHER]}]}}
+
+
+def test_installing_over_a_shared_group_keeps_the_other_hook_and_its_matcher():
+    d = Path(tempfile.mkdtemp())
+    old = {"type": "command", "command": "python3 /old/leg_guard.py"}
+    settings, _ = ins.install({"hooks": {"PreToolUse": [{"matcher": "Bash|Edit", "hooks": [old, OTHER]}]}}, d / "leg_guard.py")
+    assert settings["hooks"]["PreToolUse"][0] == {"matcher": "Bash|Edit", "hooks": [OTHER]}
+    assert settings["hooks"]["PreToolUse"][1]["matcher"] == "^Bash$" and len(settings["hooks"]["PreToolUse"]) == 2
+
+
+def test_nothing_to_do_writes_nothing():
+    d, args = _installed()
+    stamp = (d / "settings.json").stat().st_mtime_ns
+    assert "already installed, unchanged" in _run(*args).stdout
+    assert (d / "settings.json").stat().st_mtime_ns == stamp
+    (d / "settings.json").write_text('{"theme":   "dark"}')
+    assert _run("--uninstall", *args).stdout.startswith("was not installed: ")
+    assert (d / "settings.json").read_text() == '{"theme":   "dark"}'
+    assert (d / "leg-guard" / "leg_guard.py").exists(), "another settings file may point at it"
+
+
+def test_the_program_stays_while_the_usual_settings_file_points_at_it():
+    """A hook whose file is gone makes Python exit 2, and that blocks every Bash call."""
+    home = Path(tempfile.mkdtemp())
+    assert _run(home=str(home)).returncode == 0
+    second = home / "second.json"
+    second.write_text((home / ".claude" / "settings.json").read_text())
+    program = home / ".claude" / "tools" / "leg-guard" / "leg_guard.py"
+    assert "the program stays" in _run("--uninstall", "--settings", str(second), home=str(home)).stdout
+    assert program.exists()
+    assert "removed " in _run("--uninstall", home=str(home)).stdout and not program.exists()
+
+
+def test_a_program_changed_on_this_machine_is_kept_before_it_is_replaced():
+    d, args = _installed()
+    (d / "leg-guard" / "leg_guard.py").write_text("# my own limit\n")
+    p = _run(*args)
+    kept = [f for f in (d / "leg-guard").iterdir() if f.name.startswith("leg_guard.before-")]
+    assert p.returncode == 0 and len(kept) == 1 and kept[0].read_text() == "# my own limit\n", p.stdout
+    assert str(kept[0]) in p.stdout and p.stdout.splitlines()[-1].strip().startswith(("watches", "none of these", "to name"))
+
+
+def test_check_knows_the_hook_behind_a_wrapper():
+    d, args = _installed()
+    program = d / "leg-guard" / "leg_guard.py"
+    (d / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [{"matcher": "^Bash$", "hooks": [
+        {"type": "command", "command": "/bin/sh /opt/hooks/launch.sh %s" % program, "timeout": 10}]}]}}))
+    p = _run("--check", *args)
+    assert p.stdout.startswith("CURRENT  ") and "started by /bin/sh /opt/hooks/launch.sh" in p.stdout, p.stdout
+
+
+def test_check_beside_the_installed_program_does_not_compare_it_with_itself():
+    d, args = _installed()
+    (d / "leg-guard" / "install.py").write_text((HERE / "install.py").read_text())
+    p = _run("--check", *args, program=d / "leg-guard" / "install.py")
+    assert p.stdout.startswith("CANNOT COMPARE  "), p.stdout + p.stderr
+
+
+def test_check_says_not_installed_and_an_if_in_the_wrong_place():
+    d = Path(tempfile.mkdtemp())
+    assert _run("--check", "--settings", str(d / "none.json")).stdout.startswith("NOT INSTALLED  ")
+    d, args = _installed()
+    s = json.loads((d / "settings.json").read_text())
+    s["hooks"]["PreToolUse"][0]["if"] = "Bash(git *)"
+    (d / "settings.json").write_text(json.dumps(s))
+    p = _run("--check", *args)
+    assert p.stdout.startswith("STALE  ") and "where nothing reads it" in p.stdout
+
+
+def test_it_prints_the_folders_it_will_really_watch():
+    d, args = _installed()
+    said = _run("--check", *args, cwd=str(d)).stdout
+    assert "prototype, server" in said and "the author's list, not yours" in said and "here it guards nothing" in said
+    assert '"env": { "LEG_GUARD_SUITES": "tests,e2e" }' in said
+    s = json.loads((d / "settings.json").read_text())
+    s["env"] = {"LEG_GUARD_SUITES": "tests, e2e"}
+    (d / "settings.json").write_text(json.dumps(s))
+    (d / "tests").mkdir()
+    said = _run("--check", *args, cwd=str(d)).stdout
+    assert "name: tests, e2e (your own list)" in said and "guards nothing" not in said and "to name your own" not in said
+
+
+def test_a_file_of_another_shape_is_refused_before_anything_is_copied():
+    d = Path(tempfile.mkdtemp())
+    for broken in ("{", "[]", '{"hooks": []}', '{"hooks": {"PreToolUse": {}}}'):
+        (d / "settings.json").write_text(broken)
+        p = _run("--settings", str(d / "settings.json"), "--deploy-dir", str(d / "leg-guard"))
+        assert p.returncode == 1 and "refusing to touch" in p.stderr, broken
+        assert (d / "settings.json").read_text() == broken and not (d / "leg-guard").exists()

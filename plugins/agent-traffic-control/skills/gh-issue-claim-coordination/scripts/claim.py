@@ -15,7 +15,14 @@ account. So the claim is also a comment that names the session:
 
 GitHub keeps comments in the order they arrived. The holder is the first claim
 since the holder last released. A session posts its claim, reads the comments
-again, and goes on only if its own claim is that first one.
+again, and goes on only if its own claim is that first one. The same session
+claiming again gets RESUMED instead of CLAIMED.
+
+Anybody can comment on a public issue, and the session id stands there for all to
+copy. So a claim or release counts only from somebody who can write to the
+repository (GitHub calls them OWNER, MEMBER or COLLABORATOR) or from your own
+account. One that does not count is named in the output. An edited comment counts
+like any other: whoever can edit it could also have written a new one.
 
 The session id is $CLAIM_SESSION_ID, else $CLAUDE_CODE_SESSION_ID. Subagents may
 see their parent's id: give each one its own CLAIM_SESSION_ID.
@@ -27,6 +34,7 @@ import subprocess
 import sys
 
 MARKER = re.compile(r"<!-- atc-(claim|release): ([A-Za-z0-9._-]{4,}) -->")
+WRITERS = ("OWNER", "MEMBER", "COLLABORATOR")
 
 
 class Unknown(Exception):
@@ -50,25 +58,48 @@ def view(issue):
         return (data["state"],
                 [a["login"] for a in data["assignees"]],
                 [l["name"].lower() for l in data["labels"]],
-                [c["body"] for c in data["comments"]])
-    except (ValueError, KeyError, TypeError) as e:
+                [Comment(c) for c in data["comments"]])
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
         raise Unknown("gh issue view returned something unreadable: %r" % e)
 
 
-def holder(comments):
-    """The session id that holds the claim, or None."""
-    held = None
-    for body in comments:
+class Comment:
+    def __init__(self, data):
+        self.body = data["body"]
+        self.when = data.get("createdAt") or ""
+        self.author = (data.get("author") or {}).get("login") or "a deleted account"
+        # A very old gh leaves this field out. Then every comment counts, as before 2.13.0:
+        # a claim too many only makes somebody ask, a claim too few starts the work twice.
+        role = data.get("authorAssociation")
+        self.counts = role is None or role in WRITERS or bool(data.get("viewerDidAuthor"))
+
+
+def holder(comments, told=None):
+    """(the session id that holds the claim, when it claimed), or (None, "").
+
+    `told` collects a sentence for each claim or release that did not count.
+    """
+    held, since = None, ""
+    for c in comments:
         # Only a comment that STARTS with the marker counts; a quoted one does not.
-        m = MARKER.match(body)
+        m = MARKER.match(c.body)
         if not m:
             continue
         kind, sid = m.groups()
-        if kind == "claim" and held is None:
-            held = sid
+        if not c.counts:
+            if told is not None:
+                told.append("NOTE: a %s for session %s does not count: %s wrote it, who cannot write to "
+                            "this repository." % (kind, sid, c.author))
+        elif kind == "claim" and held is None:
+            held, since = sid, c.when
         elif kind == "release" and sid == held:
-            held = None
-    return held
+            held, since = None, ""
+    return held, since
+
+
+def say(told):
+    for line in dict.fromkeys(told):
+        print(line)
 
 
 def stop(issue, why):
@@ -82,9 +113,12 @@ def claim(issue, me):
     state, assignees, labels, comments = view(issue)
     if state != "OPEN":
         return stop(issue, "It is %s." % state)
-    held = holder(comments)
+    told = []
+    held, since = holder(comments, told)
+    say(told)
     if held and held != me:
         return stop(issue, "Session %s holds it (this session is %s)." % (held, me))
+    resumed = held == me
     if not held:
         login = gh("api", "user", "--jq", ".login").strip()
         others = [a for a in assignees if a != login]
@@ -95,7 +129,7 @@ def claim(issue, me):
                                "so it may belong to another session on this account.")
         gh("issue", "comment", issue, "--body",
            "<!-- atc-claim: %s -->\nClaimed by session `%s`." % (me, me))
-        held = holder(view(issue)[3])
+        held = holder(view(issue)[3])[0]
         if held != me:
             # Leave assignee and label alone: on a shared login they are the winner's.
             if held is None:
@@ -107,12 +141,18 @@ def claim(issue, me):
     except Unknown:
         pass  # fails when the label exists; if it is really missing, the edit below fails
     gh("issue", "edit", issue, "--add-assignee", "@me", "--add-label", "wip")
-    print("CLAIMED: issue #%s belongs to session %s. Go ahead." % (issue, me))
+    if resumed:
+        print("RESUMED: issue #%s already belonged to this session (%s)%s. Go ahead."
+              % (issue, me, ", since " + since if since else ""))
+    else:
+        print("CLAIMED: issue #%s belongs to session %s. Go ahead." % (issue, me))
     return 0
 
 
 def release(issue, me, force):
-    held = holder(view(issue)[3])
+    told = []
+    held = holder(view(issue)[3], told)[0]
+    say(told)
     if held and held != me and not force:
         return stop(issue, "Session %s holds it, not this one (%s)." % (held, me))
     if held:

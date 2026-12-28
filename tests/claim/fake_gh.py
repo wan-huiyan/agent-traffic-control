@@ -4,6 +4,8 @@
 Environment:
   FAKE_GH_STATE    path to the state file (required)
   FAKE_GH_LOGIN    the signed-in account (default "octo")
+  FAKE_GH_ROLE     what GitHub says about that account (default "OWNER"); "" leaves the field out,
+                   as a very old gh does
   FAKE_GH_FAIL     name of a call that must fail: view, comment, edit or user
   FAKE_GH_BARRIER  folder; each view of an unclaimed issue waits there until two
                    sessions have read it, so both see it free before either writes
@@ -40,6 +42,7 @@ def values(args, flag):
 
 def main(args):
     login = os.environ.get("FAKE_GH_LOGIN", "octo")
+    role = os.environ.get("FAKE_GH_ROLE", "OWNER")
     if os.environ.get("FAKE_GH_LOG"):
         with open(os.environ["FAKE_GH_LOG"], "a") as fh:
             fh.write(" ".join(args[:2]) + "\n")
@@ -58,12 +61,18 @@ def main(args):
             deadline = time.time() + 60
             while len(os.listdir(barrier)) < 2 and time.time() < deadline:
                 time.sleep(0.01)
+        if role:
+            for c in state["comments"]:
+                c["viewerDidAuthor"] = c["author"]["login"] == login
         print(json.dumps(state))
         return
     if args[:2] == ["issue", "comment"]:
         fail_if("comment")
         body = values(args, "--body")[0]
-        with_state(lambda s: s["comments"].append({"body": body, "author": {"login": login}}))
+        comment = {"body": body, "author": {"login": login}, "createdAt": "2026-01-31T09:00:00Z"}
+        if role:
+            comment["authorAssociation"] = role
+        with_state(lambda s: s["comments"].append(comment))
         return
     if args[:2] == ["issue", "edit"]:
         fail_if("edit")
