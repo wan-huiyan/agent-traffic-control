@@ -405,7 +405,7 @@ def check_hooks(read, a, counts, prs):
         state = {"CURRENT": "OK", "NOT INSTALLED": "OK", "STALE": "ACT"}.get(word, "UNKNOWN")
         if "the program is missing" in said:        # nobody means that, and it can block every call
             state, word = "ACT", "STALE, its program is missing"
-        elif state == "ACT" and h in a.by_design:
+        elif h in a.by_design and (state == "ACT" or "written another way" in said):       # a wrapper, on purpose
             state, word = "OK", "different by design"
         if "disableAllHooks is on" in said and state != "ACT" and word != "NOT INSTALLED":
             state, word = "ACT", "switched off: disableAllHooks is on"
