@@ -36,7 +36,7 @@ WITH_THE_SESSION = 90      # seconds: what began this soon after the session may
 CLOCKS = 300               # seconds that two ways of reading a session's start may differ
 OWN_SHELL = "/shell-snapshots/"      # only the shell of Claude Code's own Bash tool reads such a file: always work
 SHELL = re.compile(r"^(\S*/)?-?(ba|z|da)?sh\s+(-\w+\s+)*-\w*c\b")
-IDLE = re.compile(r"^(\S*/)?(sleep|tail(?!.*\s-\w*[fF])|cat|cut|head)(?=\s|$)")
+IDLE = re.compile(r"^(\S*/)?(sleep(?=\s|$)|(tail|cat|cut|head)(\s+(-\S*|\d+|[^\s\d-]))*\s*$)")      # with a file to read it is work
 WAITS = re.compile(r"^(\S*/)?sleep(?=\s|$)")
 FILTER = re.compile(r"^(\S*/)?(grep|sed|awk|sort|wc|tee|less|jq)(?=\s|$)")
 TOGETHER = 10              # seconds: what began this close to this program belongs to the same call
@@ -95,7 +95,7 @@ def below(pid, children):
 
 
 def telling(pid, table, children, above=(), own=None):
-    """What goes on in this program or below this shell: one command for each job, because one shell can hold several.
+    """What goes on in this program or below this shell: (command, seconds) for each job, because one shell can hold several.
     `above` are the programs between this one and its session."""
     command, held = table[pid][2], children.get(pid, ())
     same_call = own in table and abs(table[pid][1] - table[own][1]) <= TOGETHER
@@ -103,14 +103,14 @@ def telling(pid, table, children, above=(), own=None):
         return []
     shell = SHELL.match(command)
     if not shell and not (pid in above and same_call):
-        return [] if IDLE.match(command) else [command]
+        return [] if IDLE.match(command) else [(command, table[pid][1])]
     jobs = [job for child in held for job in telling(child, table, children, above, own)]
     if pid in above and same_call:
         return jobs
-    loop = "a shell that waits or goes on: " + script(command)
+    loop = "a shell that waits or goes on: " + script(command), table[pid][1]
     if not jobs or pid in above or any(WAITS.match(table[child][2]) for child in held):
         jobs.append(loop)
-    return [job for n, job in enumerate(jobs) if job != loop or loop not in jobs[:n]]
+    return [job for n, job in enumerate(jobs) if job[0] != loop[0] or loop[0] not in [one[0] for one in jobs[:n]]]
 
 
 def script(command):
@@ -161,13 +161,13 @@ def report(table, running, unread, also, own, width, out, now, others=()):
         under.update(below(pid, children))
         lines = []
         for child in children.get(pid, ()):
-            jobs = telling(child, table, children, above, own) or ([] if child in above else [table[child][2]])
+            jobs = telling(child, table, children, above, own) or ([] if child in above else [(table[child][2], table[child][1])])
             if table[pid][1] - table[child][1] <= WITH_THE_SESSION and OWN_SHELL not in table[child][2]:
-                for command in jobs:
+                for command, _ in jobs:
                     early[short(command, width)].append(str(name))
                 continue
-            for command in jobs:
-                lines.append(f"  RUNS     {age(table[child][1]):>12}  {short(command, width)}")
+            for command, ran in jobs:
+                lines.append(f"  RUNS     {age(ran):>12}  {short(command, width)}")
         if state not in STATES:
             unread.append(f"{name}: state {state!r}")
         elif state == "busy" and pid != inside:

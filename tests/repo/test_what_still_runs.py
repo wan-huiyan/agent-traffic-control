@@ -120,6 +120,7 @@ class WhatStillRuns(unittest.TestCase):
         began = time.monotonic()
         for text in ("-" * 100_000, "a-" * 50_000, "://a:" * 20_000, "mysql " * 20_000, "token " * 20_000):
             tool.short("run " + text, 150)
+        assert not tool.IDLE.match("cut " + "1 " * 50_000 + "file") and tool.IDLE.match("cut " + "1 " * 50_000)
         assert time.monotonic() - began < 5
         assert "hunter" not in tool.short("psql postgres://me:" + "hunter" * 900 + "@host", 150), "cut before the @ that tells it is one"
 
@@ -230,10 +231,20 @@ class WhatStillRuns(unittest.TestCase):
             assert "  python3 now.py\n" in said and "./later.sh" in said, said
 
     def test_a_name_that_only_begins_like_a_small_tool_is_work(self):
-        for name in ("cut-video --all", "./tail-uploader", "tail -f app.log"):
+        for name in ("cut-video --all", "./tail-uploader", "tail -f app.log", "cat events.fifo", "cut -d , -f 2 huge.csv"):
             rows = f"  50 20 30:00 {self.WRAP % (name + ' & python3 now.py & wait')}\n  51 50 30:00 {name}\n  52 50 30:00 python3 now.py\n"
             said = self.inventory(rows, 999)[1]
             assert f"min  {name}\n" in said and "min  python3 now.py\n" in said, said
+
+    def test_what_only_passes_text_on_is_no_job(self):
+        for name in ("tail -5", "head -n 50", "cat", "cut -d , -f 2", "cut -c1-200", "tail -f"):
+            rows = f"  50 20 30:00 {self.WRAP % ('python3 now.py | ' + name)}\n  51 50 30:00 python3 now.py\n  52 50 30:00 {name}\n"
+            said = self.inventory(rows, 999)[1]
+            assert said.count("RUNS  ") == 1 and "min  python3 now.py\n" in said, said
+
+    def test_each_job_has_its_own_age(self):
+        rows = f"  50 20 20:00:00 {self.WRAP % 'while true; do python3 checkpoint.py; sleep 60; done'}\n  51 50 02:10 python3 checkpoint.py\n"
+        assert " 2 min  python3 checkpoint.py\n" in self.inventory(rows, 999)[1]
 
     def test_a_word_finds_the_loop_that_keeps_starting_sessions(self):
         rows = "  50 1 05:00:00 bash -c while true; do claude -p harvest; sleep 60; done\n  60 50 10:00 claude -p harvest\n"
