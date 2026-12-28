@@ -533,7 +533,7 @@ def test_check_knows_entries_that_never_run_or_cannot_ask(home):
         said = changed(home, lambda s: every(s, command=lambda h: h["command"].replace("pre-tool-use", mode)))
         assert said.startswith("STALE  ") and "is not started with pre-tool-use" in said, mode
     program = str(home / ".claude" / "tools" / "resume-gate" / "resume_gate.py")
-    said = changed(home, first(command="/usr/bin/python3 pre-tool-use " + program))
+    said = changed(home, lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].update(command="/usr/bin/python3 pre-tool-use " + program))
     assert said.startswith("STALE  ") and "is not started with pre-tool-use" in said
     for key in ("async", "asyncRewake"):
         said = changed(home, lambda s: every(s, **{key: True}))
@@ -543,6 +543,11 @@ def test_check_knows_entries_that_never_run_or_cannot_ask(home):
     for text in ('"~/.claude/tools/resume-gate/resume_gate.py"', "'$HOME/.claude/tools/resume-gate/resume_gate.py'"):
         said = changed(home, lambda s: every(s, command=lambda h: h["command"].replace(program, text)))
         assert said.startswith("STALE  ") and "the program is missing" in said, said
+    said = changed(home, lambda s: every(s, args=lambda h: ["~/.claude/tools/resume-gate/resume_gate.py", h["command"].split()[-1]],
+                                         command="/usr/bin/python3"))           # no shell, so nothing expands ~
+    assert said.startswith("STALE  ") and "the program is missing" in said, said
+    said = changed(home, lambda s: every(s, args=[]))       # the whole line in `command`: no such program
+    assert said.startswith("STALE  ") and "must be one program" in said, said
     said = changed(home, lambda s: every(s, command=lambda h: h["command"].replace(program, '"$CLAUDE_PROJECT_DIR"/resume_gate.py')))
     assert said.startswith("CANNOT COMPARE  ") and "cannot follow this path" in said, said
 
