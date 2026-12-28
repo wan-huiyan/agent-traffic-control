@@ -280,6 +280,9 @@ class WakeCheck(unittest.TestCase):
         self.assertEqual(self.one("installed hooks", "--by-design", "other-hook")[0], "OK")
         self.hook("other-hook", "CANNOT COMPARE")
         self.assertEqual(self.one("installed hooks", "--by-design", "other-hook")[0], "UNKNOWN")
+        self.hook("other-hook", "CANNOT COMPARE", "written another way than this installer does")
+        self.assertEqual(self.one("installed hooks")[0], "UNKNOWN")
+        self.assertEqual(self.one("installed hooks", "--by-design", "other-hook")[0], "OK")
         with open(os.path.join(self.hooks, "other-hook", "install.py"), "w") as fh:
             fh.write("raise SystemExit('refusing to touch it')")
         state, text = self.one("installed hooks")
@@ -456,7 +459,8 @@ MUTATIONS = [
     ('i["updatedAt"] >= before or', "", "stale_claims"),
     ('issues["totalCount"] > len(issues["nodes"])', "False", "more_claims_than"),
     ('"STALE": "ACT"}.get(word, "UNKNOWN")', '"STALE": "ACT"}.get(word, "OK")', "hooks_that_differ"),
-    ('elif state == "ACT" and h in a.by_design:', "elif h in a.by_design:", "hooks_that_differ"),
+    ('elif h in a.by_design and (state == "ACT" or "written another way" in said):', "elif h in a.by_design:", "hooks_that_differ"),
+    (' or "written another way" in said):', "):", "hooks_that_differ"),
     ("tuple(int(x) for x in text.split(\".\"))", "text", "the_version_is_compared"),
     ('("behind", "diverged")', '("behind",)', "production"),
     ("if len(found) != 1", "if not found", "production"),
