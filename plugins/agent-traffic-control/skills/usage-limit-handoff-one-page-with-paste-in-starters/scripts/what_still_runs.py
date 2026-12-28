@@ -37,11 +37,13 @@ OWN_SHELL = "/shell-snapshots/"      # only the shell of Claude Code's own Bash 
 SHELL = re.compile(r"^(\S*/)?-?(ba|z|da)?sh\s+(-\w+\s+)*-\w*c\b")
 IDLE = re.compile(r"^(\S*/)?(sleep|tail|cat|cut|head)\b")
 STATES = {"idle", "busy", "waiting"}
+FILTER = re.compile(r"^(\S*/)?(grep|sed|awk|sort|wc|tee|less|jq)\b")      # what this program's own lines may go through
+OPTION = r"--?(?:[\w-]*(?:token|secret|passw(?:or)?d|passphrase|credentials?|key)|(?:[\w-]*-)?pass)"
 QUOTE = r"""(?P<q>'"'"'|'\\''|\\"|["'])"""      # also the ways a quote is written inside another quote
 SECRET = re.compile(r"""(?ixs) ( (?:token|secret|passw(?:or)?d|passphrase|credentials?|(?:api|access|private)[-_]?key)\\?['"]?\s*[=:]\s*
-                              | --?[\w-]*(?:token|secret|password|key)\s+ | \b(?:bearer|basic)\s+ | ://[^\s/:@]*: )
+                              | """ + OPTION + r"""(?:\s+|=) | \b(?:bearer|basic)\s+ | ://[^\s/:@]*: )
                         (?: """ + QUOTE + r"""(?:(?!(?P=q))(?:\\.|.))+ (?P=q)? | [^\s'"@]{6,} )""")
-WHOLE = re.compile(r"""(?is)(["'])(--?[\w-]*(?:token|secret|password|passphrase|key)=)(?:(?!\1)(?:\\.|.))+""")      # "--password=two words"
+WHOLE = re.compile(r"""(?is)(["'])(""" + OPTION + r"""=)(?:(?!\1)(?:\\.|.))+""")      # "--password=two words"
 KEY = re.compile(r"\b(?:sk-|gh[a-z]_|github_pat_|xox[a-z]-|AKIA|eyJ)[\w.-]{8,}")
 
 
@@ -83,9 +85,11 @@ def below(pid, children):
         yield from below(child, children)
 
 
-def telling(pid, table, children):
+def telling(pid, table, children, mine=()):
     """What goes on in this program or below this wrapper shell: one command for each job, because one shell can hold several."""
     command = table[pid][2]
+    if pid in mine:                                        # a shell above this program: only what else it started
+        return [job for child in children.get(pid, ()) for job in telling(child, table, children, mine) if not FILTER.match(job)]
     if not SHELL.match(command):
         return [] if IDLE.match(command) else [command]
     jobs = [job for child in children.get(pid, ()) for job in telling(child, table, children)]
@@ -109,6 +113,7 @@ def report(table, running, unread, also, own, width, out, now):
     children = defaultdict(list)
     for pid, (parent, _, _) in table.items():
         children[parent].append(pid)
+    children.pop(own, None)                                # the `ps` that it started
     mine = {own}
     while own in table and table[own][0] not in mine:      # this program and the shells above it
         own = table[own][0]
@@ -126,13 +131,12 @@ def report(table, running, unread, also, own, width, out, now):
         under.update(below(pid, children))
         lines = []
         for child in children.get(pid, ()):
-            if child in mine:
-                continue
+            jobs = telling(child, table, children, mine) or ([] if child in mine else [table[child][2]])
             if table[pid][1] - table[child][1] <= WITH_THE_SESSION and OWN_SHELL not in table[child][2]:
-                for command in telling(child, table, children) or [table[child][2]]:
+                for command in jobs:
                     early[short(command, width)].append(str(name))
                 continue
-            for command in telling(child, table, children) or [table[child][2]]:
+            for command in jobs:
                 lines.append(f"  RUNS     {age(table[child][1]):>12}  {short(command, width)}")
         if state not in STATES:
             unread.append(f"{name}: state {state!r}")

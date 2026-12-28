@@ -105,6 +105,14 @@ class WhatStillRuns(unittest.TestCase):
             assert not any(w in said for w in ("correct", "horse", "battery")) and "***" in said and said.endswith("x"), said
         assert "battery" not in tool.short('run --password "correct horse battery', 150), "a quote that never closes"
 
+    def test_each_name_for_a_password_is_known_as_an_option_too(self):
+        for name in ("--passphrase", "--passwd", "--password", "--pass", "--db-pass", "--credentials", "--api-key", "--auth-token", "-passphrase"):
+            for command in ("gpg %s correct-horse x", 'gpg %s "correct horse" x', "gpg %s=correct-horse x", 'gpg "%s=correct horse" x'):
+                said = tool.short(command % name, 150)
+                assert "horse" not in said and said.endswith("x"), said
+        for command in ("make --bypass everything", "run --passes 1000000"):
+            assert tool.short(command, 150) == command
+
     def test_two_jobs_below_one_shell_are_two_lines(self):
         ps = PS + "   33    30       08:00 /bin/zsh -c source /x/snap.sh && eval 'python3 watcher.py & python3 feeder.py & wait'\n" \
                   "   34    33       08:00 python3 watcher.py\n   35    33       08:00 python3 feeder.py\n"
@@ -165,6 +173,13 @@ class WhatStillRuns(unittest.TestCase):
         ps = PS + "   50    20       00:01 /bin/zsh -c eval 'python3 what_still_runs.py'\n   51    50       00:01 python3 what_still_runs.py\n"
         code, said = run(self.folder, {20: ("Quiet", "busy")}, ps=ps, own=51)
         assert code == 4 and "what_still_runs" not in said
+
+    def test_a_job_beside_this_program_in_the_same_command_is_shown(self):
+        ps = PS + "   50    20       00:09 /bin/zsh -c source /x/snap.sh && eval 'python3 watcher.py & python3 what_still_runs.py | grep RUNS'\n" \
+                  "   51    50       00:01 python3 what_still_runs.py\n   52    50       00:09 python3 watcher.py\n" \
+                  "   53    51       00:00 ps -Awwo pid=\n   54    50       00:01 grep RUNS\n"
+        code, said = run(self.folder, {20: ("Quiet", "busy")}, ps=ps, own=51)
+        assert code == 3 and said.count("RUNS  ") == 1 and "python3 watcher.py\n" in said, said
 
     def test_the_age_is_read_with_days_and_without(self):
         assert [tool.seconds(a) for a in ("00:07", "02:03", "1:00:00", "2-01:00:00")] == [7, 123, 3600, 176400]
