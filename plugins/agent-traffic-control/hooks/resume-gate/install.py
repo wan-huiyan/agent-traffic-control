@@ -26,8 +26,9 @@ Two mechanisms, do not conflate them (see DESIGN.md, Component 2):
     once per ship condition, each prompt preceded by a full JSON parse of an
     11 MB transcript.
 
-The matcher is also an UNANCHORED regex, tested with RegExp.prototype.test,
-so "Bash" matches BashOutput too. Anchor it: "^Bash$".
+Claude Code reads a matcher of plain letters as an exact name, and one with any
+other character as an UNANCHORED pattern: "Bash.*" matches BashOutput too. "^Bash$"
+means one tool either way.
 
 A matcher like "Bash(git *)" would match no tool name at all and the gate
 would silently never fire.
@@ -61,8 +62,7 @@ import tempfile
 # problem.
 INTERPRETER = "/usr/bin/python3"
 
-# Anchored: the matcher is an unanchored regex, so a bare "Bash" also
-# matches BashOutput (and any future Bash-prefixed tool).
+# Anchored, so that it stays one tool even where a matcher is read as a pattern.
 BASH_MATCHER = "^Bash$"
 
 # Ship set, minimum required by the design: push, the `git push origin
@@ -245,19 +245,35 @@ def script_of(handler):
     """The path of our program in a settings entry, or None for somebody else's entry.
 
     The entry need not be the one written here: it can start a wrapper script or another
-    interpreter first, with our program as an argument.
+    interpreter first, with our program as an argument, or name its words in `args`.
     """
-    command = str(handler.get("command", "")) if isinstance(handler, dict) else ""
+    if not isinstance(handler, dict):
+        return None
+    command = str(handler.get("command", ""))
     try:
         words = shlex.split(command)
     except ValueError:
         words = command.split()
-    for word in words:
+    args = handler.get("args")
+    for word in words + ([str(a) for a in args] if isinstance(args, list) else []):
         if os.path.basename(word) == PROGRAM:
-            return os.path.expanduser(word)
+            return os.path.expandvars(os.path.expanduser(word))
     # inside a longer quoted command, such as sh -c '...'
     found = re.search(r"""[^\s'"=;&|()]*(?<![\w.-])%s(?![\w.])""" % re.escape(PROGRAM), command)
-    return os.path.expanduser(found.group(0)) if found else None
+    return os.path.expandvars(os.path.expanduser(found.group(0))) if found else None
+
+
+def reaches(matcher, name):
+    """Does a matcher let this tool through? Claude Code's rule: nothing or * is every tool,
+    plain letters are exact names, anything else is a pattern."""
+    if matcher in (None, "", "*"):
+        return True
+    if re.fullmatch(r"[A-Za-z0-9_\-, |]+", str(matcher)):
+        return name in [word.strip() for word in re.split(r"[,|]", str(matcher))]
+    try:
+        return bool(re.search(str(matcher), name))
+    except re.error:
+        return False
 
 
 def groups(settings):
@@ -379,12 +395,23 @@ def check(settings, script):
     matcher = config["PreToolUse"][-1]["matcher"]
     if any(_names(e, g, h) == "publishing tools" and g.get("matcher") != matcher for e, g, h in mine):
         wrong.append("the list of publishing tools is not the one this installer writes")
+    for event, g, h in mine:
+        start, entry = event == "SessionStart", _names(event, g, h)
+        mode, tool = ("session-start", "resume") if start else ("pre-tool-use", "Bash")
+        if event not in config:
+            wrong.append("%s: it stands under %s, where it does nothing" % (entry, event))
+        elif (start or h.get("if")) and not reaches(g.get("matcher"), tool):
+            wrong.append("%s: the matcher %r never lets it run" % (entry, g.get("matcher")))
+        if mode not in " ".join([str(h.get("command"))] + [str(a) for a in h.get("args") or []]):
+            wrong.append("%s: the program is not started with %s" % (entry, mode))
+        if h.get("type") != "command" or h.get("async"):
+            wrong.append("%s: it is not a plain command that Claude Code waits for, so it cannot ask" % entry)
     if any("if" in g for _, g, _ in mine):
         wrong.append("an `if` sits beside `matcher` instead of inside the handler, where nothing reads it")
     if len(mine) > len(have):
         wrong.append("an entry stands there more than once")
-    starters = {" ".join(str(h["command"]).split(script_of(h))[0].split()) for _, _, h in mine
-                if script_of(h) in str(h["command"])} - {INTERPRETER}
+    starters = {" ".join(str(h.get("command")).split(script_of(h))[0].split()).rstrip(" '\"") for _, _, h in mine
+                if script_of(h) in str(h.get("command"))} - {INTERPRETER}
     if starters:
         notes.append("started by %s, not by %s as this installer writes it" % (", ".join(sorted(starters)), INTERPRETER))
     if settings.get("disableAllHooks"):
@@ -410,11 +437,15 @@ def main(argv=None):
             print("  " + note)
         return 0
 
+    if path.exists() and not os.access(str(path), os.W_OK):
+        sys.exit("refusing to touch %s: it is read-only, and somebody may mean that" % path)
     if a.uninstall:
+        out = [str(h.get("command")) for _, g in groups(settings) for h in g.get("hooks", []) if script_of(h)]
         gone = sorted({script_of(h) for _, g in groups(settings) for h in g.get("hooks", []) if script_of(h)})
         if remove(settings):
             write(path, settings, before)
             print("removed: %s" % path)
+            print("\n".join("  " + command for command in dict.fromkeys(out)))
             print("the program itself stays: %s" % ", ".join(gone))
         else:
             print("was not installed: %s" % path)
@@ -451,7 +482,8 @@ def main(argv=None):
     print("%s: %s" % (what, path))
     # Read it back, do not trust the write. The program was just checked to lie beside this file.
     state, notes = check(read(path)[0], script)
-    print("to undo: python3 %s --uninstall" % shlex.quote(str(pathlib.Path(__file__).resolve())))
+    undo = "python3 %s --uninstall" % shlex.quote(str(pathlib.Path(__file__).resolve()))
+    print("to undo: " + undo + (" --settings " + shlex.quote(a.settings) if a.settings != ap.get_default("settings") else ""))
     if state == "STALE":
         print("\n".join([state] + ["  " + note for note in notes]))
         return 1
