@@ -93,7 +93,7 @@ class Claim(unittest.TestCase):
             json.dump(state, fh)
         r = self.run_claim("sess-bbbb")
         self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
-        self.assertIn("NOTE: a release for session sess-aaaa does not count: mona wrote it", r.stdout)
+        self.assertIn("NOTE: a release for session sess-aaaa does not count: GitHub does not list mona as owner", r.stdout)
         self.assertIn("NOTE", self.run_claim("sess-aaaa", "release", "7").stdout)
 
     def test_a_stranger_cannot_block_an_issue(self):
@@ -103,6 +103,12 @@ class Claim(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("NOTE: a claim for session sess-zzzz does not count", r.stdout)
             self.assertIn("CLAIMED", r.stdout)
+
+    def test_a_claim_that_does_not_count_is_named_when_it_arrives_in_between(self):
+        r = self.run_claim("sess-aaaa", FAKE_GH_ARRIVES=json.dumps(self.comment("claim", "sess-zzzz")))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(r.stdout.count("NOTE: a claim for session sess-zzzz does not count"), 1, r.stdout)
+        self.assertIn("CLAIMED: issue #7", r.stdout)
 
     def test_everybody_who_can_write_holds_a_claim(self):
         for role in ("OWNER", "MEMBER", "COLLABORATOR"):

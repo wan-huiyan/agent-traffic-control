@@ -50,6 +50,7 @@ import os
 import pathlib
 import re
 import shlex
+import shutil
 import sys
 import tempfile
 
@@ -241,6 +242,24 @@ def unstable_install_reason(script_path, home=None):
 PROGRAM = "resume_gate.py"
 
 
+def as_sh_reads(word):
+    """A word as sh hands it over: nothing expands in '...', and ~ only where no quote stands around it.
+
+    A path that stays unexpanded names no file. Python then exits 2, and that blocks the call.
+    """
+    out = ""
+    for n, part in enumerate(re.findall(r"""'[^']*'|"[^"]*"|\\.|[^'"\\]+""", word)):
+        if part[0] == "'":
+            out += part[1:-1]
+        elif part[0] == '"':
+            out += os.path.expandvars(part[1:-1])
+        elif part[0] == "\\":
+            out += part[1:]
+        else:
+            out += os.path.expandvars(os.path.expanduser(part) if n == 0 else part)
+    return out
+
+
 def script_of(handler):
     """The path of our program in a settings entry, or None for somebody else's entry.
 
@@ -249,17 +268,18 @@ def script_of(handler):
     """
     if not isinstance(handler, dict):
         return None
-    command = str(handler.get("command", ""))
-    try:
-        words = shlex.split(command)
-    except ValueError:
-        words = command.split()
-    args = handler.get("args")
-    for word in words + ([str(a) for a in args] if isinstance(args, list) else []):
-        if os.path.basename(word) == PROGRAM:
-            return os.path.expandvars(os.path.expanduser(word))
+    command, args = str(handler.get("command", "")), handler.get("args")
+    if isinstance(args, list):              # started without a shell, so nothing is expanded
+        words = [command] + [str(a) for a in args]
+    else:
+        words = [as_sh_reads(w) for w in re.findall(r"""(?:'[^']*'|"[^"]*"|\\.|[^\s'"\\])+""", command)]
+    for word in words:                      # a path can hold a blank; a blank before / ~ or $ starts another word
+        if os.path.basename(word) == PROGRAM and (" " not in word or os.path.isfile(word) or (
+                os.path.isabs(word) and not re.search(r"""\s["']?[/~$]""", word))):
+            return word
     # inside a longer quoted command, such as sh -c '...'
-    found = re.search(r"""[^\s'"=;&|()]*(?<![\w.-])%s(?![\w.])""" % re.escape(PROGRAM), command)
+    found = re.search(r"""[^\s'"=;&|()]*(?<![\w.-])%s(?![\w.])""" % re.escape(PROGRAM),
+                      "\n".join(words) if isinstance(args, list) else command)
     return os.path.expandvars(os.path.expanduser(found.group(0))) if found else None
 
 
@@ -270,8 +290,10 @@ def reaches(matcher, name):
         return True
     if re.fullmatch(r"[A-Za-z0-9_\-, |]+", str(matcher)):
         return name in [word.strip() for word in re.split(r"[,|]", str(matcher))]
+    if re.search(r"\(\?P|\(\?[a-zA-Z]+\)|\\[AZ]", str(matcher)):      # Python knows these, JavaScript doesn't
+        return False
     try:
-        return bool(re.search(str(matcher), name))
+        return bool(re.search(re.sub(r"\(\?<(?![=!])", "(?P<", str(matcher)), name))
     except re.error:
         return False
 
@@ -374,12 +396,15 @@ def check(settings, script):
     mine = [(event, g, h) for event, g in groups(settings) for h in g.get("hooks", []) if script_of(h)]
     if not mine:
         return "NOT INSTALLED", ["no entry in the settings"]
-    wrong, notes, same_file = [], [], False
+    wrong, notes, unsure = [], [], False
     for path in sorted({script_of(h) for _, _, h in mine}):
-        if not os.path.isfile(path):
+        if not os.path.isabs(path) and not path.startswith(("~", "$HOME", "${HOME}")):
+            unsure = True                   # after a `cd`, or behind a variable that only Claude Code sets
+            notes.append("cannot follow this path from here: %s. Look yourself whether the program is there" % path)
+        elif not os.path.isfile(path):
             wrong.append("the program is missing: %s. Claude Code then blocks every call that these entries match" % path)
         elif os.path.exists(script) and os.path.samefile(path, script):
-            same_file = True
+            unsure = True
             notes.append("this installer lies beside the installed program, so the two cannot be compared: "
                          "run --check from the plugin's own folder")
         elif pathlib.Path(path).read_bytes() != pathlib.Path(script).read_bytes():
@@ -391,7 +416,8 @@ def check(settings, script):
     want = [_names(event, g, h) for event, gs in config.items() for g in gs for h in g["hooks"]]
     missing = [name for name in want if name not in have]
     if missing:
-        wrong.append("not in the settings: %s. Taken out on purpose, or an older installation" % ", ".join(missing))
+        wrong.append("not in the settings as this installer writes them: %s. Taken out on purpose, written another way, "
+                     "or an older installation" % ", ".join(missing))
     matcher = config["PreToolUse"][-1]["matcher"]
     if any(_names(e, g, h) == "publishing tools" and g.get("matcher") != matcher for e, g, h in mine):
         wrong.append("the list of publishing tools is not the one this installer writes")
@@ -402,9 +428,13 @@ def check(settings, script):
             wrong.append("%s: it stands under %s, where it does nothing" % (entry, event))
         elif (start or h.get("if")) and not reaches(g.get("matcher"), tool):
             wrong.append("%s: the matcher %r never lets it run" % (entry, g.get("matcher")))
-        if mode not in " ".join([str(h.get("command"))] + [str(a) for a in h.get("args") or []]):
+        if mode not in " ".join([str(h.get("command"))] + [str(a) for a in h.get("args") or []]).split(PROGRAM)[-1]:
             wrong.append("%s: the program is not started with %s" % (entry, mode))
-        if h.get("type") != "command" or h.get("async"):
+        if start and h.get("if"):
+            wrong.append("%s: it has an `if`, and Claude Code never runs such an entry on this event" % entry)
+        if isinstance(h.get("args"), list) and shutil.which(str(h.get("command"))) is None:
+            wrong.append("%s: with `args`, `command` must be one program, and %r is none" % (entry, h.get("command")))
+        if h.get("type") != "command" or h.get("async") or h.get("asyncRewake"):
             wrong.append("%s: it is not a plain command that Claude Code waits for, so it cannot ask" % entry)
     if any("if" in g for _, g, _ in mine):
         wrong.append("an `if` sits beside `matcher` instead of inside the handler, where nothing reads it")
@@ -416,12 +446,13 @@ def check(settings, script):
         notes.append("started by %s, not by %s as this installer writes it" % (", ".join(sorted(starters)), INTERPRETER))
     if settings.get("disableAllHooks"):
         notes.append("WARNING: disableAllHooks is on, so no hook runs at all")
-    return ("STALE" if wrong else "CANNOT COMPARE" if same_file else "CURRENT"), wrong + notes
+    return ("STALE" if wrong else "CANNOT COMPARE" if unsure else "CURRENT"), wrong + notes
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--settings", default=os.path.join(os.path.expanduser("~"), ".claude", "settings.json"))
+    ap.add_argument("--settings", default=os.path.join(
+        os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude"), "settings.json"))
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--uninstall", action="store_true")
     ap.add_argument(OVERRIDE_FLAG, action="store_true", dest="unstable")
@@ -476,14 +507,22 @@ def main(argv=None):
     if state == "STALE":
         print("replacing entries that differ from the ones written here:")
         print("\n".join("  " + note for note in notes))
-    what = install(settings, build_config(script, DEFAULT_PUBLISH_TOOLS))
+    old = [h for _, g in groups(settings) for h in g.get("hooks", []) if script_of(h)]
+    config = build_config(script, DEFAULT_PUBLISH_TOOLS)
+    what = install(settings, config)
+    new = [h for gs in config.values() for g in gs for h in g["hooks"]]
+    gone = [h for h in old if h not in new]
     if not what.startswith("already"):
         write(path, settings, before)
     print("%s: %s" % (what, path))
+    if gone:
+        print("replaced these entries, whole. If one also started something else or had an `if`, put that back "
+              "as an entry of its own:")
+        print("\n".join("  " + json.dumps(h, ensure_ascii=False) for h in gone))
     # Read it back, do not trust the write. The program was just checked to lie beside this file.
     state, notes = check(read(path)[0], script)
     undo = "python3 %s --uninstall" % shlex.quote(str(pathlib.Path(__file__).resolve()))
-    print("to undo: " + undo + (" --settings " + shlex.quote(a.settings) if a.settings != ap.get_default("settings") else ""))
+    print("to undo: " + undo + (" --settings " + shlex.quote(os.path.abspath(str(path))) if a.settings != ap.get_default("settings") else ""))
     if state == "STALE":
         print("\n".join([state] + ["  " + note for note in notes]))
         return 1

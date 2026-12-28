@@ -48,7 +48,7 @@ git merge-base --is-ancestor origin/main FETCH_HEAD && echo "contains main"
 git show FETCH_HEAD:<target file> | shasum -a 256
 ```
 
-If a fetch fails, stop: nothing below it was checked. All of it must match what the peer stated. Label the job "supplementary, not a pass", and do not reorder the jobs already promised. Tell the peer the request number, and pass the result on when it arrives.
+If a fetch fails, stop: nothing below it was checked. All of it must match what the peer stated, and the head must contain current main. Label the job "supplementary, not a pass", and do not reorder the jobs already promised. Tell the peer the request number, and pass the result on when it arrives.
 
 **Keep the waiting list on your side.** Send the machine what can start now, plus a small reserve (about an hour of short jobs, always behind the landing) so it does not go empty when your side stops. Keep the rest in your own file, where a new order is an edit and not a cancel. Landing jobs have their own first place. A job books what it was measured to use plus a margin, never a round number: small jobs booked 8 GB and used about 0.6, and one that did not fit held up everything behind it. When you stop a job, write down why.
 

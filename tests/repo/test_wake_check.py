@@ -69,7 +69,8 @@ def load(path):
 
 def pr(number, **change):
     row = {"number": number, "isDraft": False, "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN",
-           "autoMergeRequest": None, "headRefOid": "%040x" % number, "baseRefName": "main"}
+           "autoMergeRequest": None, "headRefOid": "%040x" % number,
+           "headRefName": "branch-%d" % number, "baseRefName": "main"}
     row.update(change)
     return row
 
@@ -144,7 +145,7 @@ class WakeCheck(unittest.TestCase):
     def hook(self, name, word, note="a note"):
         os.makedirs(os.path.join(self.hooks, name), exist_ok=True)
         with open(os.path.join(self.hooks, name, "install.py"), "w") as fh:
-            fh.write("import sys\nassert sys.argv[1:] == ['--check']\nprint(%r + '  /home/x/settings.json\\n  ' + %r)\n" % (word, note))
+            fh.write("import sys\nassert sys.argv[1:3] == ['--check', '--settings']\nprint(%r + '  ' + sys.argv[3] + '\\n  ' + %r)\n" % (word, note))
 
     def memory(self, percent):
         self.tool("memory_pressure", "#!/bin/sh\necho 'System-wide memory free percentage: %d%%'\n" % percent)
@@ -228,7 +229,14 @@ class WakeCheck(unittest.TestCase):
         state, text = self.one(name, prs=[[pr(3, baseRefName="production")]], landed={"3": [inside(9)]})
         self.assertEqual(state, "OK")
         self.assertIn("0 open whose", text)
-        self.assertIn("not counted, because closing it can stop a release: #3 (in #9, aims at production)", text)
+        self.assertIn("not counted, because they aim at another branch, and closing a release would stop it: #3 (in #9, aims at production)", text)
+        # a member stacked on another member is no release: when the batch lands, both are to be closed
+        state, text = self.one(name, prs=[[pr(3), pr(4, baseRefName="branch-3")]], landed={"3": [inside(9)], "4": [inside(9)]})
+        self.assertEqual(state, "ACT", text)
+        self.assertIn("#3 (in #9), #4 (in #9)", text)
+        # ... and a release stays one while production itself is on its way back into main
+        both = [pr(3, headRefName="main", baseRefName="production"), pr(4, headRefName="production")]
+        self.assertEqual(self.one(name, prs=[both], landed={"3": [inside(9)]})[0], "OK")
 
     def test_a_member_whose_commit_could_not_be_looked_up_is_unknown(self):
         for landed in ({"1": None}, {"1": ["more"]}, {"fail": "HTTP 502"}):
@@ -265,7 +273,7 @@ class WakeCheck(unittest.TestCase):
         self.assertEqual(self.one("claims", claims=claims(claimed(1, days=0), total=140))[0], "UNKNOWN")
 
     def test_hooks_that_differ_from_this_plugin(self):
-        where = " (in your own settings file)"
+        where = " (in %s)" % os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "settings.json")
         self.assertEqual(self.wake()[1]["installed hooks"], ("OK", "one-hook current, other-hook not installed" + where))
         self.hook("other-hook", "STALE")
         self.assertEqual(self.one("installed hooks"), ("ACT", "one-hook current, other-hook STALE" + where))
@@ -288,7 +296,12 @@ class WakeCheck(unittest.TestCase):
         self.hook("other-hook", "NOT INSTALLED", "WARNING: disableAllHooks is on, so no hook runs at all")
         self.assertEqual(self.one("installed hooks")[0], "OK")
         self.hook("one-hook", "CURRENT", "WARNING: disableAllHooks is on, so no hook runs at all")
-        self.assertEqual(self.one("installed hooks")[1].split(",")[0], "one-hook switched off: disableAllHooks is on")
+        state, text = self.one("installed hooks")
+        self.assertEqual((state, text.split(",")[0]), ("ACT", "one-hook switched off: disableAllHooks is on"))
+
+    def test_the_hooks_are_looked_for_in_the_config_folder_that_claude_code_uses(self):
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": "/elsewhere/cfg"}):
+            self.assertIn("(in /elsewhere/cfg/settings.json)", self.one("installed hooks")[1])
 
     def test_armed_auto_merge(self):
         armed = [[pr(7, autoMergeRequest={"mergeMethod": "SQUASH"})]]
@@ -428,7 +441,11 @@ MUTATIONS = [
     (' and x["number"] != p["number"]]', "]", "landed_members"),
     (' and x["baseRefName"] == main', "", "landed_members"),
     ("GROUP = 12 ", "GROUP = 100 ", "landed_members"),
-    ('if into and p["baseRefName"] == main:', "if into:", "landed_members"),
+    ('if into and (stacked or p["baseRefName"] == main):', "if into:", "landed_members"),
+    ("(stacked or ", "(", "landed_members"),
+    (' and p["headRefName"] != main ', " ", "landed_members"),
+    ('state, word = "ACT", "switched off', 'state, word = "OK", "switched off', "a_hook_that_blocks"),
+    ('os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "settings.json")', 'os.path.expanduser("~/.claude"), "settings.json")', "the_hooks_are_looked_for"),
     ('if i["comments"]["totalCount"] > len(said):', "if False:", "a_long_talk"),
     ('if "the program is missing" in said:', "if False:", "a_hook_that_blocks"),
     ('if "disableAllHooks is on" in said and', "if False and", "a_hook_that_blocks"),

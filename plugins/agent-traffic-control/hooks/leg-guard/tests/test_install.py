@@ -27,7 +27,7 @@ HOME = tempfile.mkdtemp()      # an empty home folder, so that no test reads the
 
 
 def _run(*args, **kw):
-    env = {k: v for k, v in os.environ.items() if k != "LEG_GUARD_SUITES"}
+    env = {k: v for k, v in os.environ.items() if k not in ("LEG_GUARD_SUITES", "CLAUDE_CONFIG_DIR")}
     return subprocess.run([sys.executable, "-B", str(kw.get("program", HERE / "install.py"))] + list(args),
                           capture_output=True, text=True, timeout=60, cwd=kw.get("cwd"), env=dict(env, HOME=kw.get("home", HOME)))
 
@@ -169,7 +169,7 @@ def _check_with(d, options, **changed):
 
 def test_check_knows_an_entry_that_claude_code_would_run():
     """Written another way, but it works: calling that STALE sends somebody to repair a sound hook."""
-    for matcher in ("Bash", "Bash|Write", "Bash, Write", "*", "", "Bash.*"):
+    for matcher in ("Bash", "Bash|Write", "Bash, Write", "*", "", "Bash.*", "(?<tool>Bash)"):
         d, args = _installed()
         assert _check_with(d, args, matcher=matcher).startswith("CURRENT  "), matcher
     d, args = _installed()
@@ -182,13 +182,74 @@ def test_check_knows_an_entry_that_claude_code_would_run():
 
 
 def test_check_knows_an_entry_that_never_runs_or_cannot_refuse():
-    for matcher in ("Bash(git *)", "^BashOutput$", "Write", "("):
+    for matcher in ("Bash(git *)", "^BashOutput$", "Write", "(", "(?i)^bash$", r"\ABash\Z"):
         d, args = _installed()
         said = _check_with(d, args, matcher=matcher)
         assert said.startswith("STALE  ") and "never lets it run" in said, matcher
     d, args = _installed()
-    said = _check_with(d, args, **{"async": True})
-    assert said.startswith("STALE  ") and "cannot refuse anything" in said
+    for key in ("async", "asyncRewake"):
+        d, args = _installed()
+        said = _check_with(d, args, **{key: True})
+        assert said.startswith("STALE  ") and "cannot refuse anything" in said, key
+    d, args = _installed()
+    said = _check_with(d, args, args=[])            # the whole line in `command`: no such program
+    assert said.startswith("STALE  ") and "must be one program" in said, said
+
+
+def _really(d, command, args=None):
+    """The exit status of an entry that Claude Code starts for a harmless call: 2 would block it."""
+    start = [command] + args if args is not None else ["sh", "-c", command]
+    return subprocess.run(start, input=json.dumps({"tool_input": {"command": "ls"}}), capture_output=True,
+                          text=True, timeout=60, env=dict(os.environ, HOME=str(d))).returncode
+
+
+def test_check_agrees_with_what_really_starts():
+    """~ in quotes, or $HOME in '...' or in `args`, is no path. It read CURRENT, and blocked every call."""
+    py, at = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable, "/leg-guard/leg_guard.py"
+    for command, args in ((py + ' "~%s"' % at, None), (py + " '~%s'" % at, None), (py + " '$HOME%s'" % at, None),
+                          (py, ["~" + at]), (py, ["$HOME" + at]), (py + " '/gone folder/leg_guard.py'", None)):
+        d, options = _installed()
+        changed = {"command": command} if args is None else {"command": command, "args": args}
+        said = _check_with(d, options, **changed)
+        assert _really(d, command, args) == 2 and said.startswith("STALE  ") and "the program is missing" in said, (command, args, said)
+    for command, args in ((py + " ~%s" % at, None), (py + ' "$HOME%s"' % at, None), (py + ' "$HOME"%s' % at, None),
+                          ("sh -c '%s ~%s'" % (py, at), None), ("sh", ["-c", "%s ~%s" % (py, at)]), (py + " $HOME" + at, None)):
+        d, options = _installed()
+        changed = {"command": command} if args is None else {"command": command, "args": args}
+        said = _check_with(d, options, **changed)
+        assert _really(d, command, args) == 0 and said.startswith("CURRENT  "), (command, args, said)
+
+
+def test_check_does_not_guess_a_path_it_cannot_follow():
+    for command in ("cd ~/leg-guard && python3 leg_guard.py", 'python3 "$CLAUDE_PROJECT_DIR"/leg-guard/leg_guard.py'):
+        d, options = _installed()
+        said = _check_with(d, options, command=command)
+        assert said.startswith("CANNOT COMPARE  ") and "cannot follow this path" in said, said
+
+
+def test_installing_names_what_it_replaced():
+    """An entry that started something else as well: that half was gone without a word."""
+    d, options = _installed()
+    both = "/usr/bin/true --log; /usr/bin/python3 %s" % (d / "leg-guard" / "leg_guard.py")
+    _check_with(d, options, command=both, **{"if": "Bash(pytest:*)"})
+    said = _run(*options).stdout
+    assert "replaced these entries" in said and both in said and "Bash(pytest:*)" in said, said
+    assert "replaced these entries" not in _run(*options).stdout
+
+
+def test_an_if_and_a_wide_matcher_are_mentioned():
+    d, options = _installed()
+    said = _check_with(d, options, **{"if": "Bash(git push:*)"})
+    assert said.startswith("CURRENT  ") and "A test run that does not fit is not guarded" in said, said
+    d, options = _installed()
+    assert "on other tools as well" in _check_with(d, options, matcher="*")
+
+
+def test_another_config_folder_is_followed():
+    d = Path(tempfile.mkdtemp())
+    p = subprocess.run([sys.executable, "-B", str(HERE / "install.py"), "--check"], capture_output=True, text=True, timeout=60,
+                       env=dict(os.environ, HOME=str(d), CLAUDE_CONFIG_DIR=str(d / "cfg")))
+    assert p.stdout.startswith("NOT INSTALLED  %s" % (d / "cfg" / "settings.json")), p.stdout + p.stderr
 
 
 def test_a_settings_file_that_somebody_locked_is_left_alone():

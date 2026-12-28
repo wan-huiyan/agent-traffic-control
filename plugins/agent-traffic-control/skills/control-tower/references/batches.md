@@ -82,7 +82,7 @@ Now part of [lesson 26](#lesson-26): run every builder that reads the file, then
 - the tests that hold a list or a count of files, names or registered things ("every instance is loaded or explicitly excused");
 - the tests that read a changed file as text, documentation tests included;
 - the tests that call a changed function;
-- after a change that regenerates a file, every builder that reads that file, and then each builder's `--check` mode or its equivalent (was lesson 25). A file that records a hash of it goes stale without anyone touching it.
+- after a change that regenerates a file, every builder that reads that file, and then each builder's `--check` mode or its equivalent, which must exit 0 (was lesson 25). A file that records a hash of it goes stale without anyone touching it.
 
 A new instance of a registered kind (a data round, a template, a fixture family) always owes the first group. Make it one command, and let the queue tool refuse a long run without that command's green line.
 
@@ -117,7 +117,7 @@ Now part of [lesson 76](landing.md#lesson-76): a conflict ends the pass, so let 
 5. Freeze it: a tool writes `FROZEN <sha>`, not a person.
 6. Start the long tests, and none on an older head. The first request names everything the ready flip will demand (was lesson 40): also the slow files that CI skips on pull requests on purpose, and anything owed per tree. Those slow files go first.
 
-After the freeze a new member goes into the next batch, unless it mends a failure or a harm to people. A new head, also after a conflict settled by hand, starts again at step 3 and owes the same list. Collect changes to a member and push them once. Then tell the batch builder that its head is final, with the head and the words "no more changes are coming". If it must move again, say which head replaces which.
+After the freeze a new member goes into the next batch, unless it mends a failure or a harm to people. A head with a new mend, or with a conflict settled by hand, starts again at step 3 and owes the same list. A merge of main that git made by itself can keep its pass: probe first ([lesson 6](#lesson-6), [lesson 76](landing.md#lesson-76)). Collect changes to a member and push them once. Then tell the batch builder that its head is final, with the head and the words "no more changes are coming". If it must move again, say which head replaces which.
 
 Let the tool that writes the request enforce step 6: from the commit's changed paths it works out whether the slow files are owed, and it refuses a request that leaves them out. The only way past is a written reason.
 
