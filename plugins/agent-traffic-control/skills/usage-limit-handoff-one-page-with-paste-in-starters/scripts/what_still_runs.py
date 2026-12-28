@@ -14,7 +14,8 @@ One line for each program a session started, with how long it has run:
            same command in several sessions is one line, because that is what tool servers look like
   UNKNOWN  something could not be read, so nothing is known about it
 
-What looks like a password or a key is printed as ***, but read the lines before you put them on a page. It can't
+What looks like a password or a key is printed as ***, but read the lines before you put them on a page: `ps` drops
+quotes, so a password with a blank in it can stay half visible. It can't
 see other computers, other users, cloud jobs, timers of the system, reminders set inside a session, or a program
 that has left its session (nohup, tmux, a service); use --also for the last.
 
@@ -36,9 +37,11 @@ OWN_SHELL = "/shell-snapshots/"      # only the shell of Claude Code's own Bash 
 SHELL = re.compile(r"^(\S*/)?-?(ba|z|da)?sh\s+(-\w+\s+)*-\w*c\b")
 IDLE = re.compile(r"^(\S*/)?(sleep|tail|cat|cut|head)\b")
 STATES = {"idle", "busy", "waiting"}
-SECRET = re.compile(r"""(?ix) ( (?:token|secret|passw(?:or)?d|passphrase|credentials?|(?:api|access|private)[-_]?key)['"]?\s*[=:]\s*['"]?
-                              | --?[\w-]*(?:token|secret|password|key)\s+['"]? | \b(?:bearer|basic)\s+ | ://[^\s/:@]*: )
-                        [^\s'"@]{6,}""")
+QUOTE = r"""(?P<q>'"'"'|'\\''|\\"|["'])"""      # also the ways a quote is written inside another quote
+SECRET = re.compile(r"""(?ixs) ( (?:token|secret|passw(?:or)?d|passphrase|credentials?|(?:api|access|private)[-_]?key)\\?['"]?\s*[=:]\s*
+                              | --?[\w-]*(?:token|secret|password|key)\s+ | \b(?:bearer|basic)\s+ | ://[^\s/:@]*: )
+                        (?: """ + QUOTE + r"""(?:(?!(?P=q))(?:\\.|.))+ (?P=q)? | [^\s'"@]{6,} )""")
+WHOLE = re.compile(r"""(?is)(["'])(--?[\w-]*(?:token|secret|password|passphrase|key)=)(?:(?!\1)(?:\\.|.))+""")      # "--password=two words"
 KEY = re.compile(r"\b(?:sk-|gh[a-z]_|github_pat_|xox[a-z]-|AKIA|eyJ)[\w.-]{8,}")
 
 
@@ -81,17 +84,17 @@ def below(pid, children):
 
 
 def telling(pid, table, children):
-    """The first program below a wrapper shell that says what is going on."""
-    for one in (pid, *below(pid, children)):
-        command = table[one][2]
-        if not SHELL.match(command) and not IDLE.match(command):
-            return command
-    script = table[pid][2].partition("eval ")[2] or table[pid][2]
-    return "a loop that waits: " + script
+    """What goes on in this program or below this wrapper shell: one command for each job, because one shell can hold several."""
+    command = table[pid][2]
+    if not SHELL.match(command):
+        return [] if IDLE.match(command) else [command]
+    jobs = [job for child in children.get(pid, ()) for job in telling(child, table, children)]
+    loop = "a loop that waits: " + (command.partition("eval ")[2] or command)
+    return list(dict.fromkeys(jobs)) if set(jobs) == {loop} else jobs or [loop]
 
 
 def short(command, width):
-    command = KEY.sub("***", SECRET.sub(r"\1***", command))       # before it is cut, or half a key would stay
+    command = KEY.sub("***", SECRET.sub(r"\1***", WHOLE.sub(r"\1\2***", command)))       # before it is cut, or half a key would stay
     command = re.sub(r"^/\S*/(?=[^\s/]+(\s|$))", "", command)      # python3 script.py, not the whole way to python3
     command = " ".join(command.replace(str(Path.home()), "~").split())
     return command if len(command) <= width else command[: width - 3] + "..."
@@ -126,9 +129,11 @@ def report(table, running, unread, also, own, width, out, now):
             if child in mine:
                 continue
             if table[pid][1] - table[child][1] <= WITH_THE_SESSION and OWN_SHELL not in table[child][2]:
-                early[short(telling(child, table, children), width)].append(str(name))
+                for command in telling(child, table, children) or [table[child][2]]:
+                    early[short(command, width)].append(str(name))
                 continue
-            lines.append(f"  RUNS     {age(table[child][1]):>12}  {short(telling(child, table, children), width)}")
+            for command in telling(child, table, children) or [table[child][2]]:
+                lines.append(f"  RUNS     {age(table[child][1]):>12}  {short(command, width)}")
         if state not in STATES:
             unread.append(f"{name}: state {state!r}")
         elif state == "busy" and pid not in mine:
@@ -138,7 +143,8 @@ def report(table, running, unread, also, own, width, out, now):
             print(f"{name}  (pid {pid}, {str(data.get('cwd', '?')).replace(str(Path.home()), '~')})", file=out)
             print("\n".join(lines), file=out)
     for pid, (parent, ran, command) in sorted(table.items()):
-        if also and parent == 1 and pid not in under and pid not in running and any(w in command for w in also):
+        asked = any(w in command for w in also) and pid not in under and pid not in running and pid not in mine
+        if asked and not (SHELL.match(command) and any(w in table[b][2] for b in below(pid, children) for w in also)):
             runs += 1
             print(f"no session above it  (pid {pid})\n  RUNS     {age(ran):>12}  {short(command, width)}", file=out)
     if early:

@@ -80,6 +80,21 @@ def test_install_deploys_before_it_points_settings_at_the_copy_and_reads_it_back
     assert r.returncode == 0, r.stderr
 
 
+def test_a_link_where_the_program_belongs_becomes_a_file_of_its_own():
+    """Writing through the link changed somebody's checkout, and the hook died with that checkout: every Bash call blocked."""
+    for text in ("# somebody's checkout\n", None, ins.SCRIPT.read_text(encoding="utf-8")):       # None: the link leads nowhere
+        d = Path(tempfile.mkdtemp())
+        settings_path, tools, theirs = d / "settings.json", d / "tools" / "leg-guard", d / "checkout.py"
+        tools.mkdir(parents=True)
+        if text is not None:
+            theirs.write_text(text, encoding="utf-8")
+        (tools / "leg_guard.py").symlink_to(theirs)
+        assert _run("--settings", str(settings_path), "--deploy-dir", str(tools)).returncode == 0
+        deployed = tools / "leg_guard.py"
+        assert not deployed.is_symlink() and deployed.read_bytes() == ins.SCRIPT.read_bytes()
+        assert (theirs.read_text(encoding="utf-8") if theirs.exists() else None) == text
+
+
 def test_check_reports_a_stale_or_missing_copy_rather_than_the_source_file():
     d = Path(tempfile.mkdtemp())
     settings_path, tools = d / "settings.json", d / "tools" / "leg-guard"

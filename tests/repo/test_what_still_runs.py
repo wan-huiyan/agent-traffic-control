@@ -96,6 +96,41 @@ class WhatStillRuns(unittest.TestCase):
             assert tool.short(command, 150) == command
         assert "hunt" not in tool.short("run --token " + made_up, 20), "cut first, half of it would stay"
 
+    def test_a_quoted_password_with_spaces_is_hidden_whole(self):
+        for command in ('run --password "correct horse battery" x', "run --password 'correct horse battery' x", 'run --password="correct horse battery" x',
+                        'run "--password=correct horse battery" x', """run '{"password": "correct horse battery"}' x""", 'run --password "correct \\"horse\\" battery" x',
+                        """eval 'run --password '"'"'correct horse battery'"'"' x""", """eval 'run --password '\\''correct horse battery'\\'' x""",
+                        'run "{\\"password\\": \\"correct horse battery\\"}" x'):
+            said = tool.short(command, 150)
+            assert not any(w in said for w in ("correct", "horse", "battery")) and "***" in said and said.endswith("x"), said
+        assert "battery" not in tool.short('run --password "correct horse battery', 150), "a quote that never closes"
+
+    def test_two_jobs_below_one_shell_are_two_lines(self):
+        ps = PS + "   33    30       08:00 /bin/zsh -c source /x/snap.sh && eval 'python3 watcher.py & python3 feeder.py & wait'\n" \
+                  "   34    33       08:00 python3 watcher.py\n   35    33       08:00 python3 feeder.py\n"
+        code, said = run(self.folder, {30: ("Waiter", "idle")}, ps=ps)
+        assert code == 3 and "8 min  python3 watcher.py\n" in said and "8 min  python3 feeder.py\n" in said
+
+    def test_a_waiting_part_beside_a_job_is_not_lost(self):
+        script = "/bin/zsh -c source /x/snap.sh && eval '(sleep 900; ./later.sh) & python3 now.py'"
+        ps = PS + f"   33    30       08:00 {script}\n   34    33       08:00 {script}\n   35    34       08:00 sleep 900\n   36    33       08:00 python3 now.py\n"
+        said = run(self.folder, {30: ("Waiter", "idle")}, ps=ps)[1]
+        assert "python3 now.py\n" in said and "a loop that waits: '(sleep 900; ./later.sh)" in said
+
+    def test_a_program_inside_tmux_is_found_by_its_word(self):
+        ps = PS + "   60     1    05:00:00 tmux new -d\n   61    60    05:00:00 -bash\n   62    61    04:00:00 python3 /work/harvest.py\n"
+        code, said = run(self.folder, {40: ("Alone", "idle")}, ps=ps, also=["harvest"])
+        assert code == 3 and "no session above it  (pid 62)" in said
+
+    def test_what_a_session_started_is_not_shown_twice_for_its_word(self):
+        said = run(self.folder, ALL, also=["tests.sh"])[1]
+        assert said.count("tests.sh") == 1 and "no session above it" not in said
+
+    def test_asking_for_a_word_does_not_find_the_question(self):
+        ps = PS + "   70     1    05:00:00 -zsh\n   71    70       00:01 python3 what_still_runs.py --also harvest\n"
+        code, said = run(self.folder, {40: ("Alone", "idle")}, ps=ps, also=["harvest"], own=71)
+        assert code == 0 and "what_still_runs" not in said
+
     def test_a_long_command_is_cut_to_the_width(self):
         assert tool.short("run " + "x" * 90, 40) == "run " + "x" * 33 + "..."
 
