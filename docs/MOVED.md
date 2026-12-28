@@ -214,5 +214,6 @@ text is now. The full old wording is at tag v2.15.0.
 | 31 | [the rules for briefs](../plugins/agent-traffic-control/skills/control-tower/references/agents.md#rules-for-briefs-and-shared-windows) |
 | 12 | retired: one line stays |
 
-The page with the stories behind the lessons, `pitfalls.md`, is in
-[archive/control-tower-pitfalls](../archive/control-tower-pitfalls/pitfalls.md).
+| Page | Where it is now |
+|---|---|
+| `control-tower-pitfalls` | The stories behind the lessons, `references/pitfalls.md` until then: [archive/control-tower-pitfalls](../archive/control-tower-pitfalls/pitfalls.md) |
