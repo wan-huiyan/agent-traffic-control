@@ -192,3 +192,27 @@ The full old text is at tag v2.14.0.
 | Old name | Now part of |
 |---|---|
 | `owner-judges-two-versions-blind` | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/references/blind-comparison.md) |
+
+## Merged on 2026-12-28 (version 2.16.0): nineteen lessons of `control-tower`
+
+No skill moved. Each of these lessons keeps its number, its heading and its link, and says in one line where its
+text is now. The full old wording is at tag v2.15.0.
+
+| Lessons | Now part of |
+|---|---|
+| 11, 20, 28 | [`poll-loop-treats-an-unreadable-status-as-finished`](../plugins/agent-traffic-control/skills/poll-loop-treats-an-unreadable-status-as-finished/SKILL.md) |
+| 17, 32 | [lesson 2](../plugins/agent-traffic-control/skills/control-tower/references/test-machine.md#lesson-2) |
+| 10, 29, 35 | [lesson 9](../plugins/agent-traffic-control/skills/control-tower/references/laptop.md#lesson-9) |
+| 53 | [lesson 15](../plugins/agent-traffic-control/skills/control-tower/references/agents.md#lesson-15) |
+| 25 | [lesson 26](../plugins/agent-traffic-control/skills/control-tower/references/batches.md#lesson-26) |
+| 23, 40 | [lesson 46](../plugins/agent-traffic-control/skills/control-tower/references/batches.md#lesson-46) |
+| 33 | [lesson 48](../plugins/agent-traffic-control/skills/control-tower/references/agents.md#lesson-48) |
+| 52 | [lesson 60](../plugins/agent-traffic-control/skills/control-tower/references/owner-goals.md#lesson-60) |
+| 44 | [lesson 74](../plugins/agent-traffic-control/skills/control-tower/references/laptop.md#lesson-74) |
+| 45 | [lesson 76](../plugins/agent-traffic-control/skills/control-tower/references/landing.md#lesson-76) |
+| 36 | [lesson 79](../plugins/agent-traffic-control/skills/control-tower/references/landing.md#lesson-79) |
+| 31 | [the rules for briefs](../plugins/agent-traffic-control/skills/control-tower/references/agents.md#rules-for-briefs-and-shared-windows) |
+| 12 | retired: one line stays |
+
+The page with the stories behind the lessons, `pitfalls.md`, is in
+[archive/control-tower-pitfalls](../archive/control-tower-pitfalls/pitfalls.md).

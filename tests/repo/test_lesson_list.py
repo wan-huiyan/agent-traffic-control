@@ -35,7 +35,7 @@ def problems(skill, listing, texts):
 
 class LessonList(unittest.TestCase):
     def setUp(self):
-        names = [n for n in os.listdir(os.path.join(HOME, "references")) if n not in ("lessons.md", "pitfalls.md")]
+        names = [n for n in os.listdir(os.path.join(HOME, "references")) if n != "lessons.md"]
         self.texts = {n: read("references/" + n) for n in names}
         self.skill, self.listing = read("SKILL.md"), read("references/lessons.md")
 

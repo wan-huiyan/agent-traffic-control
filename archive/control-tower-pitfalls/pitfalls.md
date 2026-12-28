@@ -1,7 +1,11 @@
 # Control tower: what went wrong, and what the lesson came from
 
-These are the real failures behind the lessons in [lessons.md](lessons.md), with project
-details removed. Each one says what happened, why it was easy to miss, and what now catches it.
+Retired on 2026-12-28 (version 2.16.0). Nearly every story here retells the "Why" of its lesson, so no rule
+stands only on this page. The rules are in
+[the lesson list](../../plugins/agent-traffic-control/skills/control-tower/references/lessons.md).
+
+These are the real failures behind lessons 1 to 66, with project details removed. Each one says what
+happened, why it was easy to miss, and what now catches it.
 
 ## The queue that was mostly duplicates (lesson 3)
 

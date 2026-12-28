@@ -1,6 +1,6 @@
 # Building a batch
 
-Read this when you choose a batch's members or build and test a batch. The one-line rules are in [lessons.md](lessons.md); this file has each rule in full, why it exists and how to check it. War stories are in [pitfalls.md](pitfalls.md).
+Read this when you choose a batch's members or build and test a batch. The one-line rules are in [lessons.md](lessons.md); this file has each rule in full, why it exists and how to check it.
 
 <a id="lesson-4"></a>
 
@@ -65,35 +65,13 @@ If the first or second check prints nothing, main holds something N+1 lacks. Kee
 
 ### 23. Merge main into a batch right before you queue its tests
 
-**Rule.** Merge current main into the batch as the last step before its tests are queued. Run nothing against the head from before that merge. When a small fix is about to land, land it first, then merge main into the next batch once.
-
-**Why.** A test runner that requires every job's commit to contain current main defers a stale head. Also, a conflict in a generated or tracker file that tooling resolves still counts as a hand-resolved merge, and that ends any pass recorded earlier. Tests run before that merge are wasted.
-
-**How to check.** The job's commit contains main, and the merge came before the submit:
-
-```bash
-git fetch origin
-git merge-base --is-ancestor origin/main <job commit> && echo "contains main"
-# the newest merge should be the main merge, made before the tests were queued
-git log --merges --oneline <job commit> -1
-```
+Now step 3 of [lesson 46](#lesson-46): merge main in last, and run nothing against the older head.
 
 <a id="lesson-25"></a>
 
 ### 25. A regenerated file owes every builder downstream of it
 
-**Rule.** When a change regenerates a derived file, run every builder that reads that file too. Then run each builder's `--check` mode (or its equivalent).
-
-**Why.** A file that records a hash of the regenerated file goes stale without anyone touching it. It then fails its own test that says the committed file equals the builder's output.
-
-**How to check.** Find what derives from the regenerated file, then check each one:
-
-```bash
-# candidates that read or hash it
-grep -rln "<regenerated file name>" . --exclude-dir=.git
-# one run per builder found, each must exit 0
-<builder> --check
-```
+Now part of [lesson 26](#lesson-26): run every builder that reads the file, then its `--check` mode.
 
 <a id="lesson-26"></a>
 
@@ -103,18 +81,20 @@ grep -rln "<regenerated file name>" . --exclude-dir=.git
 
 - the tests that hold a list or a count of files, names or registered things ("every instance is loaded or explicitly excused");
 - the tests that read a changed file as text, documentation tests included;
-- the tests that call a changed function.
+- the tests that call a changed function;
+- after a change that regenerates a file, every builder that reads that file, and then each builder's `--check` mode or its equivalent (was lesson 25). A file that records a hash of it goes stale without anyone touching it.
 
 A new instance of a registered kind (a data round, a template, a fixture family) always owes the first group. Make it one command, and let the queue tool refuse a long run without that command's green line.
 
-**Why.** One batch landed two new data rounds and ran only the tests beside them. Main then went red on a guard elsewhere that requires every round to be read or excused. A month later about 16 such reds came up in three days, most of them at the end of a long run. Little test time was lost, but two landings slipped by about two hours each, and four sessions learned the same thing separately.
+**Why.** One batch landed two new data rounds and ran only the tests beside them. Main then went red on a guard elsewhere that requires every round to be read or excused. A month later about 16 such reds came up in three days, most of them at the end of a long run.
 
-**How to check.** Run every hit that counts, reads or calls. The first command finds tests that name a changed file, the second (for Python) tests that name a changed function, the third the tests that count:
+**How to check.** Run every hit that counts, reads or calls. The first command finds tests that name a changed file, the second (for Python) tests that name a changed function, the third the tests that count, the fourth what reads or hashes a regenerated file:
 
 ```bash
 git -c core.quotePath=false diff --name-only origin/main... | while read -r f; do grep -rlF --include='*test*' -- "$(basename "$f")" .; done | sort -u
 git diff -U0 origin/main... -- '*.py' | sed -nE 's/^(@@.*@@|[-+]).*def ([A-Za-z_][A-Za-z0-9_]*).*/\2/p' | sort -u | while read -r n; do grep -rlw --include='*test*' -- "$n" .; done | sort -u
 grep -rln "<registry name or folder name>" --include="*test*" .
+grep -rln "<regenerated file name>" . --exclude-dir=.git
 ```
 
 <a id="45-fold-a-pull-request-whose-pass-a-merge-would-end-into-a-batch-already-being-tested"></a>
@@ -122,11 +102,7 @@ grep -rln "<registry name or folder name>" --include="*test*" .
 
 ### 45. Fold a pull request whose pass a merge would end into a batch about to be tested
 
-**Rule.** When a pull request has a test pass but conflicts with main, and settling the conflict by hand would end that pass, do not re-test it alone. Add it to a batch of the same kind that is about to be tested (or being built), so the batch's single run covers it.
-
-**Why.** In one session a small server pull request finished its own remote legs and published its pass, but main had moved and the merge conflicted in a shared tracker file. Settling that by hand ends the pass, so landing it alone would have cost a second full set of legs. Folding it into the route batch being built cost nothing extra.
-
-**How to check.** `git merge-tree --write-tree origin/main <head>`: exit 1 with a conflict means the pass will not survive; look for an open batch of the same kind before queuing new legs.
+Now part of [lesson 76](landing.md#lesson-76): a conflict ends the pass, so let a batch that is still being built cover it.
 
 <a id="lesson-46"></a>
 
@@ -136,16 +112,27 @@ grep -rln "<registry name or folder name>" --include="*test*" .
 
 1. Close the member list.
 2. Let an independent reader read the version.
-3. Mend what they find, then merge current main in as the last change (lesson 23).
-4. Run the quick checks on exactly that version (lesson 26).
+3. Mend what they find, then merge current main in as the last change (was lesson 23). If a small fix is about to land, land it first and merge main once.
+4. Run the quick checks on exactly that version (lesson 26), and have the reader confirm the mends and the merge on it: lesson 8 wants a review of the tree that would land.
 5. Freeze it: a tool writes `FROZEN <sha>`, not a person.
-6. Start the long tests.
+6. Start the long tests, and none on an older head. The first request names everything the ready flip will demand (was lesson 40): also the slow files that CI skips on pull requests on purpose, and anything owed per tree. Those slow files go first.
 
-After the freeze a new member goes into the next batch, unless it mends a failure or a harm to people. Collect changes to a member and push them once. Then tell the batch builder that its head is final, with the head and the words "no more changes are coming". If it must move again, say which head replaces which.
+After the freeze a new member goes into the next batch, unless it mends a failure or a harm to people. A new head, also after a conflict settled by hand, starts again at step 3 and owes the same list. Collect changes to a member and push them once. Then tell the batch builder that its head is final, with the head and the words "no more changes are coming". If it must move again, say which head replaces which.
 
-**Why.** In one session the coordinator pushed three heads to one member while the builder was merging it. Later, in three days, eight landings each went through 5 to 13 versions. One had nine, and FINAL was written twice before it was true. About 18 green jobs ran again on a newer version, and every reader read each one again. Looked at afterwards, refusing late members would have stopped only one of the nine later versions of one batch, so the order matters more: reader and quick checks before the word "final".
+Let the tool that writes the request enforce step 6: from the commit's changed paths it works out whether the slow files are owed, and it refuses a request that leaves them out. The only way past is a written reason.
 
-**How to check.** The queue holds no long job for a version without its `FROZEN` line. Before you message the builder, `git ls-remote origin <member branch>` shows the head you name.
+**Why.** In three days, eight landings each went through 5 to 13 versions. One had nine, and FINAL was written twice before it was true. About 18 green jobs ran again on a newer version, and every reader read each one again. Refusing late members would have stopped only one of the nine later versions of one batch, so the order matters more: reader and quick checks before the word "final". Another batch reached its flip after hours of tests and was refused there: two slow files had never run on its final tree, for the second time.
+
+**How to check.** The queue holds no long job for a version without its `FROZEN` line. Before you message the builder, `git ls-remote origin <member branch>` shows the head you name. Then:
+
+```bash
+git fetch origin
+git merge-base --is-ancestor origin/main <job commit> && echo "contains main"
+# the newest merge should be the main merge, made before the tests were queued
+git log --merges --oneline <job commit> -1
+# do these paths owe the slow files? if so, name them in the request, and read the request back
+git diff --name-only origin/main...<job commit>
+```
 
 <a id="lesson-67"></a>
 
