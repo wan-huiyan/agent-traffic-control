@@ -80,7 +80,7 @@ def deploy(dest_dir: Path) -> tuple[Path, Path | None]:
     if dest.exists() and dest.read_bytes() != SCRIPT.read_bytes():
         kept = dest.with_name("leg_guard.before-%s.py" % time.strftime("%Y%m%d-%H%M%S"))
         replace(kept, dest.read_bytes())
-    replace(dest, SCRIPT.read_bytes(), 0o644)
+    replace(dest, SCRIPT.read_bytes(), 0o644, follow=False)
     if dest.read_bytes() != SCRIPT.read_bytes():
         sys.exit("refusing to continue: %s does not match %s" % (dest, SCRIPT))
     return dest, kept
@@ -171,9 +171,10 @@ def read(path):
     return settings, text
 
 
-def replace(path, data, mode=None):
-    """Write the whole file or nothing. A link stays a link, the permissions stay."""
-    path = Path(os.path.realpath(path))
+def replace(path, data, mode=None, follow=True):
+    """Write the whole file or nothing. A settings file that is a link stays one, and the permissions stay.
+    The hook's own program takes follow=False: it must not live, or change, in the checkout a link leads to."""
+    path = Path(os.path.realpath(path)) if follow else path
     path.parent.mkdir(parents=True, exist_ok=True)
     if mode is None:
         mode = path.stat().st_mode & 0o777 if path.exists() else 0o600
