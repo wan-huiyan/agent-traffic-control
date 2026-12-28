@@ -39,8 +39,8 @@ After a change the test suite shows failures. Call them yours without proof, and
    ```
 
    Also run one test that passes on your branch. If it fails there, the baseline is broken (a missing dependency, say), and identical failures prove nothing.
-3. **Compare.**
-   - **It fails at the start too, in the same way:** it is old. Write "N failures pre-existing at <start commit>, not introduced here" into the pull request, with the proof, so that no reviewer raises them again. If it passes on `origin/main`, main has mended it since: merge main in and it should go. A comparison with main alone would have blamed your change.
+3. **Compare.** First read the first message of each failure: one that broke in its own setup says nothing about your change.
+   - **It fails at the start too, in the same way:** it is old. Write "N failures pre-existing at <start commit>, not introduced here" into the pull request, with the proof, so that no reviewer raises them again. If it passes on `origin/main`, main has mended it since: merge main in and it should go. A comparison with main alone would have blamed your change. This clears only these failures: the tests for what you changed must pass as well.
    - **It passes at the start:** your branch caused it. If it fails on `origin/main` as well, main broke it separately; that does not clear your branch.
 4. **Clean up:** `git worktree remove "<printed folder>/start"`, then the same for `main`. If it refuses because the tests left files behind, add `--force`, for these two folders only.
 

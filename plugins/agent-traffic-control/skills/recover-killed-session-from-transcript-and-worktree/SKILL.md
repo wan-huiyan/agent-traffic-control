@@ -34,7 +34,7 @@ Read a leftover plan before anything else. It may save you the transcript.
 
 ## 2. Find the transcript
 
-It is `~/.claude/projects/<folder>/<session id>.jsonl`. `<folder>` is the session's working folder with `/`, `.` and blanks turned into `-`. **Each worktree has a folder of its own**, and it stays when the worktree is removed. Claude Code deletes transcripts after 30 days unless the setting `cleanupPeriodDays` says otherwise, so copy one that you still need. If you don't know the folder, see [Also covers](#also-covers).
+It is `~/.claude/projects/<folder>/<session id>.jsonl`. `<folder>` is the session's working folder with every character that is not a letter or a digit turned into `-`, so `_` as well. A name longer than 200 characters is cut and gets a hash at the end. **Each worktree has a folder of its own**, and it stays when the worktree is removed. Claude Code deletes transcripts after 30 days unless the setting `cleanupPeriodDays` says otherwise, so copy one that you still need. If you don't know the folder, see [Also covers](#also-covers).
 
 ```bash
 DIR=~/.claude/projects/<folder>
@@ -51,7 +51,7 @@ Don't read a file of several megabytes into your context. A user message is some
 
 ```bash
 f=~/.claude/projects/<folder>/<the file you picked>.jsonl
-# what the user said: decisions and instructions
+# what the user said: decisions and instructions (messages with a picture are lists: see the last point on this page)
 jq -rc 'select(.type=="user" and (.message.content|type=="string")) | .message.content' "$f" \
   | grep -viE 'system-reminder|tool_result'
 # the last things that happened, and so the cause

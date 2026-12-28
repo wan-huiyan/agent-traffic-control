@@ -26,29 +26,36 @@ You send an agent only to decide: a judge over several designs, "pick the mechan
 **Read what it ran, not its own report.** This prints every tool call of the run except the ones that only read files:
 
 ```sh
-# an agent sent without a workflow: "<session>/subagents"
+# <session> is ~/.claude/projects/<folder>/<session id>, without .jsonl. An agent sent without a workflow: "<session>/subagents"
 WF="<session>/subagents/workflows/<run-id>"
 python3 - "$WF" <<'PY'
 import json,glob,sys
 files=glob.glob(glob.escape(sys.argv[1])+"/agent-*.jsonl")
 if not files: sys.exit("NO TRANSCRIPTS FOUND, nothing was checked")
 def walk(x):
+    n=0
     if isinstance(x,dict):
-        if x.get("type")=="tool_use" and x.get("name") not in ("Read","Grep","Glob"):
-            i=x.get("input") or {}
-            print("[%s] %s" % (x.get("name"), i.get("command") or json.dumps(i)[:300]))
-        for v in x.values(): walk(v)
+        if x.get("type")=="tool_use":
+            n=1
+            if x.get("name") not in ("Read","Grep","Glob"):
+                i=x.get("input") or {}
+                print("[%s] %s" % (x.get("name"), i.get("command") or json.dumps(i)))
+        for v in x.values(): n+=walk(v)
     elif isinstance(x,list):
-        for v in x: walk(v)
+        for v in x: n+=walk(v)
+    return n
 for f in files:
-    print("== "+f)
+    print("== "+f); n=0
     for line in open(f, encoding="utf-8", errors="replace"):
-        try: walk(json.loads(line))
+        try: n+=walk(json.loads(line))
         except ValueError: print("[a line that could not be read]")
+    print("-- %d tool calls in this file%s" % (n, "" if n else ": nothing was checked"))
 PY
 ```
 
-**Look in that list,** not in the raw file (its reasoning mentions DELETE too), for `bq rm`/`mk`/`load`, `CREATE`, `INSERT`, `MERGE`, `UPDATE`, `DROP`, `DELETE FROM`, `TRUNCATE`, `gcloud ... create/update/deploy/delete`, `git commit`/`push`, `add-iam-policy`, `set-iam-policy`, for file edits and connector tools that create something, and for the id of any object that it did not report. "What it told me is true" is not the same as "that is all it did".
+**Look in that list,** not in the raw file (its reasoning mentions DELETE too), for `bq rm`/`mk`/`load`, `CREATE`, `INSERT`, `MERGE`, `UPDATE`, `DROP`, `DELETE FROM`, `TRUNCATE`, `gcloud ... create/update/deploy/delete`, `git commit`/`push`, `add-iam-policy`, `set-iam-policy`, for file edits and connector tools that create something, and for the id of any object that it did not report. "What it told me is true" is not the same as "that is all it did". A command such as `bash go.sh` shows only its name: read the script that it ran as well.
+
+**Then list what is really live** (datasets, scheduled queries, policies, services, `git log`) and compare it with what was there before. Do the same after the next read-only run: nothing may be new.
 
 **Tell the user before you undo anything live.** Keep it, correct it and review it, or roll it back: that is their decision.
 
