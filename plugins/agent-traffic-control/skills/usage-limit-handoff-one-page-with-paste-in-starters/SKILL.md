@@ -76,13 +76,15 @@ them. Handovers went wrong the same few ways, repeatedly:
 
 The page is at its oldest when the user says "I'm switching": helpers handed back after you wrote it. Do this round then, even if the page was finished an hour ago.
 
-1. **What still runs, in all sessions.** It reads only and takes a second:
+1. **What still runs, in all sessions.** It reads only and takes a second. If the path below still shows a variable, put this file's folder there:
 
    ```bash
    python3 "${CLAUDE_SKILL_DIR}/scripts/what_still_runs.py"
    ```
 
    A session that says "finished" has only finished its turn; its tests, watchers and queue keepers go on. One coordinator had looked at its own programs and at the two sessions the user pointed to. Six more sessions had something running, among them the one that gave out turns on the shared laptop.
+   **EARLY means: you have to look.** Whatever began in a session's first 90 seconds is a tool server or work, and the program can't tell them apart. On one computer all seven were work. What looks like a password is printed as `***`; read the lines all the same before they go on a page.
+   **It can't see a program that has left its session** (`nohup`, `tmux`, a service): add `--also WORD` with a word from its command.
    **It can't see reminders set inside a session** (scheduled prompts). They end with the session, and nobody misses them until the hour has passed. Have each session list its own with the time and the full text; on that day there were seven, one due within 90 minutes.
 2. **One row for each line it prints:** what it is, what is saved so far, what is lost if it stops, the command that starts it again. Sort by what must start first; whatever hands out turns or places comes before the jobs that wait for it.
 3. **Finish or stop, said for each.** Let short jobs end and put their results on the page. A long one whose results are saved as they come needn't hold up the switch. The user sees a list of sessions with marks: go through that list with them.

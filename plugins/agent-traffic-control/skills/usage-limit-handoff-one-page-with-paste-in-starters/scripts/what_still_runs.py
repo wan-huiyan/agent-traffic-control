@@ -10,13 +10,15 @@ One line for each program a session started, with how long it has run:
   RUNS     a program or script, or a loop that waits for something. Say for each: is what it has found so far
            saved, what is lost if it stops, how is it started again?
   BUSY     the session itself is in the middle of a turn
+  EARLY    began within 90 seconds of its session: one of its tool servers, or work. Only you can say which. The
+           same command in several sessions is one line, because that is what tool servers look like
   UNKNOWN  something could not be read, so nothing is known about it
 
-Programs that began together with the session (its tool servers) are only counted. It can't see other computers,
-other users, cloud jobs, timers of the system, reminders set inside a session, or a program that has left its
-session; use --also for the last.
+What looks like a password or a key is printed as ***, but read the lines before you put them on a page. It can't
+see other computers, other users, cloud jobs, timers of the system, reminders set inside a session, or a program
+that has left its session (nohup, tmux, a service); use --also for the last.
 
-Exit status: 0 nothing runs, 3 something runs, 4 something could not be read, 2 a wrong call.
+Exit status: 0 nothing runs, 3 something runs, 4 something could not be read or told apart, 2 a wrong call.
 """
 import argparse
 import json
@@ -24,13 +26,20 @@ import os
 import re
 import subprocess
 import sys
+import time
 from collections import defaultdict
 from pathlib import Path
 
-WITH_THE_SESSION = 90      # seconds: what began this soon after the session is one of its tool servers
+WITH_THE_SESSION = 90      # seconds: what began this soon after the session may be one of its tool servers
+CLOCKS = 300               # seconds that two ways of reading a session's start may differ
+OWN_SHELL = "/shell-snapshots/"      # only the shell of Claude Code's own Bash tool reads such a file: always work
 SHELL = re.compile(r"^(\S*/)?-?(ba|z|da)?sh\s+(-\w+\s+)*-\w*c\b")
 IDLE = re.compile(r"^(\S*/)?(sleep|tail|cat|cut|head)\b")
 STATES = {"idle", "busy", "waiting"}
+SECRET = re.compile(r"""(?ix) ( (?:token|secret|passw(?:or)?d|passphrase|credentials?|(?:api|access|private)[-_]?key)['"]?\s*[=:]\s*['"]?
+                              | --?[\w-]*(?:token|secret|password|key)\s+['"]? | \b(?:bearer|basic)\s+ | ://[^\s/:@]*: )
+                        [^\s'"@]{6,}""")
+KEY = re.compile(r"\b(?:sk-|gh[a-z]_|github_pat_|xox[a-z]-|AKIA|eyJ)[\w.-]{8,}")
 
 
 def seconds(age):
@@ -82,6 +91,7 @@ def telling(pid, table, children):
 
 
 def short(command, width):
+    command = KEY.sub("***", SECRET.sub(r"\1***", command))       # before it is cut, or half a key would stay
     command = re.sub(r"^/\S*/(?=[^\s/]+(\s|$))", "", command)      # python3 script.py, not the whole way to python3
     command = " ".join(command.replace(str(Path.home()), "~").split())
     return command if len(command) <= width else command[: width - 3] + "..."
@@ -92,7 +102,7 @@ def age(total):
     return f"{hours} h {minutes:02d} min" if hours else f"{minutes} min"
 
 
-def report(table, running, unread, also, own, width, out):
+def report(table, running, unread, also, own, width, out, now):
     children = defaultdict(list)
     for pid, (parent, _, _) in table.items():
         children[parent].append(pid)
@@ -101,19 +111,22 @@ def report(table, running, unread, also, own, width, out):
         own = table[own][0]
         mine.add(own)
     runs = 0
-    under = set()
+    under, early = set(), defaultdict(list)
     for pid, data in sorted(running.items(), key=lambda item: str(item[1].get("name"))):
         if pid not in table:
             continue                                       # a file left behind by a session that has ended
         name = data.get("name") or data.get("sessionId") or "?"
+        began = data.get("startedAt")
+        if isinstance(began, (int, float)) and abs(now - began / 1000 - table[pid][1]) > CLOCKS:
+            unread.append(f"{name}: program {pid} did not begin when this session did, so it may be another one")
         state = data.get("status")
         under.update(below(pid, children))
-        tools, lines = 0, []
+        lines = []
         for child in children.get(pid, ()):
             if child in mine:
                 continue
-            if table[pid][1] - table[child][1] <= WITH_THE_SESSION:
-                tools += 1
+            if table[pid][1] - table[child][1] <= WITH_THE_SESSION and OWN_SHELL not in table[child][2]:
+                early[short(telling(child, table, children), width)].append(str(name))
                 continue
             lines.append(f"  RUNS     {age(table[child][1]):>12}  {short(telling(child, table, children), width)}")
         if state not in STATES:
@@ -122,21 +135,25 @@ def report(table, running, unread, also, own, width, out):
             lines.insert(0, "  BUSY     in the middle of a turn")
         if lines:
             runs += len(lines)
-            print(f"{name}  (pid {pid}, {str(data.get('cwd', '?')).replace(str(Path.home()), '~')}, {tools} tool servers)", file=out)
+            print(f"{name}  (pid {pid}, {str(data.get('cwd', '?')).replace(str(Path.home()), '~')})", file=out)
             print("\n".join(lines), file=out)
     for pid, (parent, ran, command) in sorted(table.items()):
         if also and parent == 1 and pid not in under and pid not in running and any(w in command for w in also):
             runs += 1
             print(f"no session above it  (pid {pid})\n  RUNS     {age(ran):>12}  {short(command, width)}", file=out)
+    if early:
+        print("began with their session: tool servers, or work?", file=out)
+    for command, held in sorted(early.items(), key=lambda item: (len(item[1]), item[0])):
+        print(f"  EARLY    {len(held):>3} x  {command}  ({', '.join(held[:2])}{', ...' if len(held) > 2 else ''})", file=out)
     for one in unread:
         print(f"UNKNOWN  {one}", file=out)
     alive = sum(pid in table for pid in running)
-    print(f"{alive} sessions running, {runs} lines above, {len(unread)} unknown. Not looked at: other computers, cloud "
+    print(f"{alive} sessions running, {runs} lines that run or are busy, {len(early)} early, {len(unread)} unknown. Not looked at: other computers, cloud "
           "jobs, system timers, reminders inside a session" + ("" if also else ", programs without a session (--also WORD)") + ".", file=out)
     if not alive:
         print("UNKNOWN  no running session found, though this may be one: nothing is proved.", file=out)
         return 4
-    return 4 if unread else 3 if runs else 0
+    return 4 if unread or (early and not runs) else 3 if runs else 0
 
 
 def main(argv=None):
@@ -155,7 +172,7 @@ def main(argv=None):
     table = programs(listed)
     running, unread = sessions(args.sessions, table)
     return report(table, running, [f"{name}: not readable" for name in unread], args.also, os.getpid(),
-                  max(args.width, 20), sys.stdout)
+                  max(args.width, 20), sys.stdout, time.time())
 
 
 if __name__ == "__main__":

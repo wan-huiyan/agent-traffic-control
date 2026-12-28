@@ -30,12 +30,15 @@ PS = """
 """
 
 
-def run(tmp_path, states, ps=PS, also=(), own=999):
+NOW = 1_800_000_000
+
+
+def run(tmp_path, states, ps=PS, also=(), own=999, **more):
     for pid, (name, status) in states.items():
-        (tmp_path / f"{pid}.json").write_text(json.dumps(dict(pid=pid, name=name, status=status, cwd="/work")))
+        (tmp_path / f"{pid}.json").write_text(json.dumps(dict(pid=pid, name=name, status=status, cwd="/work", **more)))
     table, out = tool.programs(ps), io.StringIO()
     running, unread = tool.sessions(tmp_path, table)
-    code = tool.report(table, running, unread, list(also), own, 150, out)
+    code = tool.report(table, running, unread, list(also), own, 150, out, NOW)
     return code, out.getvalue()
 
 
@@ -51,16 +54,50 @@ class WhatStillRuns(unittest.TestCase):
     def test_a_session_whose_turn_is_over_still_shows_its_program(self):
         code, said = run(self.folder, ALL)
         assert code == 3
-        assert "Tests  (pid 10, /work, 1 tool servers)\n  RUNS           25 min  bash /work/tests.sh all\n" in said
+        assert "Tests  (pid 10, /work)\n  RUNS           25 min  bash /work/tests.sh all\n" in said
 
     def test_a_waiting_loop_is_named_and_not_its_sleep(self):
         said = run(self.folder, ALL)[1]
         assert "a loop that waits: 'until grep -q done log" in said
         assert not any(line.split("min  ")[-1].startswith("sleep") for line in said.splitlines())
 
-    def test_tool_servers_are_no_running_work(self):
+    def test_what_began_with_the_session_is_shown_and_never_all_clear(self):
+        """The first version only counted these. On a busy computer all seven it hid were work, not tool servers."""
         code, said = run(self.folder, {20: ("Quiet", "idle")})
-        assert code == 0 and "Quiet" not in said and "1 sessions running, 0 lines above" in said
+        assert code == 4 and "  EARLY      1 x  node /opt/server.js  (Quiet)" in said
+
+    def test_the_same_tool_server_in_many_sessions_is_one_line(self):
+        code, said = run(self.folder, ALL)
+        assert code == 3 and said.count("node /opt/server.js") == 1 and "2 x  node /opt/server.js  (Quiet, Tests)" in said
+
+    def test_a_command_of_the_bash_tool_is_work_even_in_the_first_seconds(self):
+        ps = PS + "   22    20  1-00:59:55 /bin/zsh -c source /h/.claude/shell-snapshots/s.sh && eval './long.sh' && pwd\n" \
+                  "   23    22  1-00:59:55 /bin/bash ./long.sh\n"
+        code, said = run(self.folder, {20: ("Quiet", "idle")}, ps=ps)
+        assert code == 3 and "RUNS      24 h 59 min  bash ./long.sh\n" in said
+
+    def test_nothing_at_all_is_the_only_all_clear(self):
+        code, said = run(self.folder, {40: ("Alone", "idle")})
+        assert code == 0 and "1 sessions running, 0 lines that run or are busy, 0 early, 0 unknown" in said
+
+    def test_a_number_that_went_to_another_program_is_unknown(self):
+        began = (NOW - 15 * 3600) * 1000
+        assert run(self.folder, {40: ("Alone", "idle")}, startedAt=began)[0] == 0
+        code, said = run(self.folder, {40: ("Alone", "idle")}, startedAt=began - 86400_000)
+        assert code == 4 and "UNKNOWN  Alone: program 40 did not begin when this session did" in said
+
+    def test_passwords_and_keys_are_not_printed(self):
+        made_up = "hunter" + "2hunter2"
+        for command in ("run --api-key %s x", "run --token=%s x", "X_TOKEN=%s run x", "curl -H 'Authorization: Bearer %s' x",
+                        "psql postgres://me:%s@host/x", "run '{\"password\": \"%s\"}' x", "run gh" + "p_%s x", "run s" + "k-%s x"):
+            said = tool.short(command % made_up, 150)
+            assert "hunter" not in said and "***" in said and said.endswith("x"), said
+        for command in ("python3 count_tokens.py --all", "pytest tests/test_key_holder.py", "git push origin key-colours"):
+            assert tool.short(command, 150) == command
+        assert "hunt" not in tool.short("run --token " + made_up, 20), "cut first, half of it would stay"
+
+    def test_a_long_command_is_cut_to_the_width(self):
+        assert tool.short("run " + "x" * 90, 40) == "run " + "x" * 33 + "..."
 
     def test_a_session_in_a_turn_is_busy_even_with_no_program(self):
         code, said = run(self.folder, {20: ("Quiet", "busy")})
@@ -92,7 +129,7 @@ class WhatStillRuns(unittest.TestCase):
     def test_it_does_not_report_itself(self):
         ps = PS + "   50    20       00:01 /bin/zsh -c eval 'python3 what_still_runs.py'\n   51    50       00:01 python3 what_still_runs.py\n"
         code, said = run(self.folder, {20: ("Quiet", "busy")}, ps=ps, own=51)
-        assert code == 0 and "what_still_runs" not in said
+        assert code == 4 and "what_still_runs" not in said
 
     def test_the_age_is_read_with_days_and_without(self):
         assert [tool.seconds(a) for a in ("00:07", "02:03", "1:00:00", "2-01:00:00")] == [7, 123, 3600, 176400]
