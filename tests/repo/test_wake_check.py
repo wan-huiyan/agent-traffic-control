@@ -27,7 +27,7 @@ import json, os, sys
 a = sys.argv[1:]
 with open(os.environ["FAKE_GH_STATE"]) as fh:
     state = json.load(fh)
-key = {"pr list": "prs", "run list": "runs", "repo view": "repo"}.get(" ".join(a[:2]))
+key = {"pr list": "prs", "run list": "runs", "repo view": "repo", "issue view": "issue"}.get(" ".join(a[:2]))
 if a[:2] == ["pr", "checks"]:
     key = "checks " + a[2]
 elif a[0] == "api":
@@ -69,7 +69,7 @@ def load(path):
 
 def pr(number, **change):
     row = {"number": number, "isDraft": False, "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN",
-           "autoMergeRequest": None, "headRefOid": "%040x" % number}
+           "autoMergeRequest": None, "headRefOid": "%040x" % number, "baseRefName": "main"}
     row.update(change)
     return row
 
@@ -100,7 +100,7 @@ def claimed(number, sid="sess-aaaa", days=3, pulls=(), role="OWNER"):
     when = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     body = "<!-- atc-claim: %s -->" % sid if sid else "I take this"
     return {"number": number, "updatedAt": when, "closedByPullRequestsReferences": {"nodes": [{"number": 5, "state": s} for s in pulls]},
-            "comments": {"nodes": [{"body": body, "createdAt": when, "authorAssociation": role, "viewerDidAuthor": False,
+            "comments": {"totalCount": 1, "nodes": [{"body": body, "createdAt": when, "authorAssociation": role, "viewerDidAuthor": False,
                                     "author": {"login": "mona"}}]}}
 
 
@@ -141,10 +141,10 @@ class WakeCheck(unittest.TestCase):
             fh.write(text)
         os.chmod(path, 0o755)
 
-    def hook(self, name, word):
+    def hook(self, name, word, note="a note"):
         os.makedirs(os.path.join(self.hooks, name), exist_ok=True)
         with open(os.path.join(self.hooks, name, "install.py"), "w") as fh:
-            fh.write("import sys\nassert sys.argv[1:] == ['--check']\nprint(%r + '  /home/x/settings.json\\n  a note')\n" % word)
+            fh.write("import sys\nassert sys.argv[1:] == ['--check']\nprint(%r + '  /home/x/settings.json\\n  ' + %r)\n" % (word, note))
 
     def memory(self, percent):
         self.tool("memory_pressure", "#!/bin/sh\necho 'System-wide memory free percentage: %d%%'\n" % percent)
@@ -217,13 +217,18 @@ class WakeCheck(unittest.TestCase):
             "3": [inside(3, "OPEN"), inside(9)], "29": [inside(9)],
             "4": [inside(8, "OPEN")], "5": [inside(8, "CLOSED")]})
         self.assertEqual(state, "ACT")
-        self.assertIn("2 open although a merged one contains them: #3 (in #9), #29 (in #9);", text)
+        self.assertIn("2 open whose last commit is inside a merged one: #3 (in #9), #29 (in #9);", text)
         with open(self.state_file + ".groups") as fh:
             self.assertEqual(sorted(int(x) for x in fh), [6, 12, 12], "a hundred at once is more than GitHub answers")
 
         self.assertEqual(self.one(name, landed={"3": [inside(3)]})[0], "OK")
         # merged into somebody's branch is not on main yet
         self.assertEqual(self.one(name, landed={"3": [inside(9, base="stack-1")]})[0], "OK")
+        # a release, main into production: its last commit is main's, and closing it stops the release
+        state, text = self.one(name, prs=[[pr(3, baseRefName="production")]], landed={"3": [inside(9)]})
+        self.assertEqual(state, "OK")
+        self.assertIn("0 open whose", text)
+        self.assertIn("not counted, because closing it can stop a release: #3 (in #9, aims at production)", text)
 
     def test_a_member_whose_commit_could_not_be_looked_up_is_unknown(self):
         for landed in ({"1": None}, {"1": ["more"]}, {"fail": "HTTP 502"}):
@@ -245,13 +250,25 @@ class WakeCheck(unittest.TestCase):
 
         self.assertEqual(self.one("claims", "--claim-hours", "99", claims=claims(claimed(1)))[0], "OK")
 
+    def test_a_long_talk_after_the_claim_hides_nobody(self):
+        """Only the last 100 comments come with the list. The claim can be older than they are."""
+        talk = claimed(7, sid=None)
+        talk["comments"]["totalCount"] = 121
+        whole = claimed(7)["comments"]["nodes"] + talk["comments"]["nodes"] * 120
+        state, text = self.one("claims", claims=claims(talk), issue={"comments": whole})
+        self.assertEqual(state, "ACT")
+        self.assertIn("#7 (session sess-aaaa since ", text)
+        state, text = self.one("claims", claims=claims(talk), issue={"fail": "HTTP 502"})
+        self.assertIn("#7 (holder not read: gh issue view failed: HTTP 502)", text)
+
     def test_more_claims_than_were_read_is_unknown(self):
         self.assertEqual(self.one("claims", claims=claims(claimed(1, days=0), total=140))[0], "UNKNOWN")
 
     def test_hooks_that_differ_from_this_plugin(self):
-        self.assertEqual(self.wake()[1]["installed hooks"], ("OK", "one-hook current, other-hook not installed"))
+        where = " (in your own settings file)"
+        self.assertEqual(self.wake()[1]["installed hooks"], ("OK", "one-hook current, other-hook not installed" + where))
         self.hook("other-hook", "STALE")
-        self.assertEqual(self.one("installed hooks"), ("ACT", "one-hook current, other-hook STALE"))
+        self.assertEqual(self.one("installed hooks"), ("ACT", "one-hook current, other-hook STALE" + where))
         self.assertEqual(self.one("installed hooks", "--by-design", "other-hook")[0], "OK")
         self.hook("other-hook", "CANNOT COMPARE")
         self.assertEqual(self.one("installed hooks", "--by-design", "other-hook")[0], "UNKNOWN")
@@ -259,9 +276,19 @@ class WakeCheck(unittest.TestCase):
             fh.write("raise SystemExit('refusing to touch it')")
         state, text = self.one("installed hooks")
         self.assertEqual(state, "UNKNOWN")
-        self.assertIn("other-hook not read", text)
+        self.assertIn("other-hook not read (refusing to touch it)", text)
         shutil.rmtree(self.hooks)
         self.assertEqual(self.one("installed hooks")[0], "UNKNOWN")
+
+    def test_a_hook_that_blocks_everything_or_does_nothing_is_never_ok(self):
+        self.hook("other-hook", "STALE", "the program is missing: /gone/x.py")
+        state, text = self.one("installed hooks", "--by-design", "other-hook")
+        self.assertEqual(state, "ACT")
+        self.assertIn("other-hook STALE, its program is missing", text)
+        self.hook("other-hook", "NOT INSTALLED", "WARNING: disableAllHooks is on, so no hook runs at all")
+        self.assertEqual(self.one("installed hooks")[0], "OK")
+        self.hook("one-hook", "CURRENT", "WARNING: disableAllHooks is on, so no hook runs at all")
+        self.assertEqual(self.one("installed hooks")[1].split(",")[0], "one-hook switched off: disableAllHooks is on")
 
     def test_armed_auto_merge(self):
         armed = [[pr(7, autoMergeRequest={"mergeMethod": "SQUASH"})]]
@@ -401,13 +428,18 @@ MUTATIONS = [
     (' and x["number"] != p["number"]]', "]", "landed_members"),
     (' and x["baseRefName"] == main', "", "landed_members"),
     ("GROUP = 12 ", "GROUP = 100 ", "landed_members"),
+    ('if into and p["baseRefName"] == main:', "if into:", "landed_members"),
+    ('if i["comments"]["totalCount"] > len(said):', "if False:", "a_long_talk"),
+    ('if "the program is missing" in said:', "if False:", "a_hook_that_blocks"),
+    ('if "disableAllHooks is on" in said and', "if False and", "a_hook_that_blocks"),
+    (' and word != "NOT INSTALLED":', ":", "a_hook_that_blocks"),
     ('elif about["totalCount"] > len(about["nodes"]):', "elif False:", "a_member_whose_commit"),
     ('"ACT" if landed else "UNKNOWN" if unread or missing else "OK"', '"ACT" if landed else "OK"', "a_member_whose_commit"),
     ('any(p["state"] == "OPEN" for p in i["closedByPullRequestsReferences"]["nodes"])', "False", "stale_claims"),
     ('i["updatedAt"] >= before or', "", "stale_claims"),
     ('issues["totalCount"] > len(issues["nodes"])', "False", "more_claims_than"),
     ('"STALE": "ACT"}.get(word, "UNKNOWN")', '"STALE": "ACT"}.get(word, "OK")', "hooks_that_differ"),
-    ('if state == "ACT" and h in a.by_design:', "if h in a.by_design:", "hooks_that_differ"),
+    ('elif state == "ACT" and h in a.by_design:', "elif h in a.by_design:", "hooks_that_differ"),
     ("tuple(int(x) for x in text.split(\".\"))", "text", "the_version_is_compared"),
     ('("behind", "diverged")', '("behind",)', "production"),
     ("if len(found) != 1", "if not found", "production"),
