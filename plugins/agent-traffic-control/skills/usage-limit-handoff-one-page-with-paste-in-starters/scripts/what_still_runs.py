@@ -14,8 +14,9 @@ One line for each program a session started, with how long it has run:
            same command in several sessions is one line, because that is what tool servers look like
   UNKNOWN  something could not be read, so nothing is known about it
 
-What looks like a password or a key is printed as ***, but read the lines before you put them on a page: `ps` drops
-quotes, so a password with a blank in it can stay half visible. It can't
+From the first thing that looks like a password on, the rest of a line is hidden, because nobody can tell from outside
+where a password ends. Read the lines all the same before you put them on a page. The shells above this program and
+what its own output goes through are left out if they began within 10 seconds of it. It can't
 see other computers, other users, cloud jobs, timers of the system, reminders set inside a session, or a program
 that has left its session (nohup, tmux, a service); use --also for the last.
 
@@ -35,16 +36,18 @@ WITH_THE_SESSION = 90      # seconds: what began this soon after the session may
 CLOCKS = 300               # seconds that two ways of reading a session's start may differ
 OWN_SHELL = "/shell-snapshots/"      # only the shell of Claude Code's own Bash tool reads such a file: always work
 SHELL = re.compile(r"^(\S*/)?-?(ba|z|da)?sh\s+(-\w+\s+)*-\w*c\b")
-IDLE = re.compile(r"^(\S*/)?(sleep|tail|cat|cut|head)\b")
+IDLE = re.compile(r"^(\S*/)?(sleep|tail(?!.*\s-\w*[fF])|cat|cut|head)(?=\s|$)")
+WAITS = re.compile(r"^(\S*/)?sleep(?=\s|$)")
+FILTER = re.compile(r"^(\S*/)?(grep|sed|awk|sort|wc|tee|less|jq)(?=\s|$)")
+TOGETHER = 10              # seconds: what began this close to this program belongs to the same call
 STATES = {"idle", "busy", "waiting"}
-FILTER = re.compile(r"^(\S*/)?(grep|sed|awk|sort|wc|tee|less|jq)\b")      # what this program's own lines may go through
-OPTION = r"--?(?:[\w-]*(?:token|secret|passw(?:or)?d|passphrase|credentials?|key)|(?:[\w-]*-)?pass)"
-QUOTE = r"""(?P<q>'"'"'|'\\''|\\"|["'])"""      # also the ways a quote is written inside another quote
-SECRET = re.compile(r"""(?ixs) ( (?:token|secret|passw(?:or)?d|passphrase|credentials?|(?:api|access|private)[-_]?key)\\?['"]?\s*[=:]\s*
-                              | """ + OPTION + r"""(?:\s+|=) | \b(?:bearer|basic)\s+ | ://[^\s/:@]*: )
-                        (?: """ + QUOTE + r"""(?:(?!(?P=q))(?:\\.|.))+ (?P=q)? | [^\s'"@]{6,} )""")
-WHOLE = re.compile(r"""(?is)(["'])(""" + OPTION + r"""=)(?:(?!\1)(?:\\.|.))+""")      # "--password=two words"
-KEY = re.compile(r"\b(?:sk-|gh[a-z]_|github_pat_|xox[a-z]-|AKIA|eyJ)[\w.-]{8,}")
+NAME = r"(?:token|secret|passw(?:or)?d|passphrase|credentials?|(?:api|access|private|secret)[-_]?key)"
+SECRET = re.compile(r"""(?ix) (?: (?:""" + NAME + r"""|[-_](?:key|pass|pwd)) \\*["']?\s*[=:]                    # NAME=value, "name": "value"
+                              | (?<![\w-])--?(?:[\w-]{0,40}""" + NAME + r"""|(?:[\w-]{0,40}-)?(?:key|pass(?:in|out)?))[\s=]
+                              | \bauthorization\\*["']?\s*: | \bbearer\s | \bsshpass\s+-p | \bmysql\w*\s(?:.*\s)?-p(?=\S)
+                              | \b(?:curl|wget)\s(?:.*\s)?(?:-u|--user)[\s=]*[^\s:]*: ) (?=.*\S)""")
+ADDRESS = re.compile(r"(://[^\s/:@]*:)\S+@")                       # a password in an address ends at the last @
+KEY = re.compile(r"\b(?:sk[-_]|gh[a-z]_|github_pat_|glpat-|xox[a-z]-|AKIA|AIza|eyJ)[\w.-]{8,}")
 
 
 def seconds(age):
@@ -56,13 +59,18 @@ def seconds(age):
     return total + int(days or 0) * 86400
 
 
+LINE = re.compile(r"\s*(\d+)\s+(\d+)\s+(?:(-?\d+)\s+)?((?:\d+-)?\d+:[\d:]+)\s+(.*)")      # the third number is the user
+
+
 def programs(text):
-    found = {}
-    for line in text.splitlines():
-        m = re.match(r"\s*(\d+)\s+(\d+)\s+((?:\d+-)?[\d:]+)\s+(.*)", line)
-        if m:
-            found[int(m[1])] = (int(m[2]), seconds(m[3]), m[4])
-    return found
+    """{pid: (parent, seconds, command)}"""
+    lines = filter(None, map(LINE.match, text.splitlines()))
+    return {int(m[1]): (int(m[2]), seconds(m[4]), m[5]) for m in lines}
+
+
+def of_others(text, user):
+    """The programs of other users."""
+    return {int(m[1]) for m in filter(None, map(LINE.match, text.splitlines())) if m[3] and int(m[3]) != user}
 
 
 def sessions(folder, table):
@@ -85,20 +93,40 @@ def below(pid, children):
         yield from below(child, children)
 
 
-def telling(pid, table, children, mine=()):
-    """What goes on in this program or below this wrapper shell: one command for each job, because one shell can hold several."""
-    command = table[pid][2]
-    if pid in mine:                                        # a shell above this program: only what else it started
-        return [job for child in children.get(pid, ()) for job in telling(child, table, children, mine) if not FILTER.match(job)]
-    if not SHELL.match(command):
+def telling(pid, table, children, above=(), own=None):
+    """What goes on in this program or below this shell: one command for each job, because one shell can hold several.
+    `above` are the programs between this one and its session."""
+    command, held = table[pid][2], children.get(pid, ())
+    same_call = own in table and abs(table[pid][1] - table[own][1]) <= TOGETHER
+    if pid == own or same_call and pid not in above and above and FILTER.match(command):
+        return []
+    shell = SHELL.match(command)
+    if not shell and not (pid in above and same_call):
         return [] if IDLE.match(command) else [command]
-    jobs = [job for child in children.get(pid, ()) for job in telling(child, table, children)]
-    loop = "a loop that waits: " + (command.partition("eval ")[2] or command)
-    return list(dict.fromkeys(jobs)) if set(jobs) == {loop} else jobs or [loop]
+    jobs = [job for child in held for job in telling(child, table, children, above, own)]
+    if pid in above and same_call:
+        return jobs
+    loop = "a shell that waits or goes on: " + script(command)
+    if not jobs or pid in above or any(WAITS.match(table[child][2]) for child in held):
+        jobs.append(loop)
+    return [job for n, job in enumerate(jobs) if job != loop or loop not in jobs[:n]]
+
+
+def script(command):
+    """What somebody typed, without what the Bash tool puts around it."""
+    tool = re.search(r"\bsource \S+.*?&& (?:\\?builtin )?eval ", command)
+    return re.sub(r"( < /dev/null)? && pwd( -P)?( >\| \S+)?$", "", command[tool.end():]) if tool else command
 
 
 def short(command, width):
-    command = KEY.sub("***", SECRET.sub(r"\1***", WHOLE.sub(r"\1\2***", command)))       # before it is cut, or half a key would stay
+    most = 10 * width + 1000                                       # a pattern over a very long command takes long
+    if len(command) > most:
+        command = re.sub(r"\S*$", "...", command[:most])           # no half key at the end
+    command = re.sub(r"\\*\\01[12]", " ", command)                # how ps on a Mac writes a new line and a tab
+    command = KEY.sub("***", ADDRESS.sub(r"\1***@", command))
+    found = SECRET.search(command)
+    if found:
+        command = command[:found.end()] + "*** (the rest is hidden)"
     command = re.sub(r"^/\S*/(?=[^\s/]+(\s|$))", "", command)      # python3 script.py, not the whole way to python3
     command = " ".join(command.replace(str(Path.home()), "~").split())
     return command if len(command) <= width else command[: width - 3] + "..."
@@ -109,15 +137,16 @@ def age(total):
     return f"{hours} h {minutes:02d} min" if hours else f"{minutes} min"
 
 
-def report(table, running, unread, also, own, width, out, now):
+def report(table, running, unread, also, own, width, out, now, others=()):
     children = defaultdict(list)
     for pid, (parent, _, _) in table.items():
         children[parent].append(pid)
-    children.pop(own, None)                                # the `ps` that it started
-    mine = {own}
-    while own in table and table[own][0] not in mine:      # this program and the shells above it
-        own = table[own][0]
-        mine.add(own)
+    above, one = [], own                                   # what stands between this program and its session
+    while one in table and one not in running and one not in above:
+        above.append(one)
+        one = table[one][0]
+    inside = one if one in running else None
+    this_call = {one for one in above if table[one][1] - table[own][1] <= TOGETHER}
     runs = 0
     under, early = set(), defaultdict(list)
     for pid, data in sorted(running.items(), key=lambda item: str(item[1].get("name"))):
@@ -131,7 +160,7 @@ def report(table, running, unread, also, own, width, out, now):
         under.update(below(pid, children))
         lines = []
         for child in children.get(pid, ()):
-            jobs = telling(child, table, children, mine) or ([] if child in mine else [table[child][2]])
+            jobs = telling(child, table, children, above, own) or ([] if child in above else [table[child][2]])
             if table[pid][1] - table[child][1] <= WITH_THE_SESSION and OWN_SHELL not in table[child][2]:
                 for command in jobs:
                     early[short(command, width)].append(str(name))
@@ -140,21 +169,23 @@ def report(table, running, unread, also, own, width, out, now):
                 lines.append(f"  RUNS     {age(table[child][1]):>12}  {short(command, width)}")
         if state not in STATES:
             unread.append(f"{name}: state {state!r}")
-        elif state == "busy" and pid not in mine:
+        elif state == "busy" and pid != inside:
             lines.insert(0, "  BUSY     in the middle of a turn")
         if lines:
             runs += len(lines)
             print(f"{name}  (pid {pid}, {str(data.get('cwd', '?')).replace(str(Path.home()), '~')})", file=out)
             print("\n".join(lines), file=out)
-    for pid, (parent, ran, command) in sorted(table.items()):
-        asked = any(w in command for w in also) and pid not in under and pid not in running and pid not in mine
-        if asked and not (SHELL.match(command) and any(w in table[b][2] for b in below(pid, children) for w in also)):
+    asked = {pid for pid, (_, _, command) in table.items() if any(w in command for w in also)} - under - set(running) - this_call - set(others)
+    for pid in sorted(asked):
+        _, ran, command = table[pid]
+        # a shell is left out if the program with the word is listed itself, unless the shell also waits for something
+        if not SHELL.match(command) or not asked.intersection(below(pid, children)) or any(WAITS.match(table[c][2]) for c in children.get(pid, ())):
             runs += 1
             print(f"no session above it  (pid {pid})\n  RUNS     {age(ran):>12}  {short(command, width)}", file=out)
     if early:
         print("began with their session: tool servers, or work?", file=out)
     for command, held in sorted(early.items(), key=lambda item: (len(item[1]), item[0])):
-        print(f"  EARLY    {len(held):>3} x  {command}  ({', '.join(held[:2])}{', ...' if len(held) > 2 else ''})", file=out)
+        print(f"  EARLY    {len(held):>3} x  {command}  ({', '.join(dict.fromkeys(held))})", file=out)
     for one in unread:
         print(f"UNKNOWN  {one}", file=out)
     alive = sum(pid in table for pid in running)
@@ -174,7 +205,7 @@ def main(argv=None):
                         default=Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "sessions")
     args = parser.parse_args(argv)
     try:
-        listed = subprocess.run(["ps", "-Awwo", "pid=,ppid=,etime=,command="], capture_output=True, text=True,
+        listed = subprocess.run(["ps", "-Awwo", "pid=,ppid=,uid=,etime=,command="], capture_output=True, text=True,
                                 errors="replace", timeout=30, check=True).stdout
     except (OSError, subprocess.SubprocessError) as error:
         print(f"UNKNOWN  the list of programs: {type(error).__name__}")
@@ -182,7 +213,7 @@ def main(argv=None):
     table = programs(listed)
     running, unread = sessions(args.sessions, table)
     return report(table, running, [f"{name}: not readable" for name in unread], args.also, os.getpid(),
-                  max(args.width, 20), sys.stdout, time.time())
+                  max(args.width, 20), sys.stdout, time.time(), of_others(listed, os.getuid()))
 
 
 if __name__ == "__main__":

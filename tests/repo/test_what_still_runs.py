@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -20,7 +21,7 @@ PS = """
    11    10    01:59:30 node /opt/server.js
    12    10       25:00 /bin/zsh -c source /x/snap.sh && eval './tests.sh all' && pwd
    13    12       25:00 /bin/bash /work/tests.sh all
-   14    12       00:03 sleep 20
+   14    13       00:03 sleep 20
    20     1  1-01:00:00 /opt/tool/claude --args
    21    20  1-00:59:50 node /opt/server.js
    30     1    03:00:00 /opt/tool/claude --args
@@ -58,7 +59,7 @@ class WhatStillRuns(unittest.TestCase):
 
     def test_a_waiting_loop_is_named_and_not_its_sleep(self):
         said = run(self.folder, ALL)[1]
-        assert "a loop that waits: 'until grep -q done log" in said
+        assert "a shell that waits or goes on: 'until grep -q done log" in said
         assert not any(line.split("min  ")[-1].startswith("sleep") for line in said.splitlines())
 
     def test_what_began_with_the_session_is_shown_and_never_all_clear(self):
@@ -86,32 +87,36 @@ class WhatStillRuns(unittest.TestCase):
         code, said = run(self.folder, {40: ("Alone", "idle")}, startedAt=began - 86400_000)
         assert code == 4 and "UNKNOWN  Alone: program 40 did not begin when this session did" in said
 
-    def test_passwords_and_keys_are_not_printed(self):
-        made_up = "hunter" + "2hunter2"
-        for command in ("run --api-key %s x", "run --token=%s x", "X_TOKEN=%s run x", "curl -H 'Authorization: Bearer %s' x",
-                        "psql postgres://me:%s@host/x", "run '{\"password\": \"%s\"}' x", "run gh" + "p_%s x", "run s" + "k-%s x"):
+    def test_nothing_after_a_password_is_printed(self):
+        """Where a password ends depends on the quoting, and ps drops quotes. So the rest of the line goes with it."""
+        for command in ("run --api-key %s x", "run --token=%s x", "X_TOKEN=%s run x", "curl -H 'Authorization: Bearer %s' x", "run '{\"password\": \"%s\"}' x",
+                        "gpg --passphrase %s x", "run --pass %s", "run --db-pass %s", "run --passwd %s", "run --credentials %s", "run -passphrase %s", "openssl -passin pass:%s",
+                        "SECRET_KEY=%s run", "OPENAI_KEY=%s run", "DB_PASS=%s run", "run '{\"secret_key\": \"%s\"}'", "run '{\"apiKey\":\"%s\"}'", "curl -H 'X-Api-Key: %s'",
+                        "curl -H 'Authorization: token %s' x", "curl -H 'Authorization: ApiKey %s' x", "curl -u me:%s https://h/x", "curl --user me:%s x", "mysql -u root -p%s x",
+                        "sshpass -p %s ssh h x", "run --use-token --password %s x", "TOKEN= PASSWORD=%s run", "curl --token \\\\012  %s x", "docker run -e \"DB_PASSWORD=%s\" x",
+                        "ssh h \"run '{\\\\\\\"password\\\\\\\": \\\\\\\"%s\\\\\\\"}'\" x"):
+            for value in ("hunter2hunter2", "p@hunter-long", "ahunter", "\"correct hunter\"", "'correct hunter'", "$'hunter2'", "correct\\ hunter", "cor'rect hunter'", "correct hunter"):
+                said = tool.short(command % value, 300)
+                assert "hunter" not in said and "***" in said, said
+        assert "hunt" not in tool.short("run --token hunter2hunter2", 20), "cut first, half of it would stay"
+
+    def test_a_key_is_known_by_its_look_and_a_password_in_an_address(self):
+        made_up = "hunter2" * 3
+        for command in ("run gh" + "p_%s x", "run s" + "k-%s x", "run s" + "k_live_%s x", "cat <<EOF\\012s" + "k-%s\\012EOF\\012 x", "psql postgres://me:%s@host/x", "psql postgres://me:p@%s@host/x"):
             said = tool.short(command % made_up, 150)
             assert "hunter" not in said and "***" in said and said.endswith("x"), said
-        for command in ("python3 count_tokens.py --all", "pytest tests/test_key_holder.py", "git push origin key-colours"):
-            assert tool.short(command, 150) == command
-        assert "hunt" not in tool.short("run --token " + made_up, 20), "cut first, half of it would stay"
 
-    def test_a_quoted_password_with_spaces_is_hidden_whole(self):
-        for command in ('run --password "correct horse battery" x', "run --password 'correct horse battery' x", 'run --password="correct horse battery" x',
-                        'run "--password=correct horse battery" x', """run '{"password": "correct horse battery"}' x""", 'run --password "correct \\"horse\\" battery" x',
-                        """eval 'run --password '"'"'correct horse battery'"'"' x""", """eval 'run --password '\\''correct horse battery'\\'' x""",
-                        'run "{\\"password\\": \\"correct horse battery\\"}" x'):
-            said = tool.short(command, 150)
-            assert not any(w in said for w in ("correct", "horse", "battery")) and "***" in said and said.endswith("x"), said
-        assert "battery" not in tool.short('run --password "correct horse battery', 150), "a quote that never closes"
-
-    def test_each_name_for_a_password_is_known_as_an_option_too(self):
-        for name in ("--passphrase", "--passwd", "--password", "--pass", "--db-pass", "--credentials", "--api-key", "--auth-token", "-passphrase"):
-            for command in ("gpg %s correct-horse x", 'gpg %s "correct horse" x', "gpg %s=correct-horse x", 'gpg "%s=correct horse" x'):
-                said = tool.short(command % name, 150)
-                assert "horse" not in said and said.endswith("x"), said
-        for command in ("make --bypass everything", "run --passes 1000000"):
+    def test_ordinary_commands_stay_whole(self):
+        for command in ("python3 count_tokens.py --all", "pytest tests/test_key_holder.py", "git push origin key-colours", "make --bypass everything", "run --passes 1000000",
+                        "run --monkey business.py", "pytest -k basic tests/test_one.py", "curl http://localhost:8080/health", "run --max-tokens 1000 job.py", "PWD=/work run", "curl -u x"):
             assert tool.short(command, 150) == command
+
+    def test_a_very_long_command_takes_no_time_and_shows_no_half_key(self):
+        began = time.monotonic()
+        for text in ("-" * 100_000, "a-" * 50_000, "://a:" * 20_000, "mysql " * 20_000, "token " * 20_000):
+            tool.short("run " + text, 150)
+        assert time.monotonic() - began < 5
+        assert "hunter" not in tool.short("psql postgres://me:" + "hunter" * 900 + "@host", 150), "cut before the @ that tells it is one"
 
     def test_two_jobs_below_one_shell_are_two_lines(self):
         ps = PS + "   33    30       08:00 /bin/zsh -c source /x/snap.sh && eval 'python3 watcher.py & python3 feeder.py & wait'\n" \
@@ -123,7 +128,7 @@ class WhatStillRuns(unittest.TestCase):
         script = "/bin/zsh -c source /x/snap.sh && eval '(sleep 900; ./later.sh) & python3 now.py'"
         ps = PS + f"   33    30       08:00 {script}\n   34    33       08:00 {script}\n   35    34       08:00 sleep 900\n   36    33       08:00 python3 now.py\n"
         said = run(self.folder, {30: ("Waiter", "idle")}, ps=ps)[1]
-        assert "python3 now.py\n" in said and "a loop that waits: '(sleep 900; ./later.sh)" in said
+        assert "python3 now.py\n" in said and "a shell that waits or goes on: '(sleep 900; ./later.sh)" in said
 
     def test_a_program_inside_tmux_is_found_by_its_word(self):
         ps = PS + "   60     1    05:00:00 tmux new -d\n   61    60    05:00:00 -bash\n   62    61    04:00:00 python3 /work/harvest.py\n"
@@ -181,6 +186,64 @@ class WhatStillRuns(unittest.TestCase):
         code, said = run(self.folder, {20: ("Quiet", "busy")}, ps=ps, own=51)
         assert code == 3 and said.count("RUNS  ") == 1 and "python3 watcher.py\n" in said, said
 
+    WRAP = "/bin/zsh -c source /x/snap.sh && eval '%s'"
+
+    def inventory(self, rows, own, states=None, **more):
+        """`rows` hang below session 20, or stand on their own; this program is number `own`."""
+        return run(self.folder, states or {20: ("Quiet", "idle")}, ps=PS + rows, own=own, **more)
+
+    def test_a_filter_is_left_out_only_when_it_belongs_to_this_call(self):
+        rows = f"  50 20 30:00 {self.WRAP % 'awk -f simulate.awk & sort-photos all & python3 what_still_runs.py'}\n" \
+               "  51 50 30:00 awk -f simulate.awk\n  52 50 00:01 sort-photos all\n  53 50 00:01 python3 what_still_runs.py\n"
+        said = self.inventory(rows, 53)[1]
+        assert "awk -f simulate.awk\n" in said and "sort-photos all\n" in said, said
+
+    def test_a_program_that_calls_this_one_is_shown(self):
+        for keeper in ("python3 keeper.py", "bash ./nightly.sh"):
+            rows = f"  50 20 01:30:00 {self.WRAP % keeper}\n  51 50 01:30:00 {keeper}\n  52 51 00:01 python3 what_still_runs.py\n"
+            code, said = self.inventory(rows, 52)
+            assert code == 3 and f"1 h 30 min  {keeper}\n" in said, said
+        rows = f"  50 20 01:30:00 {self.WRAP % 'while true; do python3 what_still_runs.py; ./step.sh; done'}\n  52 50 00:01 python3 what_still_runs.py\n"
+        assert "./step.sh" in self.inventory(rows, 52)[1]
+
+    def test_run_inside_an_inner_session_the_outer_one_is_shown_as_it_is(self):
+        rows = f"  50 20 01:00:00 {self.WRAP % 'claude -p go'}\n  60 50 01:00:00 claude -p go\n" \
+               f"  61 60 30:00 {self.WRAP % 'python3 job.py & python3 what_still_runs.py'}\n  62 61 30:00 python3 job.py\n  63 61 00:01 python3 what_still_runs.py\n"
+        said = self.inventory(rows, 63, {20: ("Outer", "busy"), 60: ("Inner", "busy")})[1]
+        assert said.count("BUSY") == 1 and "1 h 00 min  claude -p go\n" in said and said.count("  python3 job.py\n") == 1, said
+
+    def test_a_shell_that_waits_beside_its_job_is_two_lines(self):
+        for script in ("python3 now.py & while true; do ./later.sh; sleep 60; done", "python3 now.py & sleep 900; ./later.sh"):
+            rows = f"  50 20 30:00 {self.WRAP % script}\n  51 50 30:00 python3 now.py\n  52 50 00:20 sleep 60\n"
+            said = self.inventory(rows, 999)[1]
+            assert "  python3 now.py\n" in said and "./later.sh" in said, said
+
+    def test_a_name_that_only_begins_like_a_small_tool_is_work(self):
+        for name in ("cut-video --all", "./tail-uploader", "tail -f app.log"):
+            rows = f"  50 20 30:00 {self.WRAP % (name + ' & python3 now.py & wait')}\n  51 50 30:00 {name}\n  52 50 30:00 python3 now.py\n"
+            said = self.inventory(rows, 999)[1]
+            assert f"min  {name}\n" in said and "min  python3 now.py\n" in said, said
+
+    def test_a_word_finds_the_loop_that_keeps_starting_sessions(self):
+        rows = "  50 1 05:00:00 bash -c while true; do claude -p harvest; sleep 60; done\n  60 50 10:00 claude -p harvest\n"
+        said = self.inventory(rows, 999, {20: ("Quiet", "idle"), 60: ("Inner", "idle")}, also=["harvest"])[1]
+        assert "no session above it  (pid 50)" in said, said
+
+    def test_a_word_finds_the_program_that_started_this_session(self):
+        rows = f"  50 1 05:00:00 /bin/bash /work/overnight.sh\n  60 50 02:00:00 claude -p go\n  61 60 00:02 {self.WRAP % 'python3 what_still_runs.py --also overnight'}\n" \
+               "  62 61 00:01 python3 what_still_runs.py --also overnight\n"
+        code, said = self.inventory(rows, 62, {60: ("Inner", "busy")}, also=["overnight"])
+        assert code == 3 and "bash /work/overnight.sh\n" in said and "what_still_runs" not in said, said
+
+    def test_a_word_finds_an_old_program_that_this_one_runs_below(self):
+        rows = "  50 1 05:00:00 tmux new -s harvest\n  51 50 05:00:00 -zsh\n  52 51 00:01 python3 what_still_runs.py --also harvest\n"
+        code, said = self.inventory(rows, 52, also=["harvest"])
+        assert code == 3 and "tmux new -s harvest\n" in said and "what_still_runs" not in said, said
+
+    def test_the_text_of_a_loop_is_not_cut_inside_a_word(self):
+        rows = "  50 20 30:00 /bin/bash -c until ./retrieval check; do sleep 5; done\n  51 50 00:01 sleep 5\n"
+        assert "until ./retrieval check; do sleep 5; done" in self.inventory(rows, 999)[1]
+
     def test_the_age_is_read_with_days_and_without(self):
         assert [tool.seconds(a) for a in ("00:07", "02:03", "1:00:00", "2-01:00:00")] == [7, 123, 3600, 176400]
 
@@ -192,11 +255,24 @@ class WhatStillRuns(unittest.TestCase):
         (self.folder / "own.json").write_text(json.dumps(dict(pid=os.getpid(), name="Tests", status="busy", cwd="/work")))
         done = subprocess.run([sys.executable, str(HERE), "--sessions", str(self.folder)], capture_output=True, text=True, timeout=60)
         assert "1 sessions running" in done.stdout and "UNKNOWN" not in done.stdout, done.stdout + done.stderr
-        listed = subprocess.run(["ps", "-Awwo", "pid=,ppid=,etime=,command="], capture_output=True, text=True, timeout=60, check=True)
+        listed = subprocess.run(["ps", "-Awwo", "pid=,ppid=,uid=,etime=,command="], capture_output=True, text=True, timeout=60, check=True)
         table = tool.programs(listed.stdout)
         parent, age, command = table[child.pid]
         assert parent == os.getpid() and age < 60 and "time.sleep(60)" in command
         assert len(table) == len(listed.stdout.splitlines()), "a line of ps was not understood"
+        assert child.pid not in tool.of_others(listed.stdout, os.getuid())
+
+    def test_every_session_with_the_same_early_program_is_named(self):
+        ps = PS + "".join(f"  {n} 1 01:00:00 claude\n  {n + 1} {n} 59:50 python3 keeper.py\n" for n in (60, 70, 80))
+        said = run(self.folder, {60: ("Alpha", "idle"), 70: ("Beta", "idle"), 80: ("Gamma", "idle")}, ps=ps)[1]
+        assert "3 x  python3 keeper.py  (Alpha, Beta, Gamma)" in said, said
+
+    def test_a_word_does_not_find_programs_of_other_users(self):
+        ps = "  10 1 501 02:00:00 claude\n  50 1 502 05:00:00 python3 feeder.py theirs\n  51 1 501 05:00:00 python3 feeder.py mine\n"
+        table, out = tool.programs(ps), io.StringIO()
+        (self.folder / "10.json").write_text(json.dumps(dict(pid=10, name="A", status="idle")))
+        tool.report(table, tool.sessions(self.folder, table)[0], [], ["feeder"], 999, 150, out, NOW, tool.of_others(ps, 501))
+        assert "feeder.py mine" in out.getvalue() and "theirs" not in out.getvalue()
 
     def test_it_can_change_nothing(self):
         text = HERE.read_text()
