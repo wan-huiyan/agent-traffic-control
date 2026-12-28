@@ -54,7 +54,7 @@ One loop took the fifth field for the completion time. The laptop slept, the fir
 When a helper reports that it has finished, look for loops it left behind. Two kinds never end. One searches for the job by name, and that name stands in the command line of every such loop, so two of them keep each other waiting (on Linux most likely one alone does). The other waits for a line in a log that the job no longer writes. Once nine such loops ran for 20 hours after the test had ended. They cost little, but the helper is shown as "running" all that time.
 
 ```bash
-# every session's wait loops, with parent and age
+# the wait loops of all sessions, with parent and age
 ps -axww -o pid,ppid,etime,command | command grep -E 'sh -[a-z]*c' | command grep -E 'pgrep -f|until|while'
 # the real job, without wrapper shells and this search
 ps -axww -o pid,etime,command | command grep -F '<job script>' | command grep -vE '^ *[0-9]+ +[0-9:-]+ +-?([^ ]*/)?((ba|z|da|k)?sh -[a-z]*c|grep -F)( |$)'
