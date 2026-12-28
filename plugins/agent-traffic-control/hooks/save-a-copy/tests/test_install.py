@@ -114,6 +114,16 @@ def test_check_looks_for_the_program_where_the_entry_points(home, tmp_path):
     assert entry("python3 '%s'" % there).startswith("STALE") and "somewhere else" in home.out and "missing" not in home.out
 
 
+def test_a_link_where_the_program_belongs_becomes_a_file_of_its_own(home, tmp_path):
+    theirs = tmp_path / "checkout.py"
+    theirs.write_text("# somebody's checkout")
+    home.program.parent.mkdir(parents=True)
+    home.program.symlink_to(theirs)
+    assert home() and home.rc == 0
+    assert not home.program.is_symlink() and theirs.read_text() == "# somebody's checkout"
+    assert home("--check").startswith("CURRENT")
+
+
 def test_check_tells_what_is_stale(home):
     home()
     home.program.write_text("# older\n")
