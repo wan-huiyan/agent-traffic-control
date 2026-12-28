@@ -2,6 +2,9 @@
 import importlib.util
 import io
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -93,6 +96,20 @@ class WhatStillRuns(unittest.TestCase):
 
     def test_the_age_is_read_with_days_and_without(self):
         assert [tool.seconds(a) for a in ("00:07", "02:03", "1:00:00", "2-01:00:00")] == [7, 123, 3600, 176400]
+
+    def test_the_real_list_of_programs_shows_a_child_of_this_one(self):
+        """The rest uses a made-up list. This one asks the real `ps`, so GitHub's Linux and a Mac both prove it."""
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        self.addCleanup(child.wait)
+        self.addCleanup(child.kill)
+        (self.folder / "own.json").write_text(json.dumps(dict(pid=os.getpid(), name="Tests", status="busy", cwd="/work")))
+        done = subprocess.run([sys.executable, str(HERE), "--sessions", str(self.folder)], capture_output=True, text=True, timeout=60)
+        assert "1 sessions running" in done.stdout and "UNKNOWN" not in done.stdout, done.stdout + done.stderr
+        listed = subprocess.run(["ps", "-Awwo", "pid=,ppid=,etime=,command="], capture_output=True, text=True, timeout=60, check=True)
+        table = tool.programs(listed.stdout)
+        parent, age, command = table[child.pid]
+        assert parent == os.getpid() and age < 60 and "time.sleep(60)" in command
+        assert len(table) == len(listed.stdout.splitlines()), "a line of ps was not understood"
 
     def test_it_can_change_nothing(self):
         text = HERE.read_text()
