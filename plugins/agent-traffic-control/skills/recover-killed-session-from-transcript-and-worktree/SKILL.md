@@ -47,11 +47,11 @@ It is often short, or it ends abruptly. If the file is still growing, the sessio
 
 ## 3. Read three things out of it
 
-Don't read a file of several megabytes into your context. A user message is sometimes a string and sometimes a list; an assistant message is always a list.
+Don't read a file of several megabytes into your context. A user message is sometimes a string and sometimes a list (one with a picture, for example: see the last point on this page); an assistant message is always a list.
 
 ```bash
 f=~/.claude/projects/<folder>/<the file you picked>.jsonl
-# what the user said: decisions and instructions (messages with a picture are lists: see the last point on this page)
+# what the user said: decisions and instructions
 jq -rc 'select(.type=="user" and (.message.content|type=="string")) | .message.content' "$f" \
   | grep -viE 'system-reminder|tool_result'
 # the last things that happened, and so the cause

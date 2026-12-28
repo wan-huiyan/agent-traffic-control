@@ -23,10 +23,9 @@ You send an agent only to decide: a judge over several designs, "pick the mechan
 
 ## If it says "DONE", "created" or "provisioned live"
 
-**Read what it ran, not its own report.** This prints every tool call of the run except the ones that only read files:
+**Read what it ran, not its own report.** This prints every tool call of the run except the ones that only read files. `<session>` is `~/.claude/projects/<folder>/<session id>`, without `.jsonl`. For an agent that was sent without a workflow, `WF` is `<session>/subagents`.
 
 ```sh
-# <session> is ~/.claude/projects/<folder>/<session id>, without .jsonl. An agent sent without a workflow: "<session>/subagents"
 WF="<session>/subagents/workflows/<run-id>"
 python3 - "$WF" <<'PY'
 import json,glob,sys
