@@ -474,7 +474,7 @@ def test_check_knows_the_hook_behind_a_wrapper_and_names_what_was_taken_out(home
         assert "not in the settings as this installer writes them: Bash(git push:*)" in run.stdout and "on purpose" in run.stdout
         assert "started by" in run.stdout and "list of publishing tools" not in run.stdout, run.stdout
         assert "is not started with" not in run.stdout, run.stdout
-        assert ("cannot tell from here" in run.stdout) == ("$@" in start), run.stdout
+        assert "cannot tell from here" in run.stdout, run.stdout
         assert "removed" in installer(home, "--uninstall").stdout
         assert settings_of(home) == {}
 
@@ -536,7 +536,13 @@ def test_check_knows_entries_that_never_run_or_cannot_ask(home):
         assert said.startswith("STALE  ") and "is not started with pre-tool-use" in said, mode
     program = str(home / ".claude" / "tools" / "resume-gate" / "resume_gate.py")
     said = changed(home, lambda s: s["hooks"]["PreToolUse"][0]["hooks"][0].update(command="/usr/bin/python3 pre-tool-use " + program))
-    assert said.startswith("STALE  ") and "is not started with pre-tool-use" in said
+    assert said.startswith("CANNOT COMPARE  ") and "cannot tell from here" in said, said
+    for good in ("sh -c 'python3 %s' MODE", "python3 '%s' MODE || echo 'resume_gate.py failed' >&2", "python3 '%s' MODE 2>>$HOME/resume_gate.py.log",
+                 "M=MODE; python3 '%s' $M", "/opt/launch.sh MODE '%s'"):              # the first never gets its mode, the others do
+        said = changed(home, lambda s: every(s, command=lambda h: (good % program).replace("MODE", h["command"].split()[-1])))
+        assert said.startswith("CANNOT COMPARE  ") and "is not started with" not in said, said
+    said = changed(home, lambda s: every(s, args=lambda h: [program, "'%s'" % h["command"].split()[-1]], command="/usr/bin/python3"))
+    assert said.startswith("STALE  ") and "is not started with pre-tool-use" in said, said
     for extra in ("--mode pre-tool-use", "x pre-tool-use", "pre-tool-use-now"):     # the program reads its first word and no other
         said = changed(home, lambda s: every(s, command=lambda h: h["command"].replace("pre-tool-use", extra)))
         assert said.startswith("STALE  ") and "is not started with pre-tool-use" in said, said

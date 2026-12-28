@@ -256,7 +256,8 @@ def as_sh_reads(word):
         elif part[0] == "\\":
             out += part[1:]
         else:
-            out += os.path.expandvars(os.path.expanduser(part) if n == 0 else part)
+            tilde = n == 0 and ("/" in part or part == word)        # ~"/x" is no home folder
+            out += os.path.expandvars(os.path.expanduser(part) if tilde else part)
     return out
 
 
@@ -281,6 +282,35 @@ def script_of(handler):
     found = re.search(r"""[^\s'"=;&|()]*(?<![\w.-])%s(?![\w.])""" % re.escape(PROGRAM),
                       "\n".join(words) if isinstance(args, list) else command)
     return os.path.expandvars(os.path.expanduser(found.group(0))) if found else None
+
+
+def plain(handler):
+    """(Python, the program, the words after it) of an entry that does nothing but start Python with our program.
+    None for every other entry: a wrapper, `|| true` or a second command can do anything, so nobody can tell from here."""
+    command, args = str(handler.get("command", "")), handler.get("args")
+    if isinstance(args, list):
+        words = [command] + [str(a) for a in args]
+    else:
+        found = re.findall(r"""(?:'[^']*'|"(?:[^"\\]|\\.)*"|\\.|[^\s'"\\])+""", command)
+        bare = [re.sub(r"""'[^']*'|"(?:[^"\\]|\\.)*"|\\.""", "", word) for word in found]
+        closed = re.fullmatch(r"""(?:'[^']*'|"(?:[^"\\]|\\.)*"|\\.|[^'"\\])*""", command)
+        if not closed or re.search(r"""^[^']*"[^"]*\\""", command) or "\n" in command or "`" in command or "$(" in command:
+            return None
+        if any(re.search(r"[;&|<>()#*?\[\]]", word) or re.search(r"\s", os.path.expandvars(word)) for word in bare):
+            return None                     # more than words, or a value with a blank that sh would cut in two
+        words = [as_sh_reads(word) for word in found]
+    if not words or not re.fullmatch(r"python[\d.]*", os.path.basename(words[0])):
+        return None
+    rest = words[1:]
+    while rest and re.fullmatch(r"-[BEIPOSsu]+", rest[0]):
+        rest = rest[1:]
+    return (words[0], rest[0], rest[1:]) if rest and os.path.basename(rest[0]) == PROGRAM else None
+
+
+def sure_of_path(handler):
+    """Is the path that script_of() found the one that is started? Not if the entry names the program more than once."""
+    said = [str(handler.get("command", ""))] + [str(a) for a in handler.get("args") or []]
+    return plain(handler) is not None or " ".join(said).count(PROGRAM) == 1
 
 
 def reaches(matcher, name):
@@ -398,7 +428,7 @@ def check(settings, script):
     if not mine:
         return "NOT INSTALLED", ["no entry in the settings"]
     wrong, notes, unsure = [], [], False
-    for path in sorted({script_of(h) for _, _, h in mine}):
+    for path in sorted({script_of(h) for _, _, h in mine if sure_of_path(h)}):
         if not os.path.isabs(path) and not path.startswith(("~", "$HOME", "${HOME}")):
             unsure = True                   # after a `cd`, or behind a variable that only Claude Code sets
             notes.append("cannot follow this path from here: %s. Look yourself whether the program is there" % path)
@@ -408,6 +438,8 @@ def check(settings, script):
             unsure = True
             notes.append("this installer lies beside the installed program, so the two cannot be compared: "
                          "run --check from the plugin's own folder")
+        elif not os.access(path, os.R_OK):
+            wrong.append("the program cannot be read: %s. Claude Code then blocks every call that these entries match" % path)
         elif pathlib.Path(path).read_bytes() != pathlib.Path(script).read_bytes():
             wrong.append("the installed program differs from this one. It is older, or somebody changed it on this "
                          "machine, so compare before you replace it:")
@@ -429,14 +461,13 @@ def check(settings, script):
             wrong.append("%s: it stands under %s, where it does nothing" % (entry, event))
         elif (start or h.get("if")) and not reaches(g.get("matcher"), tool):
             wrong.append("%s: the matcher %r never lets it run" % (entry, g.get("matcher")))
-        line = " ".join([str(h.get("command"))] + [str(a) for a in h.get("args") or []])
-        before, _, words = line.rpartition(PROGRAM)
-        if not re.match(r"""['"]?\s+(['"]?)%s\1(?![\w-])""" % mode, words):       # it reads its first word, and no other
-            if mode in words and not re.match(r"""\s*\S*python[\d.]*(?:\s+-\w+)*\s+['"]?[^\s'"]*$""", before):
-                unsure = True               # a wrapper stands in front and may pass the words on in its own way
-                notes.append("%s: cannot tell from here whether the program is started with %s" % (entry, mode))
-            else:
-                wrong.append("%s: the program is not started with %s" % (entry, mode))
+        if plain(h) is None:
+            unsure = True
+            notes.append("%s: written another way than this installer does, so it cannot tell from here whether it runs" % entry)
+        elif plain(h)[2][:1] != [mode]:                 # it reads its first word, and no other
+            wrong.append("%s: the program is not started with %s" % (entry, mode))
+        elif shutil.which(plain(h)[0]) is None and not isinstance(h.get("args"), list):
+            wrong.append("%s: there is no %s to start it" % (entry, plain(h)[0]))
         if start and h.get("if"):
             wrong.append("%s: it has an `if`, and Claude Code never runs such an entry on this event" % entry)
         if isinstance(h.get("args"), list) and shutil.which(str(h.get("command"))) is None:
