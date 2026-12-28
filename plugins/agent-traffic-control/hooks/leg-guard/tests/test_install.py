@@ -158,13 +158,13 @@ def test_uninstalling_from_one_settings_file_does_not_break_another():
     assert _run("--check", "--settings", str(project), home=str(home)).stdout.startswith("CURRENT  ")
 
 
-def _check_with(d, args, **changed):
+def _check_with(d, options, **changed):
     s = json.loads((d / "settings.json").read_text())
     group = s["hooks"]["PreToolUse"][0]
     group["matcher"] = changed.pop("matcher", group["matcher"])
     group["hooks"][0].update(changed)
     (d / "settings.json").write_text(json.dumps(s))
-    return _run("--check", *args, home=str(d)).stdout
+    return _run("--check", *options, home=str(d)).stdout
 
 
 def test_check_knows_an_entry_that_claude_code_would_run():
