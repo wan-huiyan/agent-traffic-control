@@ -124,6 +124,47 @@ def test_a_link_where_the_program_belongs_becomes_a_file_of_its_own(home, tmp_pa
     assert home("--check").startswith("CURRENT")
 
 
+def test_an_entry_with_args_is_ours_too(home, tmp_path):
+    """--check said NOT INSTALLED, and uninstalling another settings file deleted the program that this entry starts."""
+    two = str(tmp_path / "two.json")
+    home("--settings", two)
+    home.put({"hooks": {"PreToolUse": [{"matcher": "^Bash$", "hooks": [
+        {"type": "command", "command": "/usr/bin/python3", "args": [str(home.program)]}]}]}})
+    assert home("--check").startswith("STALE") and "missing" not in home.out
+    home("--uninstall", "--settings", two)
+    assert home.program.exists()
+    home()
+    assert len(home.read()["hooks"]["PreToolUse"]) == 1
+
+
+def test_what_is_taken_out_is_named_and_a_changed_program_is_kept(home):
+    home()
+    s = home.read()
+    both = "/usr/bin/true --my-log; " + s["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+    for how in ((), ("--uninstall",)):
+        home()
+        s = home.read()
+        s["hooks"]["PreToolUse"][0]["hooks"][0]["command"] = both
+        home.put(s)
+        assert "--my-log" in home(*how), home.out
+    home()
+    assert "--my-log" not in home() and "kept" not in home.out
+    home.program.write_text("# my own limit\n")
+    assert "kept the program that was there" in home()
+    kept = [p for p in home.program.parent.iterdir() if p.name.startswith("save_a_copy.before-")]
+    assert len(kept) == 1 and kept[0].read_text() == "# my own limit\n" and str(kept[0]) in home.out
+
+
+def test_check_reads_the_path_as_sh_does(home):
+    home()
+    for command in ("python3 ~/%s", 'python3 "$HOME"/%s', 'python3 "$HOME/%s"', "sh -c '/usr/bin/python3 ~/%s'"):
+        s = home.read()
+        s["hooks"]["PreToolUse"][0]["hooks"][0]["command"] = command % home.program.relative_to(home.program.parents[3])
+        home.put(s)
+        assert home("--check").startswith("STALE") and "missing" not in home.out, home.out
+        assert ("somewhere else" in home.out) == command.startswith("sh"), home.out
+
+
 def test_check_tells_what_is_stale(home):
     home()
     home.program.write_text("# older\n")

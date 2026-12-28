@@ -15,7 +15,7 @@ from pathlib import Path
 HOOKS = Path(__file__).resolve().parents[2] / "plugins/agent-traffic-control/hooks"
 FILES = {p.parent.name: p.read_text(encoding="utf-8") for p in sorted(HOOKS.glob("*/install.py"))}
 ALIKE = {"read": set(FILES), "replace": set(FILES), "write": set(FILES), "script_of": {"leg-guard", "resume-gate"},
-         "as_sh_reads": {"leg-guard", "resume-gate"},
+         "as_sh_reads": set(FILES), "plain": {"leg-guard", "resume-gate"}, "sure_of_path": {"leg-guard", "resume-gate"},
          "reaches": {"leg-guard", "resume-gate"}}
 
 
