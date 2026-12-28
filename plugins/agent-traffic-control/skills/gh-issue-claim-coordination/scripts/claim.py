@@ -19,9 +19,9 @@ again, and goes on only if its own claim is that first one. The same session
 claiming again gets RESUMED instead of CLAIMED.
 
 Anybody can comment on a public issue, and the session id stands there for all to
-copy. So a claim or release counts only from somebody who can write to the
-repository (GitHub calls them OWNER, MEMBER or COLLABORATOR) or from your own
-account. One that does not count is named in the output. An edited comment counts
+copy. So a claim or release counts only from somebody whom GitHub lists as OWNER,
+MEMBER or COLLABORATOR, or from your own account. An app is listed as none of them.
+One that does not count is named in the output. An edited comment counts
 like any other: whoever can edit it could also have written a new one.
 
 The session id is $CLAIM_SESSION_ID, else $CLAUDE_CODE_SESSION_ID. Subagents may
@@ -88,8 +88,8 @@ def holder(comments, told=None):
         kind, sid = m.groups()
         if not c.counts:
             if told is not None:
-                told.append("NOTE: a %s for session %s does not count: %s wrote it, who cannot write to "
-                            "this repository." % (kind, sid, c.author))
+                told.append("NOTE: a %s for session %s does not count: GitHub does not list %s as owner, "
+                            "member or collaborator here." % (kind, sid, c.author))
         elif kind == "claim" and held is None:
             held, since = sid, c.when
         elif kind == "release" and sid == held:
@@ -129,7 +129,9 @@ def claim(issue, me):
                                "so it may belong to another session on this account.")
         gh("issue", "comment", issue, "--body",
            "<!-- atc-claim: %s -->\nClaimed by session `%s`." % (me, me))
-        held = holder(view(issue)[3])[0]
+        late = []
+        held = holder(view(issue)[3], late)[0]
+        say([line for line in late if line not in told])      # one that arrived in between
         if held != me:
             # Leave assignee and label alone: on a shared login they are the winner's.
             if held is None:

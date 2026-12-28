@@ -77,7 +77,7 @@ machine, nearly all of which never had anything outstanding.
 
 ## What it gates
 
-**What asks today: `git push`, and tools that publish.** Not commit: local commits are cheap and
+**What asks today: `git push`, and the publishing tools on the two lists in `install.py`.** Not commit: local commits are cheap and
 constant, and blocking them is pure friction.
 
 > ⚠️ **A merge does not ask.** The installer writes entries for the `gh` commands below too, and until
@@ -103,7 +103,7 @@ The installer writes entries for:
   verb in the command at all)
 - `gh api` (covers a PR merge done via the REST API, e.g. `gh api -X PUT .../pulls/<n>/merge`)
 - `gh release create`
-- any tool that publishes — see `OWN_PUBLISH_TOOLS` and `CONNECTOR_PUBLISH_TOOLS` in `install.py`.
+- the tools on two lists in `install.py`, `OWN_PUBLISH_TOOLS` and `CONNECTOR_PUBLISH_TOOLS`, and no others.
   Connectors are matched by the end of the tool's name, because the server in the middle is often a
   random id. Tools that only read stay silent, and so do messages between sessions of the desktop app
 
@@ -165,19 +165,21 @@ cd ~/.claude/tools/resume-gate && python3 install.py
 
 **To uninstall:** `python3 ~/.claude/tools/resume-gate/install.py --uninstall`. It takes out this hook's
 own entries, one by one; other hooks and everything you changed since stay. Don't copy an old settings
-file back, as this page used to say: that also throws away every setting changed after the copy.
+file back, as this page used to say: that also throws away every setting changed after the copy. An older
+installer left such a copy, `settings.json.pre-resume-gate.bak`. Nothing uses it now.
 
 **To see what is installed:** `python3 install.py --check`, run from the plugin's own folder. It changes
 nothing and starts with one of these:
 
 | It says | It means |
 |---|---|
-| `CURRENT` | the entries and the program are the ones in this folder |
-| `STALE` | something differs, and the lines below say what: an older version, a change made on this machine, entries taken out. Compare before you replace anything |
+| `CURRENT` | the program is the one in this folder, and every entry is there and can run |
+| `STALE` | something differs, and the lines below say what: an older version, a change made on this machine, entries taken out, an entry that can never run, a program that is missing. Compare before you replace anything |
 | `NOT INSTALLED` | no entry in the settings file |
 | `CANNOT COMPARE` | you ran the installed copy, so there is nothing to compare it with |
 
-It also knows the hook when a wrapper script or another interpreter starts it.
+It also knows the hook when a wrapper script or another interpreter starts it, and it looks at one settings
+file only: name another with `--settings`.
 
 The installer resolves the interpreter to the absolute path `/usr/bin/python3` rather than relying
 on `python3` being found on `PATH`, because **the PATH a hook runs under is not an interactive
@@ -188,7 +190,8 @@ node was not on it.
 it is idempotent — it replaces its own previously-written handlers rather than duplicating them.
 **After connecting a new MCP server that can publish something, look whether the end of its tool's name
 is on the list**, add it if not, and run the installer again. The installer cannot discover the harness's
-live tool list, so the list is kept by hand and gates only what it names. This is a knowing deviation
+live tool list, so the list is kept by hand and gates only what it names. If a server that runs only on your
+computer has a tool with one of these names, add the start of the server's name to `LOCAL_SERVERS`. This is a knowing deviation
 from the design, recorded as such rather than quietly.
 
 ## Three traps a maintainer must not walk into
@@ -257,7 +260,7 @@ a plugin cache directory, or `/tmp`.**
 cd plugins/agent-traffic-control/hooks/resume-gate
 # or: uv run --python 3.11 --with pytest python -m pytest tests/ -q
 python3 -m pytest tests/ -q
-# 52 mutations, exit 0 = every one killed
+# 61 mutations, exit 0 = every one killed
 python3 tests/mutation_check.py
 ```
 
@@ -270,7 +273,7 @@ than as a byproduct of `pytest`.
 
 ### The mutation harness is committed, and that is the point
 
-`tests/mutation_check.py` holds all 52 mutations with the guard each one deletes. Run it; do not
+`tests/mutation_check.py` holds all 61 mutations with the guard each one deletes. Run it; do not
 take a score on trust.
 
 An earlier revision of this file claimed "25 mutations, 25 killed" with no list committed. An

@@ -94,7 +94,7 @@ def test_check_reports_a_stale_or_missing_copy_rather_than_the_source_file():
     assert gone.stdout.startswith("STALE  ") and "the program is missing" in gone.stdout, gone.stdout
 
 
-def test_uninstall_removes_the_entry_before_the_copy():
+def test_uninstall_removes_the_entry_and_leaves_the_copy():
     d = Path(tempfile.mkdtemp())
     settings_path, tools = d / "settings.json", d / "tools" / "leg-guard"
     assert _run("--settings", str(settings_path), "--deploy-dir", str(tools)).returncode == 0
@@ -102,7 +102,7 @@ def test_uninstall_removes_the_entry_before_the_copy():
     assert p.returncode == 0, p.stderr
     s = json.loads(settings_path.read_text())
     assert s == {}, "nothing of ours stays, and no empty list"
-    assert not (tools / "leg_guard.py").exists()
+    assert (tools / "leg_guard.py").exists() and "Delete it only when" in p.stdout, p.stdout
 
 
 OTHER = {"type": "command", "command": "/usr/bin/true"}
@@ -147,16 +147,60 @@ def test_nothing_to_do_writes_nothing():
     assert (d / "leg-guard" / "leg_guard.py").exists(), "another settings file may point at it"
 
 
-def test_the_program_stays_while_the_usual_settings_file_points_at_it():
+def test_uninstalling_from_one_settings_file_does_not_break_another():
     """A hook whose file is gone makes Python exit 2, and that blocks every Bash call."""
     home = Path(tempfile.mkdtemp())
+    project = home / "project.json"
     assert _run(home=str(home)).returncode == 0
-    second = home / "second.json"
-    second.write_text((home / ".claude" / "settings.json").read_text())
-    program = home / ".claude" / "tools" / "leg-guard" / "leg_guard.py"
-    assert "the program stays" in _run("--uninstall", "--settings", str(second), home=str(home)).stdout
-    assert program.exists()
-    assert "removed " in _run("--uninstall", home=str(home)).stdout and not program.exists()
+    said = _run("--settings", str(project), home=str(home)).stdout
+    assert "--uninstall --settings %s" % project in said, "the way back names the same file"
+    assert "the program stays" in _run("--uninstall", home=str(home)).stdout
+    assert _run("--check", "--settings", str(project), home=str(home)).stdout.startswith("CURRENT  ")
+
+
+def _check_with(d, args, **changed):
+    s = json.loads((d / "settings.json").read_text())
+    group = s["hooks"]["PreToolUse"][0]
+    group["matcher"] = changed.pop("matcher", group["matcher"])
+    group["hooks"][0].update(changed)
+    (d / "settings.json").write_text(json.dumps(s))
+    return _run("--check", *args, home=str(d)).stdout
+
+
+def test_check_knows_an_entry_that_claude_code_would_run():
+    """Written another way, but it works: calling that STALE sends somebody to repair a sound hook."""
+    for matcher in ("Bash", "Bash|Write", "Bash, Write", "*", "", "Bash.*"):
+        d, args = _installed()
+        assert _check_with(d, args, matcher=matcher).startswith("CURRENT  "), matcher
+    d, args = _installed()
+    assert _check_with(d, args, command="/usr/bin/python3 $HOME/leg-guard/leg_guard.py").startswith("CURRENT  ")
+    d, args = _installed()
+    said = _check_with(d, args, command="/usr/bin/python3 '%s'" % (d / "leg-guard" / "leg_guard.py"))
+    assert said.startswith("CURRENT  ") and "started by" not in said, said
+    d, args = _installed()
+    assert _check_with(d, args, command="/usr/bin/python3", args=[str(d / "leg-guard" / "leg_guard.py")]).startswith("CURRENT  ")
+
+
+def test_check_knows_an_entry_that_never_runs_or_cannot_refuse():
+    for matcher in ("Bash(git *)", "^BashOutput$", "Write", "("):
+        d, args = _installed()
+        said = _check_with(d, args, matcher=matcher)
+        assert said.startswith("STALE  ") and "never lets it run" in said, matcher
+    d, args = _installed()
+    said = _check_with(d, args, **{"async": True})
+    assert said.startswith("STALE  ") and "cannot refuse anything" in said
+
+
+def test_a_settings_file_that_somebody_locked_is_left_alone():
+    d, args = _installed()
+    settings = d / "settings.json"
+    before = settings.read_text()
+    settings.chmod(0o444)
+    if os.access(str(settings), os.W_OK):
+        return                              # root may write everything, so there is nothing to see
+    for more in ((), ("--uninstall",)):
+        p = _run(*args + more)
+        assert p.returncode == 1 and "read-only" in p.stderr and settings.read_text() == before
 
 
 def test_a_program_changed_on_this_machine_is_kept_before_it_is_replaced():

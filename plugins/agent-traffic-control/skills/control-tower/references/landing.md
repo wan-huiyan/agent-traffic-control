@@ -105,7 +105,7 @@ See `stacked-pr-base-branch-deletion-auto-closes-dependent` for reviewing the st
 
 ### 34. After a batch lands, close its members, and let a hook do it
 
-**Rule.** When a batch pull request is squash-merged, close every member pull request it carried, in the same sitting. Close a member only after checking that its current head is inside the batch's final head, that the batch's tree is exactly the commit that landed on main, and that nobody pushed to the member after the batch merged. Delete the member's branch only if your own agent family owns it and `gh pr list --base <branch>` shows no open pull request based on it. Because people forget this step, run it from a hook: after any merge or landing command, and at session start, sweep recently merged batches and close the members that pass all three checks. The hook never blocks, fails closed, and logs one line per decision.
+**Rule.** When a batch pull request is squash-merged, close every member pull request it carried, in the same sitting. Close a member only after checking that its current head is inside the batch's final head, that the batch's tree is exactly the commit that landed on main, that nobody pushed to the member after the batch merged, and that main still holds the work: a landing can be reverted, or a later commit in the batch can have dropped it. Delete the member's branch only if your own agent family owns it and `gh pr list --base <branch>` shows no open pull request based on it. Because people forget this step, run it from a hook: after any merge or landing command, and at session start, sweep recently merged batches and close the members that pass all four checks. The hook never blocks, fails closed, and logs one line per decision.
 
 **Why.** A squash merge puts the batch's content on main, but none of the members' own commits reach main, so the forge leaves every member open (often as a draft). The queue then shows pull requests that are already live in production. A worktree clean-up that removes worktrees only once all their pull requests are merged or closed never removes the members' worktrees either. In one session five members of a production batch sat open after its deploy until the owner asked whether they had been cleaned up.
 
@@ -119,11 +119,12 @@ head=$(gh pr view <member> --json headRefOid --jq .headRefOid)
 git merge-base --is-ancestor "$head" <batch head> \
   && git diff --quiet '<batch head>^{tree}' '<squash commit>^{tree}' \
   && git merge-base --is-ancestor <squash commit> origin/main \
+  && [ "$(git merge-tree --write-tree origin/main "$head")" = "$(git rev-parse 'origin/main^{tree}')" ] \
   && gh pr close <member> --comment "Landed inside batch #<batch>, squash commit <sha> on main." \
   || echo "left open: #<member>"
 ```
 
-If it says "left open", find out which check failed and say why: that work may not have landed.
+If it says "left open", find out which check failed and say why: that work may not have landed. The last check merges the member into main on trial, and the result must be main itself. It also fails when main has changed the same lines since, so right after the landing it says most. Later, compare the files as below.
 
 **When the batch branch is gone, or somebody else built it,** compare content. The batch's subject lists what was put in when it was built, and a member that kept committing afterwards is still named. "All its commits are older than the merge" proves nothing, and after a squash neither does a failed ancestry test. In one case a named member still had 261 added and 257 removed lines that never landed.
 

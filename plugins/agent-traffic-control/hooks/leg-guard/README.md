@@ -93,7 +93,9 @@ branch switch or an iCloud eviction would have blocked every Bash call on the
 machine. Re-run `install.py` after changing the hook. `--check` compares the copy
 with the plugin's file, also when a wrapper script starts it. If the copy was
 changed on your machine, it says so and prints a `diff`; installing keeps that
-copy beside the new one, with the date in its name.
+copy beside the new one, with the date in its name. `--uninstall` takes out the
+entry and leaves the copy: another settings file may still point at it, and a
+missing program blocks every Bash call there.
 
 **It never kills anything and never judges memory.** A peer's leg is a peer's
 measurement. And a process count is a CPU-and-contention rule that cannot see
@@ -113,12 +115,12 @@ the hook silently and completely.
     python3 -m pytest tests/ -q
     python3 tests/mutation_check.py
 
-Fifty-two cases. The end-to-end ones run the hook on the interpreter `install.py`
+Sixty-five tests. The end-to-end ones run the hook on the interpreter `install.py`
 writes into settings.json (`/usr/bin/python3`, 3.9 on the machine this was
 written for), not on the one running pytest — they differed, and a hook that
 only worked on the newer one would have passed every test and crashed live,
 where a crash fails open and switches the guard off unnoticed. The mutation
-check breaks each of 25 guards in turn, and 8 of the installer's, and fails if the suite does not notice.
+check breaks each of 25 guards in turn, and 14 of the installer's, and fails if the suite does not notice.
 It rewrites `leg_guard.py` while it runs, which is one more reason the live hook
 runs from a copy.
 

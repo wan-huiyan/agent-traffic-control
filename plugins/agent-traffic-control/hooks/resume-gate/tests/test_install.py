@@ -477,6 +477,84 @@ def test_check_knows_the_hook_behind_a_wrapper_and_names_what_was_taken_out(home
         assert settings_of(home) == {}
 
 
+def changed(home, change):
+    """What --check says after `change(settings)` on a fresh installation."""
+    path = home / ".claude" / "settings.json"
+    if not path.exists():
+        assert installer(home).returncode == 0
+        (home / "as-installed.json").write_text(path.read_text())
+    settings = json.loads((home / "as-installed.json").read_text())
+    change(settings)
+    path.write_text(json.dumps(settings))
+    return installer(home, "--check", folder=HOOK).stdout
+
+
+def every(settings, **values):
+    for groups in settings["hooks"].values():
+        for g in groups:
+            for h in g["hooks"]:
+                for key, value in values.items():
+                    h[key] = value(h) if callable(value) else value
+
+
+def test_check_knows_entries_that_claude_code_would_run(home):
+    """Written another way, but they work: calling that STALE sends somebody to repair a sound hook."""
+    def matcher(text):
+        def change(s):
+            for g in s["hooks"]["PreToolUse"][:-1]:
+                g["matcher"] = text
+        return change
+    for text in ("Bash", "Bash|Write", "Bash, Write", "*", "Bash.*"):
+        assert changed(home, matcher(text)).startswith("CURRENT  "), text
+    said = changed(home, lambda s: every(s, command=lambda h: h["command"].replace(str(home), "$HOME")))
+    assert said.startswith("CURRENT  ") and "missing" not in said, said
+    said = changed(home, lambda s: every(s, args=lambda h: h["command"].split()[1:], command="/usr/bin/python3"))
+    assert said.startswith("CURRENT  "), said
+
+
+def test_quotes_around_the_path_are_no_other_way_to_start_it(home):
+    """A folder with a blank in its name: --check said "started by /usr/bin/python3 '"."""
+    program = str(home / ".claude" / "tools" / "resume-gate" / "resume_gate.py")
+    said = changed(home, lambda s: every(s, command=lambda h: h["command"].replace(program, "'%s'" % program)))
+    assert said.startswith("CURRENT  ") and "started by" not in said, said
+
+
+def test_check_knows_entries_that_never_run_or_cannot_ask(home):
+    def first(**values):
+        return lambda s: s["hooks"]["PreToolUse"][0].update(values)
+    for text in ("Bash(git *)", "^BashOutput$", "Write", "("):
+        said = changed(home, first(matcher=text))
+        assert said.startswith("STALE  ") and "Bash(git push:*): the matcher" in said, text
+    said = changed(home, lambda s: s["hooks"]["SessionStart"][0].update(matcher="startup"))
+    assert said.startswith("STALE  ") and "SessionStart: the matcher 'startup' never lets it run" in said
+    said = changed(home, lambda s: s["hooks"].update(PostToolUse=s["hooks"].pop("PreToolUse")))
+    assert said.startswith("STALE  ") and "it stands under PostToolUse" in said
+    for mode in ("", "session-start"):              # no mode makes the program exit 2, which blocks every call
+        said = changed(home, lambda s: every(s, command=lambda h: h["command"].replace("pre-tool-use", mode)))
+        assert said.startswith("STALE  ") and "is not started with pre-tool-use" in said, mode
+    said = changed(home, lambda s: every(s, **{"async": True}))
+    assert said.startswith("STALE  ") and "cannot ask" in said
+
+
+def test_a_settings_file_that_somebody_locked_is_left_alone(home):
+    assert installer(home).returncode == 0
+    path = home / ".claude" / "settings.json"
+    before = path.read_text()
+    path.chmod(0o444)
+    if os.access(str(path), os.W_OK):
+        pytest.skip("this user may write everything")
+    for args in ((), ("--uninstall",)):
+        run = installer(home, *args)
+        assert run.returncode == 1 and "read-only" in run.stderr and path.read_text() == before
+
+
+def test_it_names_what_it_took_out_and_the_way_back_for_another_settings_file(home):
+    other = str(home / "project settings.json")
+    said = installer(home, "--settings", other).stdout
+    assert "--uninstall --settings '%s'" % other in said, said
+    assert "resume_gate.py session-start" in installer(home, "--uninstall", "--settings", other).stdout
+
+
 def test_somebody_elses_hook_with_a_similar_name_is_not_ours():
     for command in ("python3 /x/my_resume_gate.py", "python3 /x/resume_gate.pyc", "echo resume_gate", ""):
         assert install.script_of({"type": "command", "command": command}) is None, command
