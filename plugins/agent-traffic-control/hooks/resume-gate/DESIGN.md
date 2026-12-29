@@ -333,17 +333,23 @@ minimum:
   command starts `git -C`, not `git push`. Not hypothetical: worktree-based work uses it constantly,
   and `resume_gate.py` itself shells out with `git -C`.
 
-  > ⚠️ **`Bash(git -C * push:*)` is UNVERIFIED.** It places a `*` in the *middle* of the pattern,
-  > and that syntax is not confirmed against a primary source — only the trailing `:*` form is. If a
-  > mid-pattern `*` is not honoured, **this one condition silently never fires**, and there is no
-  > error to notice: an `if` pattern that matches nothing looks exactly like one that has not
-  > matched yet. The other seven conditions are unaffected, so the exposure is bare
-  > `git -C <path> push` and nothing else. `test_ship_conditions_cover_git_dash_c_push` pins that
-  > the string is *emitted*; nothing tests that the harness *honours* it, and no Python test could.
+  > ⚠️ **`Bash(git -C * push:*)` has not been seen working in a live session.** It places a `*` in
+  > the *middle* of the pattern. Claude Code's
+  > [permission rules](https://code.claude.com/docs/en/permissions) document that (read on 28 December
+  > 2026), but there is no error to notice if it fails: an `if` pattern that matches nothing looks
+  > exactly like one that has not matched yet. The exposure is bare `git -C <path> push` and nothing
+  > else: the other conditions do not depend on it. `test_ship_conditions_cover_git_dash_c_push` pins that the string is *emitted*; no Python
+  > test can show that the harness *honours* it.
 - `gh pr edit <n> --add-label auto-deploy` — **triggers a deployment with no push or merge verb at
   all.** The incident session ran exactly this.
 - `gh api -X PUT repos/…/pulls/<n>/merge` — merges via the REST API, no `gh pr merge`.
 - `gh release create`.
+
+> ⚠️ **The `gh` entries do nothing today.** On 21 December 2026 the program began to look at the
+> command again, because `if` had let unrelated commands with `$(...)` through and an armed session was
+> asked several times an hour. The second look knows only `git push`, so merges, API calls and releases
+> pass without a word. Whether they should ask again is open. The requirement above is **not met** for
+> them.
 
 #### Matching — two distinct mechanisms, do not conflate them
 
@@ -364,8 +370,9 @@ remains is a group matching bare `Bash` with no condition — so **every** Bash 
 ship condition (seven times over), each prompt preceded by a full JSON parse of the transcript.
 Silent, and the opposite of the intent.
 
-**The matcher is unanchored**, tested with `RegExp.prototype.test`, so `"Bash"` also matches
-`BashOutput`. Use `"^Bash$"`.
+**A matcher with any character besides letters, digits, `_`, `-`, spaces, `,` and `|` is an unanchored
+pattern**, so `"Bash.*"` also matches `BashOutput`. Plain letters are an exact name. `"^Bash$"` means one
+tool either way.
 
 Use `if` rather than a hand-rolled regex over the command string. The built-in does per-subcommand
 parsing including `$()` and backticks; a hand-rolled regex is strictly weaker and loses to `git -C`,
@@ -376,13 +383,19 @@ verb in the second clause.
 `mcp__server__tool`. A Bash-only gate leaves every one of these open, and they are all
 client-facing.
 
-**Known deviation, accepted:** `install.py` ships `DEFAULT_PUBLISH_TOOLS` as a maintained constant
-rather than a union derived at install time from the tools actually present. A Python installer
-cannot enumerate the harness's live tool list, so that derivation is out of reach from where the
-installer runs. The mitigation is that `build_config()` takes the list as a parameter (so it stays
-testable and overridable), `main()` prints it before writing anything, and the README says to re-run
-the installer after connecting a new MCP server. Read this as the requirement's status: **unmet by
-design, with a manual step standing in for it** — not satisfied.
+**The server in the middle of the name is often a random id** (`mcp__<id>__create_draft`), so exact
+names go stale without a sound: in a session of December 2026 the list matched none of the connectors'
+publishing tools. They are matched by the **end** of the name now. Claude Code reads a matcher as a regular expression as soon as it
+holds a character outside letters, digits, `_`, `-`, blank, `,` and `|`; the tests hold the pattern to
+that and try it in JavaScript. `mcp__ccd_…` is left out, because the desktop app's sessions write to each
+other with a tool that also ends in `send_message`.
+
+**Known deviation, accepted:** `install.py` keeps the list by hand rather than deriving it at install time
+from the tools actually present. A Python installer cannot enumerate the harness's live tool list. The
+mitigation is that `build_config()` takes the list as a parameter (so it stays testable and overridable),
+`main()` prints it before writing anything, and the README says to look at it after connecting a new MCP
+server. Read this as the requirement's status: **unmet by design, with a manual step standing in for
+it** — not satisfied.
 
 ### Component 3 — the install script
 
@@ -402,8 +415,12 @@ structurally correct, tested, verified live, and a time bomb: when that worktree
 `python3 /gone/resume_gate.py` exits 2, and for `PreToolUse` **exit 2 blocks the tool call**. Every
 push and merge in every project on the machine would have been blocked by a hook whose script no
 longer existed, with nothing in the error naming the cause. Copy the tool to a stable location and
-install from there. Back up `~/.claude/settings.json` first — a one-line `cp` restore is what makes
-this undoable in seconds.
+install from there.
+
+**Undoing it takes out these entries and nothing else** (`--uninstall`, since 2.13.0). Before that the
+advice was to copy an old settings file back, which also threw away every setting changed since. And
+installing again used to drop a whole matcher group if one handler in it was ours, together with
+anybody else's hook in that group; handlers go one by one now.
 
 ## Error handling
 

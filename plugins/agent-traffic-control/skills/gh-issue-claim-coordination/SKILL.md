@@ -7,7 +7,7 @@ description: |
   "pick up issue #N", "work through the open issues", "is anyone on this?". Not for filing.
 symptom_area: claim
 symptom: "Two sessions may be starting the same issue, even on the same GitHub login."
-first_step: "Run the claim script; start only if it prints `CLAIMED`."
+first_step: "Run the claim script; start only if it prints `CLAIMED` or `RESUMED`."
 ---
 # GitHub issue claim coordination (assignee + label + session id)
 
@@ -35,9 +35,13 @@ python3 "<this skill's folder>/scripts/claim.py" claim 123
 
 | Exit | It prints | You do |
 |---|---|---|
-| 0 | `CLAIMED: ...` | Start. The same line appears when this session resumes its own claim. |
+| 0 | `CLAIMED: ...` | Start. |
+| 0 | `RESUMED: ...` | This session id had claimed it before. Go on, unless you never did: then another worker shares your id. Stop, and give each worker its own (below). |
 | 3 | `STOP: ...` | Do not start. Tell the user who holds it and let them choose. |
 | 2 | why it could not tell | Do not start. Fix the cause (no `gh` login, no network, no session id) and run it again. |
+
+A line that starts `NOTE:` names a claim or release that did not count, because GitHub doesn't list whoever wrote it
+as owner, member or collaborator. An app (a bot) is never listed, so let it work under a person's login. On a public issue anybody could otherwise block the work, or free your claim by copying its id.
 
 The script reads the issue, and stops if the issue is closed, assigned to someone else, held by another
 session, or labelled `wip` with no session named. Otherwise it creates the `wip` label if the repo lacks it, posts a comment that starts `<!-- atc-claim: SESSION_ID -->`, **reads the comments again**, and goes on only

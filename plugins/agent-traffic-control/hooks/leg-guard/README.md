@@ -3,7 +3,7 @@
 A `PreToolUse` hook on `Bash`. It refuses to start a heavy local test leg while
 another session's is already running, and names the peer rather than guessing.
 
-    python3 install.py --check      # say what is installed, change nothing
+    python3 install.py --check      # CURRENT, STALE, NOT INSTALLED or CANNOT COMPARE; changes nothing
     python3 install.py              # copy to ~/.claude/tools/leg-guard/, point settings.json at it
     python3 install.py --uninstall
 
@@ -17,7 +17,8 @@ them once, comma-separated, in `~/.claude/settings.json`:
 
 Your list replaces the built-in one. Use bare names with no slash (`tests/` does not match
 `pytest tests/ -q`). Any argument containing the name as a word counts, so a single file inside
-`tests` is heavy too. A bare `pytest` with no folder named is not.
+`tests` is heavy too. A bare `pytest` with no folder named is not. Installing and `--check` print the
+names the hook will watch, and say so when none of them is a folder where you stand.
 
 Claude Code's documentation says `env` entries are written into its process environment, which hook
 commands inherit. The setting was tested by passing it to the hook directly, not from a live session.
@@ -89,8 +90,12 @@ misfires gets switched off, so it errs quiet.
 The first install ran it from the git checkout under iCloud-synced `~/Documents`;
 a missing hook file makes Python exit 2, and 2 is the code that BLOCKS, so a
 branch switch or an iCloud eviction would have blocked every Bash call on the
-machine. Re-run `install.py` after changing the hook; `--check` says whether
-the copy is CURRENT, STALE or MISSING.
+machine. Re-run `install.py` after changing the hook. `--check` compares the copy
+with the plugin's file, also when a wrapper script starts it. If the copy was
+changed on your machine, it says so and prints a `diff`; installing keeps that
+copy beside the new one, with the date in its name. `--uninstall` takes out the
+entry and leaves the copy: another settings file may still point at it, and a
+missing program blocks every Bash call there.
 
 **It never kills anything and never judges memory.** A peer's leg is a peer's
 measurement. And a process count is a CPU-and-contention rule that cannot see
@@ -110,12 +115,12 @@ the hook silently and completely.
     python3 -m pytest tests/ -q
     python3 tests/mutation_check.py
 
-Fifty-two cases. The end-to-end ones run the hook on the interpreter `install.py`
+Sixty-five tests. The end-to-end ones run the hook on the interpreter `install.py`
 writes into settings.json (`/usr/bin/python3`, 3.9 on the machine this was
 written for), not on the one running pytest — they differed, and a hook that
 only worked on the newer one would have passed every test and crashed live,
 where a crash fails open and switches the guard off unnoticed. The mutation
-check breaks each of 25 guards in turn and fails if the suite does not notice.
+check breaks each of 25 guards in turn, and 14 of the installer's, and fails if the suite does not notice.
 It rewrites `leg_guard.py` while it runs, which is one more reason the live hook
 runs from a copy.
 

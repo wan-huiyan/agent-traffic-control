@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Install resume-gate into ~/.claude/settings.json.
+"""Install resume-gate into ~/.claude/settings.json (or --settings <path>).
 
-Running this file's main() is a decision for a human to make explicitly -
-it edits the user's GLOBAL Claude Code config, which applies to every
-project on the machine, not just this one. Nothing in the test suite calls
-main(); the tests exercise build_config(), unstable_install_reason() and
-missing_script_reason() - all pure functions, given fake paths - so they
-never touch the real settings file.
+    python3 install.py --check      CURRENT, STALE, NOT INSTALLED or CANNOT COMPARE; changes nothing
+    python3 install.py              put the entries into the settings file
+    python3 install.py --uninstall  take them out again; every other setting stays as it is now
+
+Installing is a decision for a human to make explicitly - it edits the
+user's GLOBAL Claude Code config, which applies to every project on the
+machine, not just this one. The tests always pass --settings and a throwaway
+home folder, so they never touch the real settings file.
 
 Two mechanisms, do not conflate them (see DESIGN.md, Component 2):
   - The top-level `matcher` is a regex on the TOOL NAME ONLY. It cannot see
@@ -24,8 +26,9 @@ Two mechanisms, do not conflate them (see DESIGN.md, Component 2):
     once per ship condition, each prompt preceded by a full JSON parse of an
     11 MB transcript.
 
-The matcher is also an UNANCHORED regex, tested with RegExp.prototype.test,
-so "Bash" matches BashOutput too. Anchor it: "^Bash$".
+Claude Code reads a matcher of plain letters as an exact name, and one with any
+other character as an UNANCHORED pattern: "Bash.*" matches BashOutput too. "^Bash$"
+means one tool either way.
 
 A matcher like "Bash(git *)" would match no tool name at all and the gate
 would silently never fire.
@@ -40,10 +43,16 @@ out of a plugin cache is the same bug with a longer fuse: the path carries a
 version segment, so the next plugin upgrade orphans it. See
 unstable_install_reason().
 """
+import argparse
+import copy
 import json
 import os
 import pathlib
+import re
+import shlex
+import shutil
 import sys
+import tempfile
 
 # Always present on macOS; never resolved via PATH. Hook PATH is not shell
 # PATH - observed repeatedly as `hook error: /bin/sh: node: command not
@@ -54,8 +63,7 @@ import sys
 # problem.
 INTERPRETER = "/usr/bin/python3"
 
-# Anchored: the matcher is an unanchored regex, so a bare "Bash" also
-# matches BashOutput (and any future Bash-prefixed tool).
+# Anchored, so that it stays one tool even where a matcher is read as a pattern.
 BASH_MATCHER = "^Bash$"
 
 # Ship set, minimum required by the design: push, the `git push origin
@@ -69,15 +77,15 @@ BASH_MATCHER = "^Bash$"
 # worktree-based workflow uses that form constantly, and resume_gate.py
 # itself shells out with `git -C`, so it needs its own condition.
 #
-# !! UNVERIFIED !! `Bash(git -C * push:*)` puts a `*` in the MIDDLE of the
-# pattern, and that syntax is not confirmed against a primary source - only
-# the trailing `:*` form is. If a mid-pattern `*` is not honoured, THIS ONE
-# CONDITION SILENTLY NEVER FIRES. There is no error either way; an `if`
-# pattern that matches nothing looks identical to one that matches nothing
-# yet. The other seven conditions are unaffected, so the exposure is bare
-# `git -C <path> push` and nothing else. test_ship_conditions_cover_git_dash_c_push
-# pins that this string is EMITTED; nothing tests that the harness honours
-# it, and no Python test could.
+# A `*` in the MIDDLE of a pattern is documented (https://code.claude.com/docs/en/permissions,
+# "Wildcard patterns", read 2026-12-28), and so is `:*` at the end. No live session has
+# been watched taking this exact pattern, and a pattern that matches nothing looks like one
+# that matches nothing yet. test_ship_conditions_cover_git_dash_c_push pins only that it is EMITTED.
+#
+# Since 2026-12-21 resume_gate.py looks at the command again and lets every Bash command
+# through that holds no `git push`. So the entries for `gh` below reach a program that says
+# nothing: they protect nothing today. They stay until somebody decides whether the program
+# should ask before a merge again; the README says which half works.
 SHIP_CONDITIONS = [
     "Bash(git push:*)",
     "Bash(git -C * push:*)",
@@ -88,29 +96,39 @@ SHIP_CONDITIONS = [
     "Bash(gh release create:*)",
 ]
 
-# KNOWN DEVIATION from DESIGN.md's Component 2, accepted deliberately: the
-# spec asks for this union to be DERIVED at install time from the tools
-# actually present, and it is not - it is a maintained constant. A Python
-# installer cannot enumerate the harness's live tool list - that
-# derivation is honestly out of reach from inside install.py. What must not
-# happen is this union being hard-coded INSIDE build_config, where nobody
-# reviewing that function could change it. So main() maintains this default
-# and prints it for confirmation before use; build_config takes the list as
-# a parameter so it stays testable and overridable. Re-run the installer
-# after connecting a new MCP server that can publish client-facing output.
-DEFAULT_PUBLISH_TOOLS = [
-    "Artifact",
-    "ShareOnboardingGuide",
-    "DesignSync",
-    "mcp__claude_ai_Atlassian__createConfluencePage",
-    "mcp__claude_ai_Atlassian__updateConfluencePage",
-    "mcp__claude_ai_Google_Drive__create_file",
-    "mcp__claude_ai_Gmail__create_draft",
+# Tools that hand something to other people. KNOWN DEVIATION from DESIGN.md's Component 2,
+# accepted: a Python installer cannot ask Claude Code which tools exist, so this list is kept
+# by hand. Connectors are matched by the END of the tool's name, because the server in the
+# middle is often a random id (mcp__<id>__create_draft). main() prints the list, and
+# build_config() takes it as a parameter so that it stays testable.
+#
+# To add one: a tool of Claude Code itself goes into the first list, the last part of a
+# connector's tool name into the second. Then run the installer again.
+OWN_PUBLISH_TOOLS = ["Artifact", "ShareOnboardingGuide", "DesignSync"]
+CONNECTOR_PUBLISH_TOOLS = [
+    "publish_files", "publish_version", "edit_version", "create_from_type",                 # artifacts
+    "create_draft", "update_draft", "send_message", "send_draft", "reply", "forward",       # mail
+    "createConfluencePage", "updateConfluencePage", "notion-create-pages", "notion-update-page",
+    "create_file",                                                                          # a shared drive
+    "slack_send_message", "slack_schedule_message", "slack_create_canvas",
+    "create_event", "update_event",                                                         # both invite people
 ]
+# Servers whose tools stay on this computer although a name fits: sessions of the desktop
+# app write to each other with mcp__ccd_session_mgmt__send_message all day.
+LOCAL_SERVERS = ["ccd_", "claude-code-remote__"]
+
+
+def publish_patterns(own=OWN_PUBLISH_TOOLS, connectors=CONNECTOR_PUBLISH_TOOLS, local=LOCAL_SERVERS):
+    """The list for build_config(). It holds a character outside [A-Za-z0-9_ ,|-], so Claude Code
+    reads the matcher as a JavaScript regular expression; build_config() anchors it."""
+    return list(own) + ["mcp__(?!%s).+__(%s)" % ("|".join(local), "|".join(connectors))]
+
+
+DEFAULT_PUBLISH_TOOLS = publish_patterns()
 
 
 def _command(script_path, mode, condition=None):
-    handler = {"type": "command", "command": "%s %s %s" % (INTERPRETER, script_path, mode)}
+    handler = {"type": "command", "command": "%s %s %s" % (INTERPRETER, shlex.quote(script_path), mode)}
     if condition is not None:
         # Handler-level, alongside "type" and "command". See the module
         # docstring for what happens when this lands next to "matcher".
@@ -122,8 +140,8 @@ def build_config(script_path, publish_tools):
     """Build the {"SessionStart": [...], "PreToolUse": [...]} hooks block.
 
     script_path: absolute path to resume_gate.py on disk.
-    publish_tools: tool names (Bash excluded) to gate as publish paths, e.g.
-        ["Artifact", "mcp__claude_ai_Atlassian__createConfluencePage"].
+    publish_tools: tool names or patterns (Bash excluded) to gate as publish
+        paths, e.g. ["Artifact", "mcp__.+__createConfluencePage"].
         Pass [] to omit the non-Bash handler entirely.
     """
     pre_tool_use = [
@@ -206,7 +224,6 @@ def unstable_install_reason(script_path, home=None):
         "\n"
         "Copy it somewhere stable and install from there:\n"
         "\n"
-        "  cp ~/.claude/settings.json ~/.claude/settings.json.pre-resume-gate.bak\n"
         "  mkdir -p %s/resume-gate\n"
         "  cp resume_gate.py install.py %s/resume-gate/\n"
         "  cd %s/resume-gate && python3 install.py\n"
@@ -217,10 +234,291 @@ def unstable_install_reason(script_path, home=None):
     )
 
 
+# --- the settings file ---------------------------------------------------------------------------
+# read(), replace() and write() are the same as in the other two hooks' install.py. Each hook is
+# installed as single files, so there is no shared module; tests/repo/test_hook_installers.py
+# fails when one copy changes and the others do not.
+
+PROGRAM = "resume_gate.py"
+
+
+def as_sh_reads(word):
+    """A word as sh hands it over: nothing expands in '...', and ~ only where no quote stands around it.
+
+    A path that stays unexpanded names no file. Python then exits 2, and that blocks the call.
+    """
+    out = ""
+    for n, part in enumerate(re.findall(r"""'[^']*'|"[^"]*"|\\.|[^'"\\]+""", word)):
+        if part[0] == "'":
+            out += part[1:-1]
+        elif part[0] == '"':
+            out += os.path.expandvars(part[1:-1])
+        elif part[0] == "\\":
+            out += part[1:]
+        else:
+            tilde = n == 0 and ("/" in part or part == word)        # ~"/x" is no home folder
+            out += os.path.expandvars(os.path.expanduser(part) if tilde else part)
+    return out
+
+
+def script_of(handler):
+    """The path of our program in a settings entry, or None for somebody else's entry.
+
+    The entry need not be the one written here: it can start a wrapper script or another
+    interpreter first, with our program as an argument, or name its words in `args`.
+    """
+    if not isinstance(handler, dict):
+        return None
+    command, args = str(handler.get("command", "")), handler.get("args")
+    if isinstance(args, list):              # started without a shell, so nothing is expanded
+        words = [command] + [str(a) for a in args]
+    else:
+        words = [as_sh_reads(w) for w in re.findall(r"""(?:'[^']*'|"[^"]*"|\\.|[^\s'"\\])+""", command)]
+    for word in words:                      # a path can hold a blank; a blank before / ~ or $ starts another word
+        if os.path.basename(word) == PROGRAM and (" " not in word or os.path.isfile(word) or (
+                os.path.isabs(word) and not re.search(r"""\s["']?[/~$]""", word))):
+            return word
+    # inside a longer quoted command, such as sh -c '...'
+    found = re.search(r"""[^\s'"=;&|()]*(?<![\w.-])%s(?![\w.])""" % re.escape(PROGRAM),
+                      "\n".join(words) if isinstance(args, list) else command)
+    return os.path.expandvars(os.path.expanduser(found.group(0))) if found else None
+
+
+def plain(handler):
+    """(Python, the program, the words after it) of an entry that does nothing but start Python with our program.
+    None for every other entry: a wrapper, `|| true` or a second command can do anything, so nobody can tell from here."""
+    command, args = str(handler.get("command", "")), handler.get("args")
+    if isinstance(args, list):
+        words = [command] + [str(a) for a in args]
+    else:
+        found = re.findall(r"""(?:'[^']*'|"(?:[^"\\]|\\.)*"|\\.|[^\s'"\\])+""", command)
+        bare = [re.sub(r"""'[^']*'|"(?:[^"\\]|\\.)*"|\\.""", "", word) for word in found]
+        closed = re.fullmatch(r"""(?:'[^']*'|"(?:[^"\\]|\\.)*"|\\.|[^'"\\])*""", command)
+        if not closed or re.search(r"""^[^']*"[^"]*\\""", command) or "\n" in command or "`" in command or "$(" in command:
+            return None
+        if any(re.search(r"[;&|<>()#*?\[\]]", word) or re.search(r"\s", os.path.expandvars(word)) for word in bare):
+            return None                     # more than words, or a value with a blank that sh would cut in two
+        words = [as_sh_reads(word) for word in found]
+    if not words or not re.fullmatch(r"python[\d.]*", os.path.basename(words[0])):
+        return None
+    rest = words[1:]
+    while rest and re.fullmatch(r"-[BEIPOSsu]+", rest[0]):
+        rest = rest[1:]
+    return (words[0], rest[0], rest[1:]) if rest and os.path.basename(rest[0]) == PROGRAM else None
+
+
+def sure_of_path(handler):
+    """Is the path that script_of() found the one that is started? Not if the entry names the program more than once."""
+    said = [str(handler.get("command", ""))] + [str(a) for a in handler.get("args") or []]
+    return plain(handler) is not None or " ".join(said).count(PROGRAM) == 1
+
+
+def reaches(matcher, name):
+    """Does a matcher let this tool through? Claude Code's rule: nothing or * is every tool,
+    plain letters are exact names, anything else is a pattern."""
+    if matcher in (None, "", "*"):
+        return True
+    if re.fullmatch(r"[A-Za-z0-9_\-, |]+", str(matcher)):
+        return name in [word.strip() for word in re.split(r"[,|]", str(matcher))]
+    if re.search(r"\(\?P|\(\?[a-zA-Z]+\)|\\[AZ]", str(matcher)):      # Python knows these, JavaScript doesn't
+        return False
+    try:
+        return bool(re.search(re.sub(r"\(\?<(?![=!])", "(?P<", str(matcher)), name))
+    except re.error:
+        return False
+
+
+def groups(settings):
+    """[(event, matcher group)] - and a clear stop if the file has another shape."""
+    hooks = settings.get("hooks", {})
+    if not isinstance(hooks, dict) or not all(
+            isinstance(gs, list) and all(isinstance(g, dict) and isinstance(g.get("hooks", []), list) for g in gs)
+            for gs in hooks.values()):
+        sys.exit("refusing to touch these settings: `hooks` does not have the shape Claude Code documents")
+    return [(event, g) for event, gs in hooks.items() for g in gs]
+
+
+def remove(settings):
+    """Take our handlers out one by one, and only what became empty by that. True if there was one.
+
+    Until 2.13.0 a whole group went, and with it another hook that shared it.
+    """
+    found = False
+    for event in sorted({event for event, g in groups(settings) if any(script_of(h) for h in g.get("hooks", []))}):
+        found, kept = True, []
+        for g in settings["hooks"][event]:
+            inner = [h for h in g.get("hooks", []) if script_of(h) is None]
+            if inner or not g.get("hooks"):
+                kept.append(dict(g, hooks=inner) if inner else g)
+        if kept:
+            settings["hooks"][event] = kept
+        else:
+            del settings["hooks"][event]
+    if found and not settings["hooks"]:
+        del settings["hooks"]
+    return found
+
+
+def install(settings, config):
+    """Put exactly the entries of `config` in; what happened, in a word or two."""
+    ours = {}
+    for event, g in groups(settings):
+        if any(script_of(h) for h in g.get("hooks", [])):
+            ours.setdefault(event, []).append(g)
+    if ours == config:
+        return "already installed, unchanged"
+    remove(settings)
+    for event, wanted in config.items():
+        settings.setdefault("hooks", {}).setdefault(event, []).extend(copy.deepcopy(wanted))
+    return "updated" if ours else "installed"
+
+
+def read(path):
+    """(settings, the file's text)."""
+    if not path.exists():
+        return {}, None
+    try:
+        text = path.read_text(encoding="utf-8")
+        settings = json.loads(text) if text.strip() else {}
+        json.dumps(settings, ensure_ascii=False).encode("utf-8")    # half a character could not be written back
+    except ValueError as e:
+        sys.exit("refusing to touch %s: it is not valid JSON in UTF-8 (%s)" % (path, e))
+    if not isinstance(settings, dict):
+        sys.exit("refusing to touch %s: it does not hold a JSON object" % path)
+    return settings, text
+
+
+def replace(path, data, mode=None, follow=True):
+    """Write the whole file or nothing. A settings file that is a link stays one, and the permissions stay.
+    The hook's own program takes follow=False: it must not live, or change, in the checkout a link leads to."""
+    path = pathlib.Path(os.path.realpath(path)) if follow else path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if mode is None:
+        mode = path.stat().st_mode & 0o777 if path.exists() else 0o600
+    fd, tmp = tempfile.mkstemp(prefix=".resume-gate-", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.chmod(tmp, mode)
+        os.replace(tmp, str(path))
+    except BaseException:
+        os.unlink(tmp)
+        raise
+
+
+def write(path, settings, before):
+    indent = re.search(r'\n([ \t]+)"', before or "")
+    text = json.dumps(settings, indent=indent.group(1) if indent else 2, ensure_ascii=False) + "\n"
+    if (path.read_text(encoding="utf-8") if path.exists() else None) != before:
+        sys.exit("%s changed while this ran, so nothing was written. Run it again." % path)
+    replace(path, text.encode("utf-8"))
+
+
+def _names(event, group, handler):
+    """What an entry is for, whatever starts the program."""
+    if event == "SessionStart":
+        return "SessionStart"
+    everything = "every Bash command" if "Bash" in str(group.get("matcher")) else "publishing tools"
+    return handler.get("if") or everything
+
+
+def check(settings, script):
+    """(CURRENT, STALE, NOT INSTALLED or CANNOT COMPARE, notes). `script` is the program beside this file."""
+    mine = [(event, g, h) for event, g in groups(settings) for h in g.get("hooks", []) if script_of(h)]
+    if not mine:
+        return "NOT INSTALLED", ["no entry in the settings"]
+    wrong, notes, unsure = [], [], False
+    for path in sorted({script_of(h) for _, _, h in mine if sure_of_path(h)}):
+        if not os.path.isabs(path) and not path.startswith(("~", "$HOME", "${HOME}")):
+            unsure = True                   # after a `cd`, or behind a variable that only Claude Code sets
+            notes.append("cannot follow this path from here: %s. Look yourself whether the program is there" % path)
+        elif not os.path.isfile(path):
+            wrong.append("the program is missing: %s. Claude Code then blocks every call that these entries match" % path)
+        elif os.path.exists(script) and os.path.samefile(path, script):
+            unsure = True
+            notes.append("this installer lies beside the installed program, so the two cannot be compared: "
+                         "run --check from the plugin's own folder")
+        elif not os.access(path, os.R_OK):
+            wrong.append("the program cannot be read: %s. Claude Code then blocks every call that these entries match" % path)
+        elif pathlib.Path(path).read_bytes() != pathlib.Path(script).read_bytes():
+            wrong.append("the installed program differs from this one. It is older, or somebody changed it on this "
+                         "machine, so compare before you replace it:")
+            wrong.append("  diff %s %s" % (shlex.quote(path), shlex.quote(str(script))))
+    have = {_names(*entry) for entry in mine}
+    config = build_config("", DEFAULT_PUBLISH_TOOLS)
+    want = [_names(event, g, h) for event, gs in config.items() for g in gs for h in g["hooks"]]
+    missing = [name for name in want if name not in have]
+    if missing:
+        wrong.append("not in the settings as this installer writes them: %s. Taken out on purpose, written another way, "
+                     "or an older installation" % ", ".join(missing))
+    matcher = config["PreToolUse"][-1]["matcher"]
+    if any(_names(e, g, h) == "publishing tools" and g.get("matcher") != matcher for e, g, h in mine):
+        wrong.append("the list of publishing tools is not the one this installer writes")
+    for event, g, h in mine:
+        start, entry = event == "SessionStart", _names(event, g, h)
+        mode, tool = ("session-start", "resume") if start else ("pre-tool-use", "Bash")
+        if event not in config:
+            wrong.append("%s: it stands under %s, where it does nothing" % (entry, event))
+        elif (start or h.get("if")) and not reaches(g.get("matcher"), tool):
+            wrong.append("%s: the matcher %r never lets it run" % (entry, g.get("matcher")))
+        if plain(h) is None:
+            unsure = True
+            notes.append("%s: written another way than this installer does, so it cannot tell from here whether it runs" % entry)
+        elif plain(h)[2][:1] != [mode]:                 # it reads its first word, and no other
+            wrong.append("%s: the program is not started with %s" % (entry, mode))
+        elif shutil.which(plain(h)[0]) is None and not isinstance(h.get("args"), list):
+            wrong.append("%s: there is no %s to start it" % (entry, plain(h)[0]))
+        if start and h.get("if"):
+            wrong.append("%s: it has an `if`, and Claude Code never runs such an entry on this event" % entry)
+        if isinstance(h.get("args"), list) and shutil.which(str(h.get("command"))) is None:
+            wrong.append("%s: with `args`, `command` must be one program, and %r is none" % (entry, h.get("command")))
+        if h.get("type") != "command" or h.get("async") or h.get("asyncRewake"):
+            wrong.append("%s: it is not a plain command that Claude Code waits for, so it cannot ask" % entry)
+    if any("if" in g for _, g, _ in mine):
+        wrong.append("an `if` sits beside `matcher` instead of inside the handler, where nothing reads it")
+    if len(mine) > len(have):
+        wrong.append("an entry stands there more than once")
+    starters = {" ".join(str(h.get("command")).split(script_of(h))[0].split()).rstrip(" '\"") for _, _, h in mine
+                if script_of(h) in str(h.get("command"))} - {INTERPRETER}
+    if starters:
+        notes.append("started by %s, not by %s as this installer writes it" % (", ".join(sorted(starters)), INTERPRETER))
+    if settings.get("disableAllHooks"):
+        notes.append("WARNING: disableAllHooks is on, so no hook runs at all")
+    return ("STALE" if wrong else "CANNOT COMPARE" if unsure else "CURRENT"), wrong + notes
+
+
 def main(argv=None):
-    argv = sys.argv[1:] if argv is None else argv
-    script = str(pathlib.Path(__file__).resolve().parent / "resume_gate.py")
-    settings_path = pathlib.Path(os.path.expanduser("~/.claude/settings.json"))
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--settings", default=os.path.join(
+        os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude"), "settings.json"))
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--uninstall", action="store_true")
+    ap.add_argument(OVERRIDE_FLAG, action="store_true", dest="unstable")
+    a = ap.parse_args(argv)
+    script = str(pathlib.Path(__file__).resolve().parent / PROGRAM)
+    path = pathlib.Path(os.path.expanduser(a.settings))
+    settings, before = read(path)
+
+    if a.check:
+        state, notes = check(settings, script)
+        print("%s  %s" % (state, path))
+        for note in notes:
+            print("  " + note)
+        return 0
+
+    if path.exists() and not os.access(str(path), os.W_OK):
+        sys.exit("refusing to touch %s: it is read-only, and somebody may mean that" % path)
+    if a.uninstall:
+        out = [str(h.get("command")) for _, g in groups(settings) for h in g.get("hooks", []) if script_of(h)]
+        gone = sorted({script_of(h) for _, g in groups(settings) for h in g.get("hooks", []) if script_of(h)})
+        if remove(settings):
+            write(path, settings, before)
+            print("removed: %s" % path)
+            print("\n".join("  " + command for command in dict.fromkeys(out)))
+            print("the program itself stays: %s" % ", ".join(gone))
+        else:
+            print("was not installed: %s" % path)
+        return 0
 
     # Existence first, and NOT overridable. --allow-unstable-path is a
     # judgement call about where a file lives; a missing file is not a
@@ -231,46 +529,41 @@ def main(argv=None):
         return 1
 
     reason = unstable_install_reason(script)
-    if reason and OVERRIDE_FLAG not in argv:
+    if reason and not a.unstable:
         sys.stderr.write(reason + "\n")
         return 1
     if reason:
         print("resume-gate: %s given; installing from an unstable path anyway."
               % OVERRIDE_FLAG)
 
-    # The backup line used to appear only in the REFUSAL message - the one
-    # path where nothing is written. The path that actually edits the user's
-    # global config said nothing about how to undo it.
-    if settings_path.exists():
-        backup = settings_path.with_suffix(".json.pre-resume-gate.bak")
-        if not backup.exists():
-            backup.write_text(settings_path.read_text(encoding="utf-8"), encoding="utf-8")
-            print("resume-gate: backed up your settings to %s" % backup)
-        else:
-            print("resume-gate: leaving the existing backup at %s untouched" % backup)
-        print("resume-gate: to undo this install, cp that file back over %s" % settings_path)
+    print("resume-gate asks before these publishing tools (the lists are in install.py;")
+    print("run it again after you have changed one):")
+    print("  %s" % ", ".join(OWN_PUBLISH_TOOLS))
+    print("  any connector's %s" % ", ".join(CONNECTOR_PUBLISH_TOOLS))
 
-    publish_tools = list(DEFAULT_PUBLISH_TOOLS)
-    print("resume-gate: gating these publish tools (edit DEFAULT_PUBLISH_TOOLS in")
-    print("install.py and re-run to change, e.g. after connecting a new MCP server):")
-    for tool in publish_tools:
-        print("  - %s" % tool)
-
-    current = json.loads(settings_path.read_text(encoding="utf-8")) if settings_path.exists() else {}
-    hooks = current.setdefault("hooks", {})
-    new_config = build_config(script, publish_tools)
-    for event, handlers in new_config.items():
-        # Drop any handlers this installer previously wrote (identified by
-        # invoking resume_gate.py), then add the current set back. This
-        # makes re-running the installer idempotent instead of duplicating
-        # handlers on every run.
-        existing = hooks.get(event, [])
-        hooks[event] = [h for h in existing if "resume_gate.py" not in json.dumps(h)]
-        hooks[event].extend(handlers)
-
-    settings_path.parent.mkdir(parents=True, exist_ok=True)
-    settings_path.write_text(json.dumps(current, indent=2) + "\n", encoding="utf-8")
-    print("resume-gate: installed into %s" % settings_path)
+    state, notes = check(settings, script)
+    if state == "STALE":
+        print("replacing entries that differ from the ones written here:")
+        print("\n".join("  " + note for note in notes))
+    old = [h for _, g in groups(settings) for h in g.get("hooks", []) if script_of(h)]
+    config = build_config(script, DEFAULT_PUBLISH_TOOLS)
+    what = install(settings, config)
+    new = [h for gs in config.values() for g in gs for h in g["hooks"]]
+    gone = [h for h in old if h not in new]
+    if not what.startswith("already"):
+        write(path, settings, before)
+    print("%s: %s" % (what, path))
+    if gone:
+        print("replaced these entries, whole. If one also started something else or had an `if`, put that back "
+              "as an entry of its own:")
+        print("\n".join("  " + json.dumps(h, ensure_ascii=False) for h in gone))
+    # Read it back, do not trust the write. The program was just checked to lie beside this file.
+    state, notes = check(read(path)[0], script)
+    undo = "python3 %s --uninstall" % shlex.quote(str(pathlib.Path(__file__).resolve()))
+    print("to undo: " + undo + (" --settings " + shlex.quote(os.path.abspath(str(path))) if a.settings != ap.get_default("settings") else ""))
+    if state == "STALE":
+        print("\n".join([state] + ["  " + note for note in notes]))
+        return 1
     return 0
 
 

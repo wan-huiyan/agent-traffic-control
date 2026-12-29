@@ -23,7 +23,7 @@ def home(tmp_path):
     (h / ".claude").mkdir(parents=True)
 
     def run(*args):
-        p = subprocess.run([sys.executable, str(HOOK / "install.py")] + list(args), env=dict(os.environ, HOME=str(h)),
+        p = subprocess.run([sys.executable, str(HOOK / "install.py")] + list(args), env=dict({k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}, HOME=str(h)),
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         run.rc, run.out = p.returncode, p.stdout.decode()
         return run.out
@@ -98,6 +98,71 @@ def test_again_writes_nothing(home):
     home("--uninstall")
     stamp = home.settings.stat()
     assert "was not installed" in home("--uninstall") and home.settings.stat().st_ino == stamp.st_ino
+
+
+def test_check_looks_for_the_program_where_the_entry_points(home, tmp_path):
+    """Installed with --deploy-dir and then deleted: --check spoke only of another place, and python blocks every matching call."""
+    there = tmp_path / "a folder" / "save_a_copy.py"
+    there.parent.mkdir()
+    def entry(command):
+        home("--uninstall")
+        home.put({"hooks": {"PreToolUse": [{"matcher": "^Bash$", "hooks": [{"type": "command", "command": command}]}]}})
+        return home("--check")
+    for command in ("python3 /missing/custom/save_a_copy.py", "python3 '%s'" % there, 'python3 "$HOME/nowhere/save_a_copy.py"'):
+        assert entry(command).startswith("STALE") and "the program is missing" in home.out, command
+    there.write_text("print()")
+    assert entry("python3 '%s'" % there).startswith("STALE") and "somewhere else" in home.out and "missing" not in home.out
+
+
+def test_a_link_where_the_program_belongs_becomes_a_file_of_its_own(home, tmp_path):
+    theirs = tmp_path / "checkout.py"
+    theirs.write_text("# somebody's checkout")
+    home.program.parent.mkdir(parents=True)
+    home.program.symlink_to(theirs)
+    assert home() and home.rc == 0
+    assert not home.program.is_symlink() and theirs.read_text() == "# somebody's checkout"
+    assert home("--check").startswith("CURRENT")
+
+
+def test_an_entry_with_args_is_ours_too(home, tmp_path):
+    """--check said NOT INSTALLED, and uninstalling another settings file deleted the program that this entry starts."""
+    two = str(tmp_path / "two.json")
+    home("--settings", two)
+    home.put({"hooks": {"PreToolUse": [{"matcher": "^Bash$", "hooks": [
+        {"type": "command", "command": "/usr/bin/python3", "args": [str(home.program)]}]}]}})
+    assert home("--check").startswith("STALE") and "missing" not in home.out
+    home("--uninstall", "--settings", two)
+    assert home.program.exists()
+    home()
+    assert len(home.read()["hooks"]["PreToolUse"]) == 1
+
+
+def test_what_is_taken_out_is_named_and_a_changed_program_is_kept(home):
+    home()
+    s = home.read()
+    both = "/usr/bin/true --my-log; " + s["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+    for how in ((), ("--uninstall",)):
+        home()
+        s = home.read()
+        s["hooks"]["PreToolUse"][0]["hooks"][0]["command"] = both
+        home.put(s)
+        assert "--my-log" in home(*how), home.out
+    home()
+    assert "--my-log" not in home() and "kept" not in home.out
+    home.program.write_text("# my own limit\n")
+    assert "kept the program that was there" in home()
+    kept = [p for p in home.program.parent.iterdir() if p.name.startswith("save_a_copy.before-")]
+    assert len(kept) == 1 and kept[0].read_text() == "# my own limit\n" and str(kept[0]) in home.out
+
+
+def test_check_reads_the_path_as_sh_does(home):
+    home()
+    for command in ("python3 ~/%s", 'python3 "$HOME"/%s', 'python3 "$HOME/%s"', "sh -c '/usr/bin/python3 ~/%s'"):
+        s = home.read()
+        s["hooks"]["PreToolUse"][0]["hooks"][0]["command"] = command % home.program.relative_to(home.program.parents[3])
+        home.put(s)
+        assert home("--check").startswith("STALE") and "missing" not in home.out, home.out
+        assert ("somewhere else" in home.out) == command.startswith("sh"), home.out
 
 
 def test_check_tells_what_is_stale(home):

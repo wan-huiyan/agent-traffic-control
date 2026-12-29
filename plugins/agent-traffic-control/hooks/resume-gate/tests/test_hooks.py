@@ -438,6 +438,13 @@ def test_pre_tool_use_still_asks_on_every_form_of_git_push(tmp_path, command):
     assert json.loads(out)["hookSpecificOutput"]["permissionDecision"] == "ask"
 
 
+def test_an_armed_gate_asks_before_a_connectors_publishing_tool_whatever_its_id(tmp_path):
+    """The matcher in install.py only sends the call here; this is the half that asks."""
+    for name in ("mcp__0b1c2d3e-1111-4222-8333-444455556666__create_draft", "mcp__some-artifacts__publish_files"):
+        code, out, err = rg.run_pre_tool_use({"transcript_path": _armed(tmp_path), "tool_name": name, "tool_input": {}})
+        assert code == 0 and '"permissionDecision": "ask"' in out, name
+
+
 def test_pre_tool_use_still_asks_on_non_bash_publish_tools(tmp_path):
     code, out, err = rg.run_pre_tool_use({"transcript_path": _armed(tmp_path), "tool_name": "Artifact",
                                           "tool_input": {"file_path": "x.html"}})

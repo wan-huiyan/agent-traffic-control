@@ -38,6 +38,14 @@ CONFIG_HOOKS = "hooks named in the config run"
 
 # (what is broken, file, old text, new text, the test that must notice)
 MUTATIONS = [
+    ("an entry with args is not seen", I, """ + (h["args"] if isinstance(h.get("args"), list) else []))""", """)""", INST + "an_entry_with_args_is_ours_too"),
+    ("what is taken out is not named", I, "    if entries:\n", "    if False:\n", INST + "what_is_taken_out_is_named_and_a_changed_program_is_kept"),
+    ("a program changed on this machine is lost", I, "        replace(kept, deployed.read_bytes())", "        pass", INST + "what_is_taken_out_is_named_and_a_changed_program_is_kept"),
+    ("installing writes through a link into somebody's checkout", I,
+     "0o644, follow=False)", "0o644)", INST + "a_link_where_the_program_belongs_becomes_a_file_of_its_own"),
+    ("--check does not look for the program where the entry points", I,
+     "if not os.path.isfile(path)]", "if False]",
+     INST + "check_looks_for_the_program_where_the_entry_points"),
     # ---- what it answers ----
     ("it answers allow when a copy was made", P,
      '    if asks:\n        out["permissionDecision"] = "ask"',
@@ -459,9 +467,9 @@ MUTATIONS = [
     ("another hook in the same group goes too", I, "        if inner:\n", "        if False:\n",
      INST + "what_changed_after_the_installation_stays"),
     ("an empty list is left behind", I, "    if not kept:\n", "    if False:\n", INST + "other_settings_file_and_a_link"),
-    ("a stale program is called current", I, "deployed.read_bytes() != SCRIPT.read_bytes()", "False",
+    ("a stale program is called current", I, "    elif deployed.read_bytes() != SCRIPT.read_bytes()", "    elif False",
      INST + "check_tells_what_is_stale"),
-    ("a link becomes a file", I, "    path = Path(os.path.realpath(path))\n", "", INST + "other_settings_file_and_a_link"),
+    ("a link becomes a file", I, "    path = Path(os.path.realpath(path)) if follow else path\n", "", INST + "other_settings_file_and_a_link"),
     ("a change made meanwhile is lost", I, "!= before:\n", "!= before and False:\n",
      INST + "a_change_made_meanwhile_is_not_overwritten"),
     ("the file's permissions change", I, "        os.chmod(tmp, mode)\n", "", INST + "there_and_back_leaves_the_file_as_it_was"),

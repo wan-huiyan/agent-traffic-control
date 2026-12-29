@@ -40,10 +40,11 @@ import re
 import shlex
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent / "save_a_copy.py"
-MATCHER = "^Bash$"                  # anchored: a bare "Bash" also matches BashOutput
+MATCHER = "^Bash$"                  # one tool, even where a matcher is read as a pattern
 INTERPRETER = "/usr/bin/python3"    # absolute: hooks do not inherit a login PATH
 USERS = "settings-files.json"       # beside the program: which settings files use it
 TIMEOUT_S = 40                      # above the hook's own limit, or it could not say NOT SAVED
@@ -62,8 +63,27 @@ def handler(deployed):
     return {"type": "command", "command": command(deployed), "timeout": TIMEOUT_S}
 
 
+def as_sh_reads(word):
+    """A word as sh hands it over: nothing expands in '...', and ~ only where no quote stands around it.
+
+    A path that stays unexpanded names no file. Python then exits 2, and that blocks the call.
+    """
+    out = ""
+    for n, part in enumerate(re.findall(r"""'[^']*'|"[^"]*"|\\.|[^'"\\]+""", word)):
+        if part[0] == "'":
+            out += part[1:-1]
+        elif part[0] == '"':
+            out += os.path.expandvars(part[1:-1])
+        elif part[0] == "\\":
+            out += part[1:]
+        else:
+            tilde = n == 0 and ("/" in part or part == word)        # ~"/x" is no home folder
+            out += os.path.expandvars(os.path.expanduser(part) if tilde else part)
+    return out
+
+
 def is_ours(h):
-    return isinstance(h, dict) and bool(OURS.search(str(h.get("command", ""))))
+    return isinstance(h, dict) and any(OURS.search(str(s)) for s in [h.get("command", "")] + (h["args"] if isinstance(h.get("args"), list) else []))
 
 
 def groups(settings):
@@ -123,9 +143,10 @@ def read(path):
     return settings, text
 
 
-def replace(path, data, mode=None):
-    """Write the whole file or nothing. A link stays a link, the permissions stay."""
-    path = Path(os.path.realpath(path))
+def replace(path, data, mode=None, follow=True):
+    """Write the whole file or nothing. A settings file that is a link stays one, and the permissions stay.
+    The hook's own program takes follow=False: it must not live, or change, in the checkout a link leads to."""
+    path = Path(os.path.realpath(path)) if follow else path
     path.parent.mkdir(parents=True, exist_ok=True)
     if mode is None:
         mode = path.stat().st_mode & 0o777 if path.exists() else 0o600
@@ -148,14 +169,30 @@ def write(path, settings, before):
     replace(path, text.encode("utf-8"))
 
 
+def where(h):
+    """The program that this entry names, as sh or Claude Code would read the path, or None if that can't be told."""
+    if isinstance(h.get("args"), list):
+        words = [str(a) for a in h["args"]]
+    else:
+        words = [as_sh_reads(w) for w in re.findall(r"""(?:'[^']*'|"[^"]*"|\\.|[^\s'"\\;&|()])+""", str(h.get("command", "")))]
+    paths = {w for w in words if os.path.basename(w) == "save_a_copy.py" and (os.path.isabs(w) or w[0] == "~")
+             and not re.search(r"""\s["']?[/~$]""", w)}
+    return paths.pop() if len(paths) == 1 else None
+
+
 def check(settings, deployed):
     """(CURRENT, STALE or NOT INSTALLED, notes)."""
     mine = [(g, h) for g in groups(settings) for h in g.get("hooks", []) if is_ours(h)]
     if not mine:
         return "NOT INSTALLED", ["no entry in the settings"] + ["the program is there without one: %s" % deployed] * deployed.exists()
     notes = []
-    if not deployed.exists():
+    if not any(shlex.quote(str(deployed)) in str(h.get("command", "")) or where(h) == str(deployed) for _, h in mine):
+        notes.append("the entry points somewhere else than %s. If you installed with --deploy-dir, give it here too" % deployed)
+        notes += ["the program is missing: %s" % path for path in sorted({where(h) for _, h in mine} - {None}) if not os.path.isfile(path)]
+    elif not deployed.exists():
         notes.append("the program is missing: %s" % deployed)
+    elif not os.access(str(deployed), os.R_OK):
+        notes.append("the program cannot be read: %s" % deployed)
     elif deployed.read_bytes() != SCRIPT.read_bytes():
         notes.append("the installed program differs from this one")
     if len(mine) > 1:
@@ -184,10 +221,17 @@ def users(deployed):
         return None
 
 
+def say_what_went(entries):
+    if entries:
+        print("took these entries out, whole. If one also started something else, put that back as an entry of its own:")
+        print("\n".join("  " + json.dumps(h, ensure_ascii=False) for h in entries))
+
+
 def main(argv=None):
     home = Path(os.path.expanduser("~"))
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--settings", default=str(home / ".claude" / "settings.json"))
+    ap.add_argument("--settings", default=os.path.join(
+        os.environ.get("CLAUDE_CONFIG_DIR") or str(home / ".claude"), "settings.json"))
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--uninstall", action="store_true")
     ap.add_argument("--deploy-dir", default=str(home / ".claude" / "tools" / "save-a-copy"))
@@ -203,11 +247,15 @@ def main(argv=None):
             print("  " + n)
         return 0
 
+    if path.exists() and not os.access(str(path), os.W_OK):
+        sys.exit("refusing to touch %s: it is read-only, and somebody may mean that" % path)
     if a.uninstall:
+        old = [h for g in groups(settings) for h in g.get("hooks", []) if is_ours(h) and h != handler(deployed)]
         what = remove(settings)
         if what == "removed":
             write(path, settings, before)
         print("%s: %s" % (what, path))
+        say_what_went(old)
         usual = home / ".claude" / "settings.json"      # another --settings file can share the program
         known = users(deployed)
         if deployed.exists() and (what == "was not installed" or known is None or any(
@@ -234,10 +282,16 @@ def main(argv=None):
         known = []
     if known is not None:                       # else others may use it, and nobody knows which
         replace(deployed.parent / USERS, json.dumps(sorted({*known, os.path.abspath(path)})).encode("utf-8"), 0o644)
-    replace(deployed, SCRIPT.read_bytes(), 0o644)   # the copy exists BEFORE anything points at it
+    if deployed.exists() and deployed.read_bytes() != SCRIPT.read_bytes():
+        kept = deployed.with_name("save_a_copy.before-%s.py" % time.strftime("%Y%m%d-%H%M%S"))
+        replace(kept, deployed.read_bytes())
+        print("kept the program that was there: %s" % kept)
+    old = [h for g in groups(settings) for h in g.get("hooks", []) if is_ours(h) and h != handler(deployed)]
+    replace(deployed, SCRIPT.read_bytes(), 0o644, follow=False)   # the copy exists BEFORE anything points at it
     what = install(settings, deployed)
     if not what.startswith("already"):
         write(path, settings, before)
+    say_what_went(old)
     state, notes = check(read(path)[0], deployed)   # read it back, do not trust the write
     print("%s: %s" % (what, path))
     print("\n  ".join([state] + notes))

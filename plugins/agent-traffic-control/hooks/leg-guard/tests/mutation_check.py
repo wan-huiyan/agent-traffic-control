@@ -12,6 +12,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 HOOK = HERE.parent / "leg_guard.py"
+INSTALLER = HERE.parent / "install.py"
 
 MUTATIONS = [
     ("the block never fires",
@@ -90,17 +91,102 @@ MUTATIONS = [
      "        if False:\n            continue"),
 ]
 
+INSTALLER_MUTATIONS = [
+    ('check: `|| true` or a second command passes', '        if any(re.search(r"[;&|<>()#*?\\[\\]]", word) or ',
+     '        if any('),
+    ('check: a value with a blank passes', 're.search(r"\\s", os.path.expandvars(word)) for word in bare',
+     'False for word in bare'),
+    ('check: ~ before a quote is taken for the home folder', '("/" in part or part == word)',
+     'True'),
+    ('check: any first word passes as Python', '    if not words or not re.fullmatch(r"python[\\d.]*", os.path.basename(words[0])):',
+     '    if not words:'),
+    ('check: words in `args` are read as a shell reads them', '        words = [command] + [str(a) for a in args]\n    else:\n        found',
+     '        words = [command] + [as_sh_reads(str(a)) for a in args]\n    else:\n        found'),
+    ('check: an unreadable program passes', '        elif not os.access(path, os.R_OK):',
+     '        elif False:'),
+    ('check: an interpreter that is not there passes', '        elif shutil.which(plain(h)[0]) is None and',
+     '        elif False and'),
+    ('check: the first path named is taken for the one started', 'return plain(handler) is not None or " ".join(said).count(PROGRAM) == 1',
+     'return True'),
+    ('check: $HOME in a path is taken for a missing program', 'os.path.expandvars(os.path.expanduser(part) if tilde else part)',
+     'os.path.expanduser(part) if tilde else part'),
+    ("installing writes through a link into somebody's checkout",
+     "    replace(dest, SCRIPT.read_bytes(), 0o644, follow=False)", "    replace(dest, SCRIPT.read_bytes(), 0o644)"),
+    ("uninstalling takes somebody else's hook in a shared group",
+     "        if inner:\n            kept.append(dict(g, hooks=inner))",
+     "        if False:\n            kept.append(dict(g, hooks=inner))"),
+    ("a program that another settings file uses is deleted",
+     '        if deployed.exists():               # nobody can list every settings file that may point at it\n',
+     '        if deployed.exists():\n            deployed.unlink()\n'),
+    ("a program changed on this machine is lost",
+     "        replace(kept, dest.read_bytes())", "        pass"),
+    ("a program that differs is called CURRENT",
+     "        elif Path(path).read_bytes() != SCRIPT.read_bytes():\n            wrong",
+     "        elif False:\n            wrong"),
+    ("the program is compared with itself",
+     "        elif SCRIPT.exists() and os.path.samefile(path, SCRIPT):", "        elif False:"),
+    ("a missing program passes",
+     "        elif not os.path.isfile(path):\n            wrong", "        elif False:\n            wrong"),
+    ("the folders in the settings file are not read",
+     'str(env.get("LEG_GUARD_SUITES", "") if isinstance(env, dict) else "")', '""'),
+    ("it does not say that it guards nothing here",
+     "    if not any((folder / n).is_dir() for n in names):", "    if False:"),
+    ('check: a program named in `args` is not seen',
+     '    if isinstance(args, list):              # started', '    if False:              # started'),
+    ('install: a settings file that somebody locked is written',
+     '    if path.exists() and not os.access(str(path), os.W_OK):', '    if False:'),
+    ('install: the way back names the wrong settings file',
+     'if a.settings != ap.get_default("settings") else "")', 'if False else "")'),
+    ('check: an entry that can never run passes',
+     '        if not reaches(g.get("matcher"), "Bash"):', '        if False:'),
+    ('check: a quoted ~ is taken for the home folder',
+     '            out += os.path.expandvars(part[1:-1])',
+     '            out += os.path.expandvars(os.path.expanduser(part[1:-1]))'),
+    ('check: a path nobody can follow counts as missing',
+     '        if not os.path.isabs(path) and not path.startswith(("~", "$HOME", "${HOME}")):',
+     '        if False:'),
+    ('install: what it replaced is not named',
+     '    if gone:\n',
+     '    if False:\n'),
+    ('check: a pattern that only Python reads passes',
+     '    if re.search(r"\\(\\?P|\\(\\?[a-zA-Z]+\\)|\\\\[AZ]", str(matcher)):',
+     '    if False:'),
+    ('check: a command that is no program passes',
+     'if isinstance(h.get("args"), list) and shutil.which(str(h.get("command"))) is None:',
+     'if False:'),
+    ('check: an entry that nobody waits for passes',
+     '        if h.get("type") != "command" or h.get("async") or h.get("asyncRewake"):', '        if False:'),
+]
+
 
 def main() -> int:
-    original = HOOK.read_text()
+    failures = []
+    for file, mutations in ((HOOK, MUTATIONS), (INSTALLER, INSTALLER_MUTATIONS)):
+        failures += check(file, mutations)
+
+    r = subprocess.run([sys.executable, "-m", "pytest", str(HERE), "-q"],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        failures.append("the suite does not pass on the RESTORED files")
+
+    if failures:
+        for f in failures:
+            print("  FAIL: %s" % f)
+        return 1
+    print("all %d mutations caught; suite green on the restored files" % len(MUTATIONS + INSTALLER_MUTATIONS))
+    return 0
+
+
+def check(file, mutations) -> list:
+    original = file.read_text()
     failures = []
     try:
-        for name, old, new in MUTATIONS:
+        for name, old, new in mutations:
             if original.count(old) != 1:
                 failures.append("%s: anchor matched %d times, not 1"
                                 % (name, original.count(old)))
                 continue
-            HOOK.write_text(original.replace(old, new))
+            file.write_text(original.replace(old, new))
             r = subprocess.run([sys.executable, "-m", "pytest", str(HERE), "-q"],
                                capture_output=True, text=True)
             if r.returncode == 0:
@@ -109,19 +195,8 @@ def main() -> int:
             else:
                 print("  caught: %s" % name)
     finally:
-        HOOK.write_text(original)
-
-    r = subprocess.run([sys.executable, "-m", "pytest", str(HERE), "-q"],
-                       capture_output=True, text=True)
-    if r.returncode != 0:
-        failures.append("the suite does not pass on the RESTORED file")
-
-    if failures:
-        for f in failures:
-            print("  FAIL: %s" % f)
-        return 1
-    print("all %d mutations caught; suite green on the restored file" % len(MUTATIONS))
-    return 0
+        file.write_text(original)
+    return failures
 
 
 if __name__ == "__main__":
