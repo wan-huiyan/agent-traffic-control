@@ -1,6 +1,6 @@
 # The shared test machine
 
-Read this before you queue, drop or explain a job on the shared or rented test machine. The one-line rules are in [lessons.md](lessons.md); this file has each rule in full, why it exists and how to check it. War stories are in [pitfalls.md](pitfalls.md).
+Read this before you queue, drop or explain a job on the shared or rented test machine. The one-line rules are in [lessons.md](lessons.md); this file has each rule in full, why it exists and how to check it.
 
 <a id="lesson-1"></a>
 
@@ -38,7 +38,19 @@ grep -c "<old head sha>" <queue file>
 
 A loop that opened the queue file once may never see an in-place edit. Only append to a live queue; to change anything else, stop the loop between submits and rebuild the queue from the runner's own log. For a shared list that several writers add to, one marker file per item beats one list that everybody rewrites.
 
-**Keep the waiting list on your side.** Send the machine what can start now, plus a small reserve (about an hour of short jobs, always behind the landing) so it does not go empty when your side stops. Keep the rest in your own file, where a new order is an edit and not a cancel. Landing jobs have their own first place. A job books what it was measured to use plus a margin, never a round number. In three days 104 of 605 jobs were stopped before they had a result: about 24 for order or memory, and for 48 nobody had written down why. Small jobs booked 8 GB and used about 0.6, and one that did not fit held up everything behind it.
+**Every brief that involves tests says so (was lesson 17):** "Do not submit to the shared test machine. Return the job list (commit, leg, target) to the coordinator." A helper that can see the submit tool will use it: one sent eight single-file jobs, which went ahead of two landing batches. When a helper finishes, compare the machine's job list with the jobs you queued.
+
+**A test request from another agent family (was lesson 32)** becomes machine time that you answer for. Before you pass it on, read its branch, commit, tree and file hash back yourself:
+
+```bash
+git fetch origin main && git fetch origin refs/heads/<their branch> && git rev-parse FETCH_HEAD 'FETCH_HEAD^{tree}'
+git merge-base --is-ancestor origin/main FETCH_HEAD && echo "contains main"
+git show FETCH_HEAD:<target file> | shasum -a 256
+```
+
+If a fetch fails, stop: nothing below it was checked. All of it must match what the peer stated, and the head must contain current main. Label the job "supplementary, not a pass", and do not reorder the jobs already promised. Tell the peer the request number, and pass the result on when it arrives.
+
+**Keep the waiting list on your side.** Send the machine what can start now, plus a small reserve (about an hour of short jobs, always behind the landing) so it does not go empty when your side stops. Keep the rest in your own file, where a new order is an edit and not a cancel. Landing jobs have their own first place. A job books what it was measured to use plus a margin, never a round number: small jobs booked 8 GB and used about 0.6, and one that did not fit held up everything behind it. When you stop a job, write down why.
 
 <a id="lesson-3"></a>
 
@@ -98,53 +110,35 @@ Give the tool a `lone` command that runs `lone()` over the live queue, and run i
 
 ### 30. Keep cloud-synced files off a gate's critical path
 
-**Rule.** A gate that must run before paid or shared work, such as a daily spend limit, must never need to open a file that a cloud-sync service may have evicted to the cloud. Decide from file metadata (`stat`: exists, size, modification time) wherever the question allows it. Read file contents only when the metadata cannot settle the question. A stored copy that stands in for slow files must not be keyed on the inode alone.
+**Rule.** A gate that runs before paid or shared work must never need to open a file that a cloud-sync service may have moved to the cloud: the read can block for minutes. Decide from metadata (`stat`: exists, size, modification time) where the question allows it. For a spend ledger per month, a file last changed before the month began holds no row for that month. Put a time limit on every `stat` and read in such a folder, and treat a timeout as "unknown", never as "absent". A stored copy that stands in for slow files must not be keyed on the inode alone: a file that was downloaded again has a new one.
 
-**Why.** A spend check read a ledger file from every old worktree, including worktrees in a folder that a cloud-sync service manages. Many of those files had been evicted to the cloud, and each read blocked for minutes while the service downloaded it. A stored copy was meant to stand in for them, but it matched each file by inode. The sync service gives a re-downloaded file a new inode even when its bytes are unchanged, so on the first of the month every copy record stopped matching. Every paid run then refused for about an hour while a download loop refreshed the copy, and the same thing would happen at the start of every month.
+**Why.** On the first day of a month every paid run was refused for about an hour, while a loop downloaded old ledger files one by one.
 
-**How to check.** Ask what the gate actually needs to know. For a per-month spend ledger, a file last modified before the month began cannot hold a row for that month, so its modification time answers the question with no read. Before you trust the rule, run it against the real folder using metadata only, and count how many files would still need a read. On macOS an evicted file carries the `SF_DATALESS` flag:
+**How to check.** On the real folder, count from metadata alone how many files would still need a read. On macOS, "dataless" in the flags means that a read will wait for a download:
 
 ```bash
-# “dataless” in the flags means a read will block on a download
 stat -f '%Sf %m %N' <file>
 ```
-
-Wrap every `stat` and read of that folder in a timeout, and treat a timeout as "unknown", never as "absent".
 
 <a id="lesson-32"></a>
 
 ### 32. Relay another family's supplementary test request only after checking its pins yourself
 
-**Rule.** When a peer from another agent family asks you to put a small check on the shared test machine, read its pins back yourself before you relay them. Check that the branch resolves to the stated commit and tree, that the commit contains current main, and that the target file's hash is the one stated. Label the job "supplementary, not a pass", and fit it in without reordering the jobs already promised.
-
-**Why.** The relay turns the peer's words into machine time that you answer for. A one-file check that goes ahead of a landing batch, or that is later read as a pass, costs more than it saves.
-
-**How to check.**
-
-```bash
-git fetch origin main && git fetch origin refs/heads/<their branch> && git rev-parse FETCH_HEAD 'FETCH_HEAD^{tree}'
-git merge-base --is-ancestor origin/main FETCH_HEAD && echo "contains main"
-git show FETCH_HEAD:<target file> | shasum -a 256
-```
-
-If a fetch fails, stop: nothing below it was checked. All three must match what the peer stated. Then tell the peer the request number, and relay the result to it when it arrives.
+Now part of [lesson 2](#lesson-2): read the request's branch, commit, tree and file hash back yourself before you pass it on.
 
 <a id="lesson-41"></a>
 
 ### 41. A self-deleting cloud machine keeps nothing: copy results off as they land
 
-**Rule.** When a measurement runs on a rented machine that deletes itself at a time limit (a spot or preemptible machine), copy every result off it as soon as it is written, on a schedule run by a machine you keep. Prove the copy works on the first result by reading the copied file back, before you trust the schedule. Give the machine a time limit with room to spare over the estimate, and split long runs across machines so no single one holds hours of unique results.
+**Rule.** A rented machine that deletes itself at a time limit (spot, preemptible) keeps nothing. Copy each result off as soon as it is written, on a schedule run by a machine you keep. Open the first copied file before you trust the schedule: a copy job that never ran looks exactly like a run with nothing to copy yet. Give the machine a time limit with room to spare over the estimate, and split a long run, so that no single machine holds hours of unique results.
 
-**Why.** The time limit deletes the disk with the machine. Nothing on it survives, and a watcher that never fired looks exactly like a run that has nothing to copy yet. In one session an overnight cloud run reached its 12-hour limit and deleted itself with 23 of its 26 measurement pairs finished. The watcher meant to copy results off had a shell bug and had never fired, so every result was lost and the run had to be paid for again.
+**Why.** An overnight run reached its 12-hour limit with 23 of its 26 measurements finished. The copy script had a shell bug and had never run. All of them were lost and paid for again.
 
-**How to check.** After the first result should exist, list the copies on the kept machine and open one:
+**How to check.** Before the time limit, the number of local copies equals the number of units the machine reports finished, and the newest one is no older than the copy interval:
 
 ```bash
-# one file per finished unit, newest within the copy interval
-ls -l <local results folder>
+ls -lt <local results folder>
 ```
-
-Before the time limit, the number of local copies equals the number of units the machine reports finished.
 
 <a id="lesson-43"></a>
 
@@ -162,14 +156,4 @@ The same goes for anything that all sessions on a machine share: settings, insta
 
 ### 44. Read a failed remote job's log before you say what kind of failure it was
 
-**Rule.** Before reporting a failed job on the remote test machine as "a test red" or "infrastructure", open its log and look for the first test line. A job that never reached a test (setup timeout, clone killed, wrong exit code labelled as memory) is infrastructure; one with FAILED lines is a test failure. Count the two kinds separately, and fetch a sample before generalising about all of them.
-
-**Why.** In one session the coordinator first told the owner the failures were not test reds, then fetched two and found plain test failures, then found about a dozen more that were setup timeouts mislabelled as "interrupted / out of memory" (the history fetch ate most of a 12-minute setup limit). Each wrong summary had to be corrected.
-
-**How to check.**
-
-```bash
-log="<job>/test.log"
-if [ -s "$log" ]; then grep -m1 -E "FAILED|ERROR |collected" "$log" || echo "never reached a test: infrastructure"
-else echo "no log: unknown, fetch it first"; fi
-```
+Now part of [lesson 74](laptop.md#lesson-74): open the log before you say what kind of failure it was.

@@ -1,6 +1,6 @@
 # Landing
 
-Read this before you merge anything, and straight after each landing. The one-line rules are in [lessons.md](lessons.md); this file has each rule in full, why it exists and how to check it. War stories are in [pitfalls.md](pitfalls.md).
+Read this before you merge anything, and straight after each landing. The one-line rules are in [lessons.md](lessons.md); this file has each rule in full, why it exists and how to check it.
 
 **Just before you mark a pull request ready or merge it,** run [landing_check.py](../../check-a-stale-branch-is-not-undoing-newer-main-work/SKILL.md#before-a-branch-merges) on it: it names landed work that this one would undo. Read every warning, and do not land on exit status 1 or 4.
 
@@ -19,7 +19,7 @@ Read this before you merge anything, and straight after each landing. The one-li
 gh pr list --state open --limit 500 --json number --jq length
 ```
 
-Every "out" line names a person or session, a place (branch or worktree) and a time. No "out" line gives the batch's own test pass as its reason. Lesson 40 is the same idea for the checks the flip will demand.
+Every "out" line names a person or session, a place (branch or worktree) and a time. No "out" line gives the batch's own test pass as its reason. Step 6 of lesson 46 is the same idea for the checks the flip will demand.
 
 <a id="lesson-8"></a>
 
@@ -40,7 +40,7 @@ git rev-parse 'HEAD^{tree}'
 
 ### 18. Landing a batch moves main, and that can empty the queue
 
-**Rule.** Straight after each landing, do four things for the next batch. Merge main into it with the tree-preserving merge from lesson 6. Re-point its queue lines at the merged head. Restart the queue runner. Then decide which deferred pull requests to refresh.
+**Rule.** Straight after each landing, do four things for the next batch. Merge main into it with the tree-preserving merge from lesson 6. Re-point its queue lines at the merged head. Restart the queue runner. Then decide which deferred pull requests to refresh. A batch further back that is already frozen gets main once, when it is next to land (lesson 76). Until then take its waiting jobs out of the queue: the machine would refuse them.
 
 **Why.** The test machine requires every job's commit to contain current main. After a landing, each queued job pinned to an older commit fails that check. The runner defers them all and exits with "queue empty", and that includes the next batch's own jobs.
 
@@ -56,9 +56,7 @@ git merge-base --is-ancestor origin/main <job commit> || echo "stale: <job commi
 
 ### 21. A repo with no required checks merges before its checks finish
 
-**Rule.** Before you merge in a repo that has no required checks, wait until `gh pr checks <n>` lists the checks and none is pending. Or turn on branch protection with a required check, so the wait is enforced.
-
-**Why.** `gh pr merge --auto` on such a repo merges at once, because nothing is required. The checks ran and passed afterwards, but nothing had made them a condition of the merge.
+**Rule.** In a repo with no required checks, `gh pr merge --auto` merges at once, because nothing is required. So wait until `gh pr checks <n>` lists the checks and none is pending or failing. Or turn on branch protection with a required check, so the wait is enforced ([how](../../solo-repo-branch-protection-stable-gate-and-self-merge/SKILL.md)).
 
 **How to check.**
 
@@ -79,9 +77,7 @@ A check your repo keeps red on drafts is no exception: while it is red, no test 
 
 ### 24. Rebuild a stacked follow-up on main as soon as its base lands
 
-**Rule.** A follow-up stacked on a pull request that has not landed will conflict the moment the base is squash-merged. Rebuild the follow-up on main straight after the base lands, before spending any test time on it.
-
-**Why.** The squash commit and the base's original commits are different history, so git sees the follow-up as changing the same lines twice. Test time spent on the stacked head is thrown away.
+**Rule.** A follow-up stacked on a pull request conflicts the moment that base is squash-merged: the squash and the base's own commits are different history, so git sees the same lines changed twice. Rebuild the follow-up on main straight after the base lands, before any test time goes into it.
 
 **How to check.** Probe the follow-up against current main before you queue anything. If it conflicts, re-apply only its own commits onto main. The rebase rewrites the branch, so run it in that branch's own worktree and only if the branch is yours:
 
@@ -188,45 +184,32 @@ gh pr ready <n> --undo
 
 ### 40. Schedule the flip-time checks when the batch is built, not at the flip
 
-**Rule.** When you build a batch, and again after every new head (a conflict settled by hand, or a fix), list every check the ready flip will demand: tests that CI deliberately skips on pull requests, and any per-tree prerequisite. Put them in the first remote test request for that exact commit, not in a later one. Enforce it where the request is written: a pre-tool hook reads the request body, works out from the commit's changed paths whether the slow files are owed, and refuses a request that leaves them out. Its only way past is a skip that needs a written reason. Give the slow files top priority in the remote queue, since everything else waits on them.
-
-**Why.** A guard at the flip finds the gap after the waiting is already spent. In one session a batch reached its ready flip after hours of remote test runs, and a pre-flip guard refused it: two slow end-to-end test files, which CI's pull-request run skips on purpose, had never run on the batch's final tree. The house rule already said to start them when the batch is built, but nobody had. The batch lost hours more waiting for them, and it was the second time.
-
-**How to check.** Before sending a test request for a head:
-
-```bash
-# do these paths owe the slow files? if so, name them in this request
-git diff --name-only origin/main...<head>
-```
-
-Then read the request body back and confirm each owed file is named in it.
+Now step 6 of [lesson 46](batches.md#lesson-46): the first test request for a commit names every check that the ready flip will demand.
 
 <a id="lesson-42"></a>
 
 ### 42. Before a paid full run, clear main's known reds and run every leg on the free machine
 
-**Rule.** Before you flip a pull request or batch onto CI's paid full run (one that runs every test leg, such as a batch touching the gating machinery), check two things. First, main has no known reds that run will hit: a batch that just landed with known failures, or a red from the latest scheduled run. If it has, land the batch that fixes them first, then merge main into yours. Second, run every leg the paid run will run (not only the legs your change normally owes) on the free test machine, on the exact head, and flip only when all of them are green. The paid run then only confirms.
+**Rule.** Some changes, such as one to the gating machinery, take CI's paid full run, which runs every test leg. Do two things before the flip that starts it. First, look for reds on main that this run will meet: from a batch that just landed, or from the latest scheduled run. Land their fix first, then merge main into yours. Second, run every leg that the paid run will run, not only the legs your change normally owes, on the free test machine, on the exact head. Flip only when all of them are green. The paid run then only confirms.
 
-**Why.** A paid run whose red is already known, or findable for free, is money spent to learn nothing. In one session the coordinator flipped a machinery batch, which takes the full run, while main still carried four known documentation-test breaks from a batch that had landed an hour earlier; a fix for them was already in another batch. The first paid run failed on a rule the batch itself broke, which a free run of the tracker leg would have shown. The second paid run failed on the four known breaks plus one more of the batch's own. Both runs were avoidable, and the owner pointed out that there was no point paying for a run whose answer was already known.
+**Why.** One batch paid for two full runs. The first failed on a rule the batch itself broke, which a free run of that leg would have shown. The second failed on four breaks that main already had, and their fix was waiting in another batch.
 
 **How to check.** Before the flip:
 
 ```bash
 # any red on main the full run will meet?
 gh run list --workflow <ci workflow> --branch main --limit 3 --json conclusion,event,createdAt
-# list the legs the FULL run executes, not your change’s usual legs, then submit each to the free machine on head
-# and flip only when every one of them is green
 ```
 
 <a id="lesson-49"></a>
 
 ### 49. Catch rule breaks with a fast local lint before any test run, and never let a lint that did not run say "clean"
 
-**Rule.** Many tests only read files as text and assert a phrase, a list, a pin or a count. Run those rules, plus a compile check and a pinned linter for misspelt names, as one fast checker on the laptop before every push, and as an early step in CI so they still block. The checker prints one status line in one of three shapes: clean (it ran and scanned at least one file per rule), N findings, or SKIPPED with the reason. A missing tool, a wrong interpreter, a placeholder base revision or zero files scanned is SKIPPED with a non-zero exit, never clean. Docs only call the script; no copy of its logic lives in a fenced block. Move a test into the checker only after planting its defect and watching the new rule go red.
+**Rule.** Many tests only read files as text and assert a phrase, a list, a pin or a count. Run those rules, a compile check and a pinned linter for misspelt names as one fast checker before every push, and as an early step in CI so they still block. It ends with one of three lines: clean, with how many rules and files it scanned, at least one file for each rule; N findings; or SKIPPED, with the reason and a non-zero exit. A missing tool, a wrong interpreter, a placeholder base revision or zero files scanned is SKIPPED, never clean. Docs call the script and never copy its logic. Move a test into the checker only after you planted its defect and watched the new rule go red.
 
-**Why.** Measured over one month of a busy queue: about half of the failed CI runs (30 of 56) failed only on text-guard tests or a misspelt name, about 15 hours of paid runner time in the failing legs alone, and each was findable in seconds before the run. A realistic first phase of moved rules would have stopped 8 of those runs outright. Separately, a handoff skill's own lint step was dead on every install for weeks (a tool found by one hardcoded path, and a revision placeholder never substituted, so it scanned zero files) and reported "clean" every time.
+**Why.** In one busy month 30 of 56 failed CI runs failed only on text rules or a misspelt name, each to be found in seconds. And one checker had scanned zero files on every install for weeks, and said "clean" every time.
 
-**How to check.** Run the checker and read its last line: it must name how many rules and files it scanned. Then break one rule on purpose in a scratch copy and confirm the line turns to a finding.
+**How to check.** Read its last line: it names the rules and the files. Then break one rule on purpose in a scratch copy, and the line turns to a finding.
 
 <a id="lesson-65"></a>
 
@@ -271,9 +254,9 @@ A held list says what enforces each line: "draft", "disarmed, agent stopped 14:0
 
 ### 76. Main moved after a pass: probe the merge before you queue another run
 
-**Rule.** Where a recorded pass (a receipt) can stand in for a run, a merge of main that git made by itself usually keeps the pass, and a merge with a conflict ends it, even when a tool resolved the conflict correctly. The one exception is lesson 6: the merged tree is byte-identical to the tree that passed. Probe first and queue a new run only on a conflict, once, after main has stopped moving for this batch. When several batches wait, land the one with the longest test run first, keep shared tracker and generated files out of the later ones, and probe every waiting batch after each landing.
+**Rule.** Where a recorded pass (a receipt) can stand in for a run, a merge of main that git made by itself usually keeps the pass, and a merge with a conflict ends it, even when a tool resolved the conflict correctly: the check sees only that git did not. The one exception is lesson 6: the merged tree is byte-identical to the tree that passed. Probe first and queue a new run only on a conflict, once, after main has stopped moving for this batch. When several batches wait, land the one with the longest test run first, keep shared tracker and generated files out of the later ones, and probe every waiting batch after each landing.
 
-**Why.** After one landing, two batches with passes were probed. One merged cleanly and spent nothing. The other conflicted in one tracker file and needed one new run. Without the probe, people pay for both. The check cannot see who resolved a conflict, only that git did not.
+**A pull request on its own that conflicts is not tested again alone (was lesson 45).** Put it into a batch of the same kind whose member list is still open (lesson 46), so that the batch's one run covers it.
 
 **How to check.**
 
@@ -287,13 +270,15 @@ b=<branch>; expected=$(git merge-tree --write-tree origin/main "$b") \
   && git merge --no-edit origin/main && [ "$(git rev-parse 'HEAD^{tree}')" = "$expected" ] && echo "git's own merge"
 ```
 
-Do not edit, amend or squash that merge commit. Then read what your CI's own receipt check says: it decides, not this note. If a run is needed, write the conflicting file names in the pull request. Lessons 6 and 23 cover the stacked batch and the merge before queueing.
+Do not edit, amend or squash that merge commit. Then read what your CI's own receipt check says: it decides, not this note. If a run is needed, write the conflicting file names in the pull request. Lesson 6 covers the stacked batch, and lesson 46 the merge before queueing.
 
 <a id="lesson-79"></a>
 
 ### 79. Test a build the way the person's device runs it, on every main screen
 
 **Rule.** Before a build goes to a person, fill in a table: the main screens down the side, the conditions across the top. The conditions are the release build, the device's own memory limits, old and large made-up data, a slow connection, and the last faults that person reported. An empty box stops the build.
+
+**Hold each picture against what the owner picked (was lesson 36).** Write their choice as one sentence ("the name sits on the grass"). Before you pass photos on, answer yes or no to it for each one, on every screen size. For a no, name the photo and the spot, and send it back. Green tests do not show this: they check that things render and fit. Once the name sat on the grass on the small phone, and on a pale band above it on the large one.
 
 **Why.** A simulator is not the device: on an iPhone the main thread gets about 1 MB of stack, in the simulator 8 MB. One build had passed its release and memory tests, for the start and one other screen. Nobody had opened a third screen that way with one long recorded item in it. It crashed on the owner's phone, and the repair took about four hours. One screen that passed says nothing about the next.
 

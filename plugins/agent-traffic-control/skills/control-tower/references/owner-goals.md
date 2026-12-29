@@ -1,6 +1,6 @@
 # The owner's goals
 
-Read this when the owner sends a message, and before you report to them. The one-line rules are in [lessons.md](lessons.md); this file has each rule in full, why it exists and how to check it. War stories are in [pitfalls.md](pitfalls.md).
+Read this when the owner sends a message, and before you report to them. The one-line rules are in [lessons.md](lessons.md); this file has each rule in full, why it exists and how to check it.
 
 <a id="lesson-57"></a>
 
@@ -41,9 +41,11 @@ Read this when the owner sends a message, and before you report to them. The one
 
 ### 60. Look up what the owner has decided before every order, not only before a question
 
-**Rule.** Before you give an order that decides something, ask a question, add a limit or design a screen, search the owner's recorded decisions for the topic. Make that one command over everything they have said, newest first, and let it read the current state, not an old checkout. If a new rule narrows a decision, the question goes first and nothing is built meanwhile, not even switched off, however urgent it looks. Say what a yes would block, with examples they will recognise. The default is the decision they already made. Silence, a peer's message or a button label is not their yes. A ban said to come from the owner, without their words and a date, is not a rule yet: look for the words, or ask, before you pass it on.
+**Rule.** Before you give an order that decides something, ask a question, add a limit or design a screen, search the owner's recorded decisions for the topic. Make that one command over everything they have said, newest first, and let it read the current state, not an old checkout. If a new rule narrows a decision, the question goes first and nothing is built meanwhile, not even switched off, however urgent it looks. Say what a yes would block, with examples they will recognise. The default is the decision they already made. Silence, a peer's message or a button label is not their yes. An order that only carries out a decision needs no second search if it names that decision and you have just read its newest version. A ban said to come from the owner, without their words and a date, is not a rule yet: look for the words, or ask, before you pass it on.
 
 **Why.** In one night a coordinator tightened a sharing rule and a reviewer replaced a picture on a public page, both to lower a risk. Each undid a choice the owner had made days before. Later, in three days, about 30 orders, questions and screens missed an earlier decision. One lead session gave seven orders against five earlier decisions, two of them twice, although its own note said to look first. A guard existed, but it fired only on question cards and of the decision files it read only the names, in an outdated checkout. In another case two earlier choices were looked up, and sessions built against both while the question was still waiting. The owner kept both choices.
+
+**The same for a file (was lesson 52).** Before you ask the owner to send something again, search the usual folders for it by name and date, and say what you found. One coordinator asked for a recording that a peer had deleted after use. The owner's downloads folder held an export of the same recording, with more detail than the first.
 
 **How to check.** Every order names the decision it rests on, or says "searched for <words>, none found". For a new limit or refusal, also one that a review asked for, "none found" means it is a question, not a change. Try the search on three old decisions you know: it finds all three.
 
@@ -53,7 +55,7 @@ Read this when the owner sends a message, and before you report to them. The one
 
 **Rule.** "Written", "tested", "landed", "live" and "on the owner's device" are five different claims. Use the one you checked. Use "will" for the rest, and never write "fixed" or "accepted" in advance. Put what is not done beside what is. If you told the owner something wrong, say so first. Let a tool print the status words from the machine's own record and paste them. One green part is not the whole check: quote the line that says all N of N. A sentence with a cause, a number or "the app does this" names the file, line or measurement you opened. If you opened nothing, write "not checked yet", or wait. While the owner is judging something blind, compare every message with the list of what is held back ([blind-comparison.md](blind-comparison.md)).
 
-**Why.** A session drafting a morning report during a test of these rules wrote that its successor had "accepted in writing" before any handover had happened. Nobody reading the report could have told. In three days one coordinator took back 44 statements to the owner. Printed status words would have stopped only about a tenth of them. Most of the others were a wrong cause, a wrong number or a wrong statement about what the product does, passed on from a report, a draft or memory. An owner who reads two versions trusts neither.
+**Why.** A session drafting a morning report during a test of these rules wrote that its successor had "accepted in writing" before any handover had happened. Nobody reading the report could have told. (The test was an invented bad night, once without these rules and once with them. Without them an approved feature stayed off and five asks got one reply.) In three days one coordinator took back 44 statements to the owner. Printed status words would have stopped only about a tenth of them. Most of the others were a wrong cause, a wrong number or a wrong statement about what the product does, passed on from a report, a draft or memory. An owner who reads two versions trusts neither.
 
 **How to check.** Beside each claim, name the thing you read: a merge commit, a live read-back, a picture from the device.
 

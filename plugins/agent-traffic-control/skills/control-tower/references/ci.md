@@ -32,7 +32,7 @@ jobs:
     if: github.event.pull_request.draft == false
 ```
 
-**Why.** In one session six green pull requests sat `BEHIND` all night because the coordinator itself kept landing work. On that repo a draft's run took about 46 seconds and a full run about 16 minutes. Over 8 days, drafts by default would have saved 23 to 48% of CI minutes, because 36% of pull request runs were merges of main with no new code. Those are one repo's figures: measure your own share of runs that carry no new code. If you drain the queue by hand more than once, the draft habit did not stick.
+**Why.** In one session six green pull requests sat `BEHIND` all night because the coordinator itself kept landing work.
 
 **How to check.**
 
@@ -52,9 +52,9 @@ Once drafts are ready, batch them and test the batch head once (lessons 3 and 7)
 
 ### 70. A conflicted pull request starts no new CI run: push the resolution first
 
-**Rule.** While a pull request conflicts with its base, no new `pull_request` run is created. Waiting, an empty commit and `gh pr update-branch` all do nothing. Ask git whether it conflicts, resolve it, and push the resolution before your local test runs finish. The push is what lets any run start.
+**Rule.** While a pull request conflicts with its base, no new `pull_request` run is created: the run tests an automatic merge of head and base, and that merge cannot be built. Waiting, an empty commit and `gh pr update-branch` all do nothing. Ask git whether it conflicts, resolve it, and push the resolution before your local test runs finish. The push is what lets any run start.
 
-**Why.** The run tests an automatic merge of head and base, and that merge cannot be built. The status line then misleads. In `#1234 DRAFT UNKNOWN (git: CONFLICTED vs origin/main abc1234de) gates=failure auto-merge=NOT armed`, only the words from git are a fact. `UNKNOWN` means "not worked out since the base moved", never "no conflict". The red check can be a draft's deliberate red, or a run from before the conflict. So the run list is usually not empty: read the newest run's age, not the count. In one case the only run on the head was a day old. In one case, pushing first gave a finished whole-diff check 14 minutes before the full run could even be started. `mergeStateStatus: BLOCKED` is normal while a run is going.
+**What misleads.** `UNKNOWN` means "not worked out since the base moved", never "no conflict". A red check can be a draft's deliberate red, or a run from before the conflict. So the run list is usually not empty: read the newest run's age, not the count. `mergeStateStatus: BLOCKED` is normal while a run is going.
 
 **How to check.**
 
@@ -73,24 +73,25 @@ A short sha returns 0 runs whatever the truth is. A run can also just be slow to
 
 ### 71. `gh pr checks` has one exit code for everything: wait on the row you need
 
-**Rule.** A wait loop reads the named check's own row and sets its own exit code. It never trusts the exit code of `gh pr checks`, which is non-zero when any check is red, including one your repo keeps red on purpose (a required summary check that is red on drafts, a placeholder, a job allowed to fail). `0` means every check passed, `8` that some are pending, `1` that something is not passing (`gh pr checks --help`).
+**Rule.** A wait loop reads the named check's own row and sets its own exit code. It never trusts the exit code of `gh pr checks`, which is non-zero when any check is red, including one your repo keeps red on purpose (a required summary check that is red on drafts, a placeholder, a job allowed to fail). `0` means every check passed, `8` that some are pending (`gh pr checks --help`), `1` that something is not passing.
 
-**Why.** A background poll came back "failed with exit code 1" on a draft where every job that ran had passed. The one red row was the summary check, red on drafts by design. The next step would have been to hunt a defect that did not exist. `until gh pr checks <n>; do sleep 30; done` waits for ever on such a pull request, and `--watch --fail-fast` stops at once.
+**Why.** A background poll came back "failed with exit code 1" on a draft where every job that ran had passed. The one red row was red on drafts by design, and the next step would have been to hunt a defect that did not exist. `until gh pr checks <n>; do sleep 30; done` waits for ever on such a pull request, and `--watch --fail-fast` stops at once.
 
 **How to check.**
 
 ```bash
-# rows are tab-separated: name, state, elapsed, link
-state() { gh pr checks "$1" 2>/dev/null | awk -F'\t' -v n="$2" '$1==n{print $2}'; }
+PR=<n>; CHECK="<name of the check>"
+# prints pass, fail, pending, skipping or cancel, and nothing when there is no such row
+row() { gh pr checks "$1" --json name,bucket --jq ".[] | select(.name==\"$2\") | .bucket"; }
 for _ in $(seq 1 40); do
-  s=$(state "$PR" "$CHECK"); [ -n "$s" ] && [ "$s" != "pending" ] && break; sleep 30
+  s=$(row "$PR" "$CHECK"); [ -n "$s" ] && [ "$s" != "pending" ] && break; sleep 30
 done
 echo "${s:-no such row}"; [ "$s" = "pass" ]
 # is this red the deliberate one? no match: a real failure
 gh run view <run id> --job <job id> --log | grep -i draft
 ```
 
-Keep the list of deliberately red checks beside the waiter and treat every other red as real. Run the waiter on a healthy draft and see it exit 0. `--required` narrows the rows to required checks, and `--json name,state,bucket` gives them as data. Do not make the deliberate red green: a required check that is green when no test ran is how an untested change merges.
+Keep the list of deliberately red checks beside the waiter and treat every other red as real. Run the waiter on a healthy draft and see it exit 0. `--required` narrows the rows to required checks. Do not make the deliberate red green: a required check that is green when no test ran is how an untested change merges.
 
 <a id="lesson-72"></a>
 
@@ -98,7 +99,7 @@ Keep the list of deliberately red checks beside the waiter and treat every other
 
 **Rule.** Before you price or approve a path filter, safe list or changed-files gate, find every trigger that still runs the job: merge, push, merge queue, nightly, manual. If the merge run executes what the pull request run skipped, the saving per branch is `(ready runs − 1) × the skipped jobs' minutes`, which is zero for a branch that lands on its first ready run. Ask: does this remove runs, or only move jobs? Batching, staying in draft and cancelling superseded runs remove runs.
 
-**Why.** Priced over six real branches, one filter saved 16 of 270 billed minutes (about 6%). Three of the six saved exactly nothing, and wall-clock time did not change, because the removed jobs ran beside a slower one. In the same repo a change took 3.7 runs on average to land, and one batch of four pull requests saved about 90 billed minutes.
+**Why.** Priced over six real branches, one filter saved 16 of 270 billed minutes, and three of the six saved nothing. In the same repo one batch of four pull requests saved about 90.
 
 **How to check.**
 

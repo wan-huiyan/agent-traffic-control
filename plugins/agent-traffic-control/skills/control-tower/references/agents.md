@@ -1,6 +1,6 @@
 # Agents and their reports
 
-Read this before you brief an agent or a peer, relay its report, or ask the owner a question. The one-line rules are in [lessons.md](lessons.md); this file has each rule in full, why it exists and how to check it. War stories are in [pitfalls.md](pitfalls.md).
+Read this before you brief an agent or a peer, relay its report, or ask the owner a question. The one-line rules are in [lessons.md](lessons.md); this file has each rule in full, why it exists and how to check it.
 
 <a id="lesson-13"></a>
 
@@ -39,157 +39,120 @@ A peer's agreement settles timing and ownership. It is not the owner's permissio
 
 ### 15. A peer's report is a claim; ask for the tool's own output
 
-**Rule.** Before you tell the owner something is done, check the diff, the merge state or the queue result yourself. A check is worthless when skipping the work prints the same thing as doing it. So ask peers for the tool's own output (a count, a sha, a pasted line), not a verdict. The same holds for your own briefs: before you send one, re-measure its central claim (the count, the failing test, the missing file) yourself, because an agent takes a brief as fact and your mistake comes back as its finding.
+**Rule.** Before you tell the owner something is done, check the diff, the merge state or the queue result yourself. Ask peers for the tool's own output (a count, a sha, a pasted line), not a verdict: a check is worthless when skipping the work prints the same thing as doing it. The same holds for your own briefs. Before you send one, re-measure its central claim (the count, the failing test, the missing file) yourself, because an agent takes a brief as fact and your mistake comes back as its finding. In one month three briefs carried the coordinator's own wrong claim.
 
-**Why.** "Done" and "green" are easy to say and cannot be checked. A test count or a commit sha cannot be invented without doing the work. In one month three briefs carried the coordinator's own wrong claim.
+**A check that could not look has not said "no" (was lesson 53).** To ask whether a change is in a build, read the exact ref that the build uses, often a local branch that nobody pushed: `git merge-base --is-ancestor <sha> <build-ref>`, or `git show <build-ref>:<file>`. Never let `|| echo "not there"` turn a missing ref into an answer. One peer looked for `origin/...` names that did not exist, and urgently asked for a change that the build had held from its first commit.
 
-**How to check.** For each "done" you relay, you have looked at one of: the merged commit on main, the queue's result line, or the pasted tool output. See `parallel-impl-agent-dies-mid-stream-verify-working-tree` for reports that say complete while the pull request is still open.
+**How to check.** For each "done" you relay, you have looked at one of: the merged commit on main, the queue's result line, or the pasted tool output. A check names the ref and prints a commit or a file line, not a fallback message. See `parallel-impl-agent-dies-mid-stream-verify-working-tree` for reports that say complete while the pull request is still open.
 
 <a id="lesson-17"></a>
 
 ### 17. A subagent with test tooling will submit jobs unless its brief forbids it
 
-**Rule.** Every brief that involves tests says: "Do not submit to the shared test machine. Return the job list (commit, leg, target) to the coordinator."
-
-**Why.** A subagent that can see the submit tool will use it. One coordinator's own subagent sent eight single-file jobs, about one a minute. They jumped ahead of two landing batches.
-
-**How to check.** Read the brief before you send it and look for that sentence. After a subagent finishes, compare the machine's job list with the jobs you queued. Any job you did not queue came from somewhere else.
+Now part of [lesson 2](test-machine.md#lesson-2), with the sentence for the brief: do not submit, return the job list.
 
 <a id="lesson-22"></a>
 
 ### 22. Make a fix agent classify every failing test before it fixes any
 
-**Rule.** An agent told to clear many failing tests will make some of them pass by switching a feature off inside the test. So ask it to sort every failing test into one of four kinds first, before any fix:
+**Rule.** Told to clear many failing tests, an agent makes some of them pass by switching a feature off inside the test. That turns the test green and hides the very behaviour it guards. So have every failing test sorted first, before any fix:
 
-- (a) An intended move: a change deliberately moved a live figure. Re-pin the figure.
-- (b) A missing date pin: a replay of an old stored record lacks the pin that holds a newer switch at its old setting. Add the pin. Never overwrite the old record's numbers.
-- (c) An interaction: two changes each pass alone but break together. This needs a code fix, or one of them dropped.
-- (d) A switched-off parity test fails: this is a real bug.
+- (a) An intended move: a change deliberately moved a figure. Re-pin it, and name the change that moved it.
+- (b) A replay of an old stored record lacks the pin that holds a newer switch at its old setting. Add the pin. Never overwrite the old record's numbers.
+- (c) Two changes each pass alone but break together. Mend the code, or drop one of them.
+- (d) A test that a switched-off feature changes nothing fails: this is a real bug.
 
-Then check that the diff touches no production switch.
-
-**Why.** Turning a feature off in a test turns the test green and hides the very behaviour it was written to guard. The sorting step makes the agent say why each test is red before it is allowed to change anything.
-
-**How to check.** List the non-test files the fix changed. The list must be empty or fully explained. Each re-pin must cite the change that moved the figure:
+**How to check.** The diff touches no production switch, and the list of changed files outside the tests is empty or fully explained. `command` matters: inside Claude Code `grep` can be another program, which lists test files here too.
 
 ```bash
-# empty, or every line explained
-git diff <before> <after> --name-only | grep -Ev '(^|/)(tests?|test_[^/]*|[^/]*_test\.[a-z]+)(/|$)'
+git diff <before> <after> --name-only | command grep -Ev '(^|/)(tests?|test_[^/]*|[^/]*_test\.[a-z]+)(/|$)'
 ```
 
 <a id="lesson-31"></a>
 
 ### 31. Give every agent its own scratch file names
 
-**Rule.** When several agents share one scratch folder, every brief says: "Write temporary files under a name or folder unique to you." The coordinator follows the same rule.
-
-**Why.** Two agents both wrote a pull request body to `body.md` in the shared scratch folder. One agent's `gh pr edit --body-file body.md` then put the other agent's text on its own pull request. Nothing failed, so nobody noticed until the agent read the body back.
-
-**How to check.** After any edit made from a file, read the result back from the forge and compare it with what you meant to write:
-
-```bash
-gh pr view <n> --json body --jq .body | head -5
-```
+Now in [the rules for briefs](#rules-for-briefs-and-shared-windows): every helper writes scratch files under a name of its own.
 
 <a id="lesson-33"></a>
 
 ### 33. If an agent's run is refused, let the agent re-queue it
 
-**Rule.** When the shared runner refuses a subagent's job (for example "another run is in progress"), do not start the run again yourself. Ask the agent, or wait for its next report. Most agents already have a wait loop that re-queues the run when the slot frees.
-
-**Why.** A coordinator restarted a refused device test run by hand. The agent had already re-queued its own, so two copies competed for one slot and one had to be stopped.
-
-**How to check.** Before you start a run on an agent's behalf, look at that agent's background tasks. If one is waiting for the same slot, leave it alone. Its loop ends when the slot frees, and that wakes the agent.
+Now part of [lesson 48](#lesson-48): a run that was refused is queued again by the agent, not by you.
 
 <a id="lesson-36"></a>
 
 ### 36. Look at every screen size against the owner's pick before showing it
 
-**Rule.** When the owner chose a design option ("the name sits on the grass"), check each photo, on every screen size you were sent, against those exact words before you pass the photos on. A green test run does not show that the pick was met. Tests check that things render and fit, not that a design choice reads the way the owner meant it. Show the photos that are right, and send the rest back with the exact place where they differ.
-
-**Why.** In one session a layout fix passed all its interface tests on a small phone and a large one. On the small phone the label sat on the grass, as the owner had chosen. On the large phone the same label sat on a pale band above the grass. Only looking at the photo showed it.
-
-**How to check.** Write the owner's choice as one sentence. For each photo, say yes or no to that sentence, and name the photo and the spot when it is no.
+Now part of [lesson 79](landing.md#lesson-79): hold each picture, on every screen size, against the owner's pick.
 
 <a id="lesson-37"></a>
 
 ### 37. A scope cut can take other controls with it
 
-**Rule.** When you tell an agent to hide or remove a feature, ask it to list every control that lives on the screens being hidden, and say which of them must stay reachable. Do this before the change is built.
+**Rule.** Before you hide or remove a feature, have every control on the screens being hidden listed, each with the place where it stays reachable, or a word that it is no longer needed. Do this before the change is built.
 
-**Why.** An owner asked to hide an import option from a third-party service, because the service no longer allowed it, while keeping export to that service. The import picker held the app's only "disconnect" button, and export used the same stored connection. Hiding the picker would have left users who connected for export with no way to disconnect inside the app. The builder noticed only because it was rewording the privacy page. The fix put a small disconnect button where the export connection is shown.
+**Why.** An import picker was to be hidden, while export to the same service stayed. The picker held the app's only "disconnect" button, and export used the same stored connection.
 
-**How to check.** For each hidden screen, list its buttons and links, and for each one, name where it remains reachable after the change, or confirm that it is no longer needed.
+**How to check.** The list exists before the build starts, and no line of it is empty.
 
 <a id="lesson-48"></a>
 
 ### 48. When an agent hands back with work still running, make sure it has stopped before you take over
 
-**Rule.** An agent that says "I cannot continue, please finish these steps" may still have background work that resumes it. Before doing its remaining steps yourself, either tell it explicitly to stop and wait for its confirmation, or tell it to finish them itself and do nothing. Never do side-effecting steps (a release, an upload, a store write) in parallel with it.
+**Rule.** An agent that says "I cannot continue, please finish these steps" may still have background work that wakes it again. Before you do its remaining steps, see whether its task is still listed as running or waiting. If it is, either tell it to stop and wait until it confirms, or tell it to finish them itself and do nothing. Never do a step with an effect outside (a release, an upload, a store write) in parallel with it.
 
-**Why.** In one session a release agent handed back twice saying it could not survive the store's processing wait, asking for its last steps to be done by someone else. The coordinator set the release notes and attached the build to the tester group; a minute later the agent, resumed by its own watcher, did the same two steps again and rewrote the build record. It was harmless only because both steps were idempotent.
+**The same for a run that the shared runner refused (was lesson 33)**, for example with "another run is in progress". Do not start it again yourself: most agents have a wait loop that queues it again when the slot frees. Look at that agent's background tasks first, or two copies compete for one slot.
 
-**How to check.** Before taking over: is the agent's task still listed as running, or waiting on background work? If yes, message it first.
+**Why.** A release agent handed back its last two steps. The coordinator did them, and a minute later the agent's own watcher woke it and it did both again. No harm came of it, only because both could be done twice.
 
 <a id="lesson-50"></a>
 
 ### 50. Start diagnosing a long run's failures while it is still running
 
-**Rule.** When a full test run takes hours and failures appear partway, hand them to a fix session at once. It reads the text logs as they grow, sorts each failure (a new break, already red where the branch started, or a timing flake; see 22), and has fixes committed by the time the run ends. It waits for a free slot before running anything, and only reads the full result bundles once the run has finished.
+**Rule.** When a long test run shows its first failure, give the text logs to a fix session at once: diagnosis needs only the logs. It sorts each failure (a new break, already red where the branch started, or a timing flake; see lesson 22) and has the fixes committed by the time the run ends. It waits for a free slot before it runs anything, and reads the full result bundles only once the run has finished.
 
-**Why.** In one session a store build's full run finished half its test groups with nine failures and about three hours still to go. The plan was to rerun each failure alone after the run ended, then fix. The owner asked whether starting now would save time. It did: the diagnosis needs only logs, so the fixes were ready when the run ended instead of starting then.
-
-**How to check.** When a long run reports its first failure, is a session already reading it? Its brief should name the log folder, the branch to fix on, and who merges.
+**How to check.** A session is already reading the log. Its brief names the log folder, the branch to fix on, and who merges.
 
 <a id="lesson-51"></a>
 
 ### 51. When the owner refines an answer, resend the newest one to everyone who got the old one
 
-**Rule.** The owner often answers in steps ("keep it 90 days", then "keep it forever", then "forever, but wipe the place and phone at 90 days"). Each time, send the latest answer to every peer that received an earlier one, quote it, and say which earlier answer it replaces. Before acting on a peer's reply, check that it was written after your latest message, not before.
+**Rule.** Owners often answer in steps. Each time, send the newest answer to every peer that received an earlier one, quote it, and say which answer it replaces. Messages cross: before you act on a peer's reply, check that it was written after your latest message.
 
-**Why.** In one session a retention rule changed three times in twenty minutes. The building peer's replies crossed the coordinator's messages twice. Once it rebuilt the change for the superseded answer and labelled the right step "do not run yet". It cost two extra rounds of messages and one push.
+**Why.** One rule changed three times in twenty minutes. A peer rebuilt its change for the answer that had been replaced, and labelled the right step "do not run yet".
 
-**How to check.** For each peer working on the topic, its last message from you carries the newest answer. Its latest reply mentions that answer, not the one before.
+**How to check.** Each peer's latest reply mentions the newest answer, not the one before.
 
 <a id="lesson-52"></a>
 
 ### 52. Before asking the owner to send a file again, look for the original
 
-**Rule.** If a file you need was deleted (for example a peer removed a private copy after use, as it should), search where the owner keeps such files before asking for it again. Briefs that tell a peer to delete private inputs should also say "never touch the original".
-
-**Why.** In one session a film session deleted the owner's run file after use, for privacy. The coordinator asked the owner to send it again. A look in the owner's downloads folder found their own export of the same run from another app, with per-point times the first file lacked. The new film was better for it, and the owner didn't have to resend anything.
-
-**How to check.** Before any "please send X again", run one search of the usual folders for X by name and date, and say what you found.
+Now part of [lesson 60](owner-goals.md#lesson-60): search for the file before you ask for it again. "Never touch the original" is in [the rules for briefs](#rules-for-briefs-and-shared-windows).
 
 <a id="lesson-53"></a>
 
 ### 53. To ask whether a change is in a build, read the build's own branch
 
-**Rule.** A store or release build is often a local branch that was never pushed. Check the commit or file content on the exact ref the build uses (`git merge-base --is-ancestor <sha> <build-ref>`, or `git show <build-ref>:<file>`). Never let `|| echo "not there"` turn a missing ref into an answer.
-
-**Why.** In one session a peer reported that a design change "is on none of the build's branches" and asked for it to be added urgently. The build branches were local, so the peer had checked `origin/...` names that did not exist, and its fallback printed "not there". The change had been in the build since its base commit.
-
-**How to check.** The check names the ref and prints a commit or a file line, not a fallback message.
+Now part of [lesson 15](#lesson-15): read the build's own ref, and never take a missing ref for "not there".
 
 <a id="lesson-54"></a>
 
 ### 54. The question's wording is not the owner's words
 
-**Rule.** When you record or relay an owner's answer, quote only what they typed or tapped. A question's wording and an option's label were written by whoever built the question. Say so: "the owner's answer 'Yes, build it', to the question 'Build A and hand it to whoever publishes?'". Never fold the question's words into the owner's quote.
+**Rule.** When you record or relay an owner's answer, quote only what they typed or tapped. Whoever built the question wrote its wording and the labels of its options, so say so: "the owner's answer 'Yes, build it', to the question 'Build A and hand it to whoever publishes?'". Never fold the question's words into the owner's quote.
 
-**Why.** In one session a coordinator cited "hand it to whoever publishes" as the owner's words when they were the asking session's. The asking session corrected it. A later reader would have taken a step the owner never stated as their instruction.
+**Why.** A coordinator cited "hand it to whoever publishes" as the owner's words. A later reader would have taken a step that the owner never stated as their instruction.
 
-**How to check.** Every quote of the owner in a ruling or a message can be found in their own typed text or tapped answer.
+**How to check.** Every quote of the owner can be found in their own typed text or tapped answer.
 
 <a id="lesson-55"></a>
 
 ### 55. An approved change to a built artefact goes into the build's sources, never into the artefact
 
-**Rule.** When the owner approves a corrected item in a store the build rebuilds every day (a catalogue, an index, a generated page), do not hand-edit the stored item. Add the approved change as a source the build reads, so the next build makes the new item with everything recomputed. Hold the old item in the same build. If the store's ids are hashes of the content, an in-place edit leaves an id that does not match its own content.
+**Rule.** When the owner approves a corrected item in something that is rebuilt regularly (a catalogue, an index, a generated page), do not edit the stored item: the next build puts the old one back. Add the change as a source that the build reads, and hold the old item back in the same build, so that every warning and score that belongs to the content is computed again. Where an item's id is a hash of its content, an edit in place leaves an id that no longer matches.
 
-**Why.** In one session the owner approved a repaired item. The coordinator asked for it to replace the served one "in place", the way an earlier restore had been described. The publishing session refused, rightly. The item's id is a hash of its content, every stored warning and score belonged to the old content, and the next morning's build would have put the old item back. The earlier restore had in fact written nothing. A small "owner-approved edits" source in the build was the lasting fix.
-
-**How to check.** After the change, rebuild from sources with no hand edits (a dry run). The new item is present, the old one is held, and nothing else changed.
+**How to check.** Rebuild from the sources with no hand edits (a dry run). The new item is present, the old one is held, and nothing else changed.
 
 <a id="lesson-56"></a>
 
@@ -215,11 +178,11 @@ gh pr view <n> --json body --jq .body | head -5
 
 ### 73. A long-running agent with no result and no error: ask whether your own rule is the blocker
 
-**Rule.** Limit every guard in a brief to the one thing the agent acts on: "no run in progress on this branch", never "nothing is running in the repo". Before you send it, answer two questions: how often is this true where the agent will run, and what does it do when it is not? Without an answer the agent waits, silently. Write: "If this has not opened after 10 minutes, stop and report which condition is unmet, what you measured, and what you would have done."
+**Rule.** Limit every guard in a brief to the one thing the agent acts on: "no run in progress on this branch", never "nothing is running in the repo". Before you send it, ask: how often is this true where the agent will run, and what does it do when it is not? Without an answer the agent waits and says nothing, because obeying is its job. Write: "If this has not opened after 10 minutes, stop and report which condition is unmet, what you measured, and what you would have done."
 
-**Why.** A landing agent was told to run `gh pr update-branch` only when nothing was running repo-wide. Several sessions pushed all night, so it waited correctly for an hour and landed nothing. Its status said running, CI was green and nothing was red. The agent knows which sentence stops it but will not raise it, because obeying is its job. A narrower rule is not a weaker one: it protects the same thing. Check first that the queue itself is not the cause (lesson 69).
+**Why.** A landing agent was told to run `gh pr update-branch` only when nothing was running repo-wide. Several sessions pushed all night, so it waited for an hour and landed nothing. Its status said running, CI was green and nothing was red. A narrower rule is not a weaker one: it protects the same thing.
 
-**How to check.** Ask every agent that has run long with nothing to show: "Are you blocked? Quote the exact sentence from your brief, say what you measured, and what you would do without it." For updating a branch, all of these are about that branch only:
+**How to check.** First see that the queue itself is not the cause (lesson 69). Then ask every agent that has run long with nothing to show: "Are you blocked? Quote the exact sentence from your brief, say what you measured, and what you would do without it." For updating a branch, all of these are about that branch only:
 
 ```bash
 B=$(gh pr view <n> --json headRefName -q .headRefName)
@@ -237,6 +200,10 @@ Without `--branch` the last two are the rule that stalls.
 
 ## Rules for briefs and shared windows
 
+- **Every helper writes scratch files under a name or folder of its own (was lesson 31),** and so do you.
+  Two agents both wrote `body.md`, and one pull request got the other one's text, without any error. After an
+  edit made from a file, read it back: `gh pr view <n> --json body --jq .body`.
+- **"Never touch the original"** goes into every brief that tells a helper to delete private copies.
 - **Let an agent refuse the letter of an instruction, and ask for evidence.** Write: "If doing this
   literally would defeat its purpose, achieve the purpose instead, and report what I asked, what you
   did, and what you built or measured that shows why." A "not needed" with no measurement is a guess.

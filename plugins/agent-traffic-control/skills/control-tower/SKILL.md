@@ -3,7 +3,7 @@ name: control-tower
 listing_tier: short
 description: Use when a session is told it is the coordinator of a pull request queue, a shared test machine, a shared laptop and peer agent sessions. Covers batching, duplicate test jobs, the census when a batch is built, turn-taking.
 author: Claude Code
-version: 1.18.0
+version: 1.19.0
 date: 2026-12-28
 ---
 # Control tower: running the queue as the coordinator
@@ -25,9 +25,9 @@ A program goes first because more words did not help: over three days with about
 | open pull requests | Build a batch now, not one step on one pull request ([lesson 1](references/test-machine.md#lesson-1), [7](references/landing.md#lesson-7)). |
 | landed but still open | The last commit of each is inside the merged one that the line names. Do the four checks of [lesson 34](references/landing.md#lesson-34) before you close it: the merge can have been reverted since. |
 | opened against closed | The queue grows however hard you work: tell the owner both numbers, and batch ([1](references/test-machine.md#lesson-1)). |
-| conflicts and behind | A conflict starts no new CI run: have the resolution pushed ([70](references/ci.md#lesson-70)) or put it in a batch ([45](references/batches.md#lesson-45)). Several behind: stop merging, land one at a time ([69](references/ci.md#lesson-69)). |
+| conflicts and behind | A conflict starts no new CI run: have the resolution pushed ([70](references/ci.md#lesson-70)) or put it in a batch ([76](references/landing.md#lesson-76)). Several behind: stop merging, land one at a time ([69](references/ci.md#lesson-69)). |
 | armed auto-merge | If the red check is required, it will never land and nobody is told; if not, it may land red. Make it a draft, then have it fixed ([39](references/landing.md#lesson-39)). |
-| GitHub Actions runs | Read each red run's log before you name a cause, red first ([44](references/test-machine.md#lesson-44), [63](references/laptop.md#lesson-63)). |
+| GitHub Actions runs | Read each red run's log before you name a cause, red first ([74](references/laptop.md#lesson-74), [63](references/laptop.md#lesson-63)). |
 | this plugin's version | You are reading old rules: update and reload ([62](references/installed-copy.md#lesson-62)). |
 | production | Merged is not live. The refused or skipped deploy is the next step ([65](references/landing.md#lesson-65)). |
 | installed hooks | Run that hook's `install.py --check`. A missing program can block every call, and `disableAllHooks` stops them all. STALE: it is older, or somebody changed it here on purpose, so compare before you replace it; installing one is the owner's decision. Different on purpose: `--by-design <hook>`, which never quiets a missing program. |
@@ -42,7 +42,7 @@ No program can. They are the ones that came back most often (how many times in o
 
 - **Finished work outside GitHub Actions is noticed hours late (4).** Read the test machine, the laptop, agents' hand-backs and every other runner, red first ([lesson 63](references/laptop.md#lesson-63)).
 - **Work parked with no named blocker (5).** For each step that is not moving, finish the sentence "this moves when ___ does ___". If the blank is you, do it now. If it is a clock time or a budget line of your own, it is no reason ([lesson 59](references/owner-goals.md#lesson-59)).
-- **Asking or ordering against what the owner already decided (3, later about 30 in three days).** Before any question or order, search the record of their answers for it ([lesson 60](references/owner-goals.md#lesson-60), [52](references/agents.md#lesson-52)).
+- **Asking or ordering against what the owner already decided (3, later about 30 in three days).** Before any question or order, search the record of their answers for it ([lesson 60](references/owner-goals.md#lesson-60)).
 - **The owner is told something that is then taken back (44 in three days).** Does each sentence with a cause or a number name what you opened? If nothing was opened, it says "not checked yet" ([lesson 61](references/owner-goals.md#lesson-61)).
 - **A change built only for the thing that judges the output (4).** For each new variant or allowance the owner asked for: does the thing that makes the output aim at it, as well as the thing that checks it ([lesson 64](references/owner-goals.md#lesson-64))?
 - **An answer page with no way to copy the answer out (3).** Does every page you published that asks the owner something carry the shared copy control ([lesson 56](references/agents.md#lesson-56))?
@@ -54,7 +54,7 @@ When a rule here is broken again, do not add words to it: let a program print th
 
 ## The lessons, by what you are about to do
 
-Read the file before that kind of work. [references/lessons.md](references/lessons.md) has all 81, one line each. Numbers never change: "`control-tower` lesson 24" is entry 24, at `#lesson-24` in the file its row names.
+Read the file before that kind of work. [references/lessons.md](references/lessons.md) has all 81, one line each. A lesson that was merged into another keeps its number and says where it is now. Numbers never change: "`control-tower` lesson 24" is entry 24, at `#lesson-24` in the file its row names.
 
 | Before you | Lessons | File |
 |---|---|---|
@@ -69,7 +69,7 @@ Read the file before that kind of work. [references/lessons.md](references/lesso
 
 Before somebody judges two versions without knowing which is which, read [blind-comparison.md](references/blind-comparison.md): your status messages are what gives it away.
 
-What went wrong each time is in [pitfalls.md](references/pitfalls.md).
+The stories behind lessons 1 to 66 are in [the archive](https://github.com/wan-huiyan/agent-traffic-control/blob/main/archive/control-tower-pitfalls/pitfalls.md); you need them only to see where a rule came from.
 
 ## Load it again, and hand it on
 
