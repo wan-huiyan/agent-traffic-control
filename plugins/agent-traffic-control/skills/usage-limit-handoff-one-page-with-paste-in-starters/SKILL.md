@@ -3,7 +3,7 @@ name: usage-limit-handoff-one-page-with-paste-in-starters
 listing_tier: short
 description: |
   A usage limit is near, or another account or a fresh session must take over several live workstreams: write one handover page with a paste-in starter for each.
-version: 1.4.0
+version: 1.5.0
 date: 2026-12-28
 author: wan-huiyan
 symptom_area: claim
@@ -12,34 +12,7 @@ first_step: "Write one handover page now, with a paste-in start prompt for each 
 ---
 # Running Out of Usage: Hand Over on One Page, With a Paste-In Line Per Workstream
 
-## When to reach for this
-
-Your account's usage limit is near and another account (or a fresh session) must pick up several live workstreams. Use when a limit warning appears, when the user says usage is low, or when you inherit work from a session that ran out.
-
-## Problem
-
-A coordinator holding many workstreams (a pull request queue, background test runners, peer
-sessions, grants on a shared machine) hits its account's usage limit. A different account picks
-up. The new account has none of the old conversation, and the user is the only bridge between
-them. Handovers went wrong the same few ways, repeatedly:
-
-1. **The handover arrived too late.** Written at the limit, it was cut off mid-list, and the last
-   workstreams had no entry at all.
-2. **The user became the router.** Each workstream needed the user to explain it again to a new
-   session, which is exactly the load the handover was meant to remove.
-3. **Live machinery was invisible.** A background loop kept submitting test jobs, a peer still held
-   a window on the shared laptop, and a session had uncommitted edits on disk. None was on the
-   page, so the new account started a second runner, or a peer's edits were lost.
-4. **The page was not where the new account looked.** It sat in a scratch folder the new account
-   never opened, and the memory index that loads every session did not point at it.
-5. **Something changed under the new account.** After the switch, a tool needed an extra setting
-   (an inherited environment variable broke one command). The old account knew; the page did not.
-
-## Context / Trigger Conditions
-
-- A usage warning, the user saying "usage is low", or a weekly reset that is days away.
-- More than two workstreams, or anything running unattended (loops, monitors, scheduled checks).
-- Peers or shared hosts that the next coordinator must not disturb.
+An account's usage limit is near, and another account or a fresh session must take over several live workstreams. The new one has none of the conversation. Handovers failed in the same few ways: they were written at the limit and cut off in the middle; the user had to explain every workstream again; loops, grants and uncommitted edits were on no page, so a second runner started or a peer's edits were lost; the page lay where the new account never looked; and a setting that differed under the new account was known only to the old one.
 
 ## Solution
 
@@ -136,10 +109,7 @@ When you are the one inheriting: read the whole page, re-measure the "live right
 - An earlier run may already have made the handoff branch or pull request. Run `git fetch`, then check
   `git branch -a --list '*<branch>'` and `gh pr list --state all --head <branch>` before you make a second one.
 
-## See also
-
-- `parallel-impl-agent-dies-mid-stream-verify-working-tree`: stalled agents reviving beside their
-  replacements.
+See also `parallel-impl-agent-dies-mid-stream-verify-working-tree`: stalled agents that wake up beside their replacements.
 
 ## Also covers
 
@@ -147,14 +117,13 @@ Also covers: session-context-runs-out-mid-brief-measure-first-hand-back-early.
 
 ### One session will run out before it finishes its brief
 
-A dispatched session will run out of context before it finishes its brief. What survives is what it
-measured and wrote down somewhere else. What it read and understood is lost.
+A dispatched session will run out of context before it finishes its brief. Only what it measured and wrote down
+somewhere else survives.
 
 1. **First answer the questions the brief calls unknown or "not measured".** They are usually cheap: one
-   search, one read-only query. This is not the best order for the work. It is the safe one.
+   search, one read-only query.
 2. **Send each answer at once**, to the coordinator, an issue or a committed file, with how and when it
-   was measured: "the service may already read that API: role X covers it. Read-only check, <time>. No
-   new permission needed." "It seems fine" is not an answer.
+   was measured. "It seems fine" is not an answer.
 3. **Do not start the code to have something to show.** Half a change without its author is worth less
    than two checked facts.
 4. **When the rest will not fit, stop and say so in three lists:** measured, not measured, not done. Say
@@ -166,7 +135,3 @@ measured and wrote down somewhere else. What it read and understood is lost.
 
 This is for a hard limit you can see coming. If you are only slow, carry on; if you are blocked, say so
 and wait.
-
-Example: a session read code until its budget was gone. With the little that was left it answered the
-two open questions in its brief. One answer corrected the brief, the other showed that no new permission
-was needed. That was all the next session could use; the hours of reading were lost.

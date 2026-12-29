@@ -1,20 +1,13 @@
 ---
 name: prove-test-failures-pre-existing-via-clean-worktree
 description: |
-  After making a change you run the test suite and it shows failures — especially in files/areas
-  your diff never touched, or a count that "feels unrelated." Before you either panic-debug them OR
-  wave them off as "probably pre-existing," PROVE it: run the exact failing tests against clean
-  checkouts (throwaway `git worktree`s) of the commit your branch started from and of origin/main.
-  Failing at the start = pre-existing (ship + note them); passing there = your branch caused it.
-  Use when: (1) a broad/full test run after your edit reports failures and you must decide
-  "mine or pre-existing?"; (2) you're tempted to attribute failures to your
-  change without evidence, or to dismiss them without evidence; (3) you can't `git checkout main`
-  because you're in a worktree where main is checked out elsewhere, or you have uncommitted work;
-  (4) an agent reports "N pre-existing failures" task after task, or calls a failure "introduced by
-  this PR", without naming the commit it compared with.
+  Tests fail after your change, often in files it never touched. Before you debug them or call them
+  "probably pre-existing", PROVE it: run the exact failing tests in clean worktrees of the commit your
+  branch started from and of origin/main. Also when an agent reports "N pre-existing failures", or
+  "introduced by this PR", without naming the commit it compared with.
 author: Claude Code
-version: 1.1.1
-date: 2026-12-26
+version: 1.2.0
+date: 2026-12-28
 disable-model-invocation: true
 symptom_area: other
 symptom: "Tests fail in files your change never touched."
@@ -23,27 +16,12 @@ first_step: "Run the same tests in a clean worktree of the commit your branch st
 
 # Prove test failures are pre-existing against a clean main worktree — don't guess "mine or theirs"
 
-## Problem
-You finish a change, run the test suite (or a broad blast-radius set), and it reports failures. Two
-failure modes follow, both costly:
-1. **False attribution → wasted debugging.** You assume your change broke them and burn time
-   investigating failures your diff never caused.
-2. **Unproven dismissal → shipped regression.** You wave them off as "probably pre-existing" with no
-   evidence, and a real regression you DID introduce slips through under that cover.
+After a change the test suite shows failures. Call them yours without proof, and you spend hours on something you never broke. Call them "probably pre-existing" without proof, and your own regression ships under that name. The proof takes minutes.
 
-The honest move is neither — it's a 30-second proof.
+## The proof
 
-## Context / Trigger conditions
-- A post-change test run shows failures, particularly in modules/areas your diff did NOT touch.
-- You're about to write "these are pre-existing, unrelated to my change" in a PR/handoff — but haven't
-  proven it.
-- You're in a git **worktree** where `main` is checked out in another worktree (so `git checkout main`
-  fails with `fatal: 'main' is already used by worktree at ...`), and/or you have uncommitted changes,
-  so the usual "switch to main and run" is awkward.
+1. **Make two throwaway clean checkouts:** the commit your branch started from, which decides whether the failure is yours, and today's `origin/main`, which says whether it is still there.
 
-## Solution
-1. **Spin two throwaway clean checkouts**: the commit your branch started from, which decides whether
-   the failure is yours, and today's `origin/main`, which says whether it is still there:
    ```sh
    # a new folder: another session may be using a fixed name
    base="$(mktemp -d)"; echo "$base"
@@ -51,59 +29,26 @@ The honest move is neither — it's a 30-second proof.
    git fetch origin --quiet && start=$(git merge-base origin/main HEAD) &&
      git worktree add --detach "$base/start" "$start" && git worktree add --detach "$base/main" origin/main
    ```
-   If this fails, stop: there is no baseline yet. A worktree beats `git stash`: your edits and
-   untracked files stay put, and it works from a worktree that can't switch to main.
-2. **Run the EXACT failing tests in both** (the specific node ids, not the whole suite):
+
+   If this fails, stop: there is no baseline yet. This beats `git stash`: your edits and untracked files stay put, and it works from a worktree that can't switch to main.
+2. **Run the EXACT failing tests in both,** by name, not the whole suite:
+
    ```sh
    ( cd "<printed folder>/start/<test-root>" && <runner> <exact::failing::test::ids> )
    ( cd "<printed folder>/main/<test-root>" && <runner> <exact::failing::test::ids> )
    ```
-   Also run one test that passes on your branch. If it fails there, the baseline is broken (a missing
-   dependency, say) and identical failures prove nothing.
-3. **Compare:**
-   - **Fails at the start too, in the same way** → pre-existing. Ship your change; note "N failures
-     pre-existing at <start commit>, not introduced here" in the PR/handoff (with the proof). If it
-     passes on `origin/main`, main has mended it since: merge main in and it should go. A comparison
-     with main alone would have blamed your change.
-   - **Passes at the start** → your branch caused it. Now debug — you know exactly which. If it fails on
-     `origin/main` as well, main broke it separately; that does not clear your branch.
-4. **Clean up:** `git worktree remove "<printed folder>/start"`, then the same for `main`. If it refuses
-   because the tests left files behind, add `--force`, for these two folders only.
 
-## Verification
-- The failing test ids (and the pass/fail tally) at the commit your branch started from match your
-  post-change run for the flagged set, AND the tests covering the area you actually changed pass.
-- Your PR/handoff states the pre-existing failures explicitly so a reviewer doesn't re-flag them.
+   Also run one test that passes on your branch. If it fails there, the baseline is broken (a missing dependency, say), and identical failures prove nothing.
+3. **Compare.** First read the first message of each failure: one that broke in its own setup says nothing about your change.
+   - **It fails at the start too, in the same way:** it is old. Write "N failures pre-existing at <start commit>, not introduced here" into the pull request, with the proof, so that no reviewer raises them again. If it passes on `origin/main`, main has mended it since: merge main in and it should go. A comparison with main alone would have blamed your change. This clears only these failures: the tests for what you changed must pass as well.
+   - **It passes at the start:** your branch caused it. If it fails on `origin/main` as well, main broke it separately; that does not clear your branch.
+4. **Clean up:** `git worktree remove "<printed folder>/start"`, then the same for `main`. If it refuses because the tests left files behind, add `--force`, for these two folders only.
 
-## Example (origin, S244, 2026-06-06)
-A small client-facing UI change (added a nav pill to 3 templates + a CSS class) was followed by a broad
-suite run showing **16 failed, 367 passed** — all 16 in `test_phase5_sidebar.py` (sidebar IA tooltips)
-+ `test_actions_phase3.py::test_methodology_card_removed`, none of which the diff touched. Those exact
-files in a clean worktree of `origin/main` gave **identical 16 failed, 30 passed**, and they were called pre-existing. That run compared with main only. Today, run them at the commit the branch started from as well: that run is the proof.
-Shipped with a note; the PR's reviewer confirmed the failing files were byte-identical on main.
+## What spoils the comparison
 
-## Notes
-- Pair with the project reality that **CI may `--ignore` a test dir** (so the "real gate" is the local
-  targeted blast-radius suite), and that **full local suites can HANG on real-DB/network tests** — run
-  the suite with `--ignore=<documented-staller>` or just the targeted node ids.
-- Reviewer-side analog: `roundtable:agent-review-panel`'s "Codebase State Check" (a review panel must not flag code
-  as "missing" when it exists on main but not the reviewed branch). This skill is the author-side twin:
-  don't attribute a *failure* to your change without checking the baseline.
-- **The baseline worktree is not automatically clean.** A worktree isolates the SOURCE TREE only;
-  a shared venv, an installed app keyed by bundle id, or a build cache keyed by project path is shared
-  by every worktree on the machine, so the baseline run can silently exercise ANOTHER worktree's
-  artefact and hand you a fictional failure set. Check provenance before comparing sets — the source
-  paths a test binary compiles in are the cheapest tell. See
-  `worktree-does-not-isolate-shared-installed-artefacts`.
-- **A baseline run that was KILLED is not a baseline.** Under contention a leg can be
-  stopped part-way and write no summary, which the comparison reads as "these tests failed".
-  Record the exit status of the baseline run, not just its log, and re-run it if there
-  is none. [`leg-guard`](../../hooks/leg-guard/) prevents the collision that causes it
-  by refusing to start a leg while a peer's is running.
-- **Read each failure's first message before the comparison.** A UI or device test that failed in
-  its own setup, before the app launched, says nothing about your change at all. Fix the run first,
-  then compare. See [failures that never ran your change](#failures-that-never-ran-your-change).
-- See also: `superpowers:using-git-worktrees` (worktree mechanics), `dispatched-bash-agent-git-checkout-clobbers-uncommitted-edit`.
+- **The baseline worktree is not automatically clean.** A shared Python environment, an installed app or a build cache belongs to the whole machine, so the baseline can run another worktree's code and give you invented failures. See `worktree-does-not-isolate-shared-installed-artefacts`.
+- **A baseline run that was KILLED is no baseline.** It writes no summary, which reads as "these tests failed". Record its exit status, not only its log, and run it again if there is none. [`leg-guard`](../../hooks/leg-guard/) stops a second heavy run from starting beside it.
+- **CI may leave a test folder out** (`--ignore`), so a green CI does not clear it. And a whole suite can hang on tests that need a real database or the network: run the named tests.
 
 ## Failures that never ran your change
 
