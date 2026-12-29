@@ -2,6 +2,7 @@
 
 ## Version history
 
+- **v2.12.0** (2026-12-28) — **A handover now asks every session what it still has running.** The handover page told you to list the background loops, and a coordinator listed its own. The user then pointed at two sessions that were still active, and six more had programs running that no page named. `what_still_runs.py` prints them for all Claude Code sessions on the computer in about a second, by session name; it reads only. What began together with a session may be a tool server or work, so it is listed as EARLY and never counts as "nothing runs". What looks like a password or a key is masked. `usage-limit-handoff-one-page-with-paste-in-starters` 1.4.0 gets "The last round, right before the switch": eight checks for the moment when the page is at its oldest.
 - **v2.11.0** (2026-12-28) — **A new hook keeps a copy of unsaved edits before a git command wipes them.** A helper that runs `git checkout <file>` to compare with the last commit throws away edits nobody committed, and it never reads the page that says not to. Off until you install it, like the other two hooks.
 
   - *`save-a-copy`* acts before `checkout` and `restore` of files, `reset --hard`, `stash`, `clean -f`, `worktree remove --force`, `rebase --abort` and others. It stores the edits under `refs/save-a-copy/`, outside your branches and the stash list, with what was staged kept apart, and tells the session the command that brings them back. That command never overwrites newer edits.
