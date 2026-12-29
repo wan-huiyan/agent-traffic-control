@@ -183,3 +183,12 @@ The full old wording is at tag v2.6.0, in `plugins/agent-traffic-control/skills/
 |---|---|
 | `verify-live-prod-before-shipping-superseded-fix` | [`deploy-from-stale-worktree-silent-rollback`](../plugins/agent-traffic-control/skills/deploy-from-stale-worktree-silent-rollback/SKILL.md#2-has-somebody-else-changed-what-is-live). Its note on two pull requests for one job is in [`gh-issue-claim-coordination`](../plugins/agent-traffic-control/skills/gh-issue-claim-coordination/references/two-pull-requests-same-job.md) |
 | `injected-claude-md-is-the-worktrees-copy-not-mains` | [`deploy-from-stale-worktree-silent-rollback`](../plugins/agent-traffic-control/skills/deploy-from-stale-worktree-silent-rollback/references/old-content-from-another-checkout.md#your-claudemd-is-the-copy-from-where-the-session-started) |
+
+## Merged on 2026-12-28 (version 2.15.0): the blind comparison
+
+Only a coordinator needs this page, and it was hidden, so it is a part of `control-tower` now, at two thirds of its length.
+The full old text is at tag v2.11.0.
+
+| Old name | Now part of |
+|---|---|
+| `owner-judges-two-versions-blind` | [`control-tower`](../plugins/agent-traffic-control/skills/control-tower/references/blind-comparison.md) |

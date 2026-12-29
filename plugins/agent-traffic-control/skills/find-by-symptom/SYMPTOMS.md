@@ -99,7 +99,7 @@ it: some of these skills are hidden from Claude's skill list, and some rows lead
 
 | What you see | What to do | Skill |
 |---|---|---|
-| Somebody is about to judge two versions blind, and several sessions already know which is which. | Ask how many items they want to judge, then write the rules and the list of what nobody may say. | [owner-judges-two-versions-blind](../owner-judges-two-versions-blind/SKILL.md) |
+| Somebody is about to judge two versions blind, and several sessions already know which is which. | Ask how many items they want to judge, then write the rules and the list of what nobody may say. | [control-tower](../control-tower/references/blind-comparison.md) |
 | A fan-out mostly dies with "Server is temporarily limiting requests (not your usage limit)". | Run only the missing ones again, in batches of at most 5, on a smaller model if it can do the task. | [parallel-impl-agent-dies-mid-stream-verify-working-tree](../parallel-impl-agent-dies-mid-stream-verify-working-tree/SKILL.md#before-you-run-anything-again) |
 | "Server is temporarily limiting requests (not your usage limit) · Rate limited" during a fan-out. | Decide what to rerun from the files on disk, not from agent status; use batches of at most 5. | [parallel-impl-agent-dies-mid-stream-verify-working-tree](../parallel-impl-agent-dies-mid-stream-verify-working-tree/SKILL.md#files-decide-reruns-from-the-disk) |
 | A review panel report looks complete, but the debate or blind-final rounds never ran. | Make each phase write its output to a file and check the files exist. | [parallel-impl-agent-dies-mid-stream-verify-working-tree](../parallel-impl-agent-dies-mid-stream-verify-working-tree/references/workflow-failures.md#a-run-that-looks-finished-and-is-not) |
