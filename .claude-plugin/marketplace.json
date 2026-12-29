@@ -10,7 +10,7 @@
       "name": "agent-traffic-control",
       "source": "./plugins/agent-traffic-control",
       "description": "Coordination toolkit for parallel Claude Code sessions sharing one repo — issue-pickup claim protocol (assignee + wip label + session id), worktree & session-isolation pitfalls, parallel-PR conflict recovery, subagent-integrity edge cases, and squash/merge mechanics for parallel-PR workflows. Plus three opt-in hooks: leg-guard, which refuses to start a heavy local test leg while a peer session's is already running, resume-gate, that flags subagent work an interrupted session never reviewed and gates git push and listed publishing tools behind a human keypress, and save-a-copy, which keeps a copy of unsaved edits before a git command wipes them.",
-      "version": "2.17.0"
+      "version": "2.18.0"
     }
   ],
   "renames": {

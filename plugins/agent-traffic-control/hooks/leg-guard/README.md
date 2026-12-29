@@ -17,7 +17,8 @@ them once, comma-separated, in `~/.claude/settings.json`:
 
 Your list replaces the built-in one. Use bare names with no slash (`tests/` does not match
 `pytest tests/ -q`). Any argument containing the name as a word counts, so a single file inside
-`tests` is heavy too. A bare `pytest` with no folder named is not. Installing and `--check` print the
+`tests` is heavy too. A bare `pytest` with no folder named is not. **A run that is already going is seen
+only if it was started as `python -m pytest <folder>`;** one started as plain `pytest <folder>` is missed. Installing and `--check` print the
 names the hook will watch, and say so when none of them is a folder where you stand.
 
 Claude Code's documentation says `env` entries are written into its process environment, which hook
