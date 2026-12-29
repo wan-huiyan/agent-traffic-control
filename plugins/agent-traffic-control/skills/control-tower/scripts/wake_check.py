@@ -12,6 +12,7 @@ Exit status: 0 every check it ran is OK, 3 at least one ACT, 4 no ACT but at lea
 """
 import argparse
 import datetime as dt
+import importlib.util
 import json
 import os
 import re
@@ -26,6 +27,7 @@ EXIT_OK, EXIT_ACT, EXIT_UNKNOWN = 0, 3, 4
 WORKERS = 4          # calls at the same time: helpers use the shared machine's memory too (lesson 80)
 CALL_SECONDS = 25    # the longest one call may take
 TOTAL_SECONDS = 50   # after this no new call starts, and a running one is stopped
+GROUP = 12           # commits asked about in one call: GitHub gives up on a hundred at once (HTTP 502)
 PAGE = 500           # most pull requests or runs read in one call; a full page is not a count
 RUN_HOURS = 6        # a run that began this long before the last wake may have finished after it
 RUN_DAYS = 35        # GitHub stops a run after 35 days
@@ -140,7 +142,7 @@ def read_counts(read, a):
 
 def read_open(read, a):
     cmd = ["gh", "pr", "list", "--repo", a.repo, "--state", "open", "--limit", str(PAGE),
-           "--json", "number,isDraft,mergeable,mergeStateStatus,autoMergeRequest"]
+           "--json", "number,isDraft,mergeable,mergeStateStatus,autoMergeRequest,headRefOid,headRefName,baseRefName"]
     prs = read.json(cmd)
     if any(p["mergeable"] == "UNKNOWN" for p in prs):
         # GitHub works this out only when asked, so the second answer knows more than the first
@@ -174,6 +176,63 @@ def not_all_read(counts, prs):
     if not prs and counts()["open"]:
         return "the list is empty but GitHub counts %d open" % counts()["open"]
     return ""
+
+
+def graphql(read, a, query, *more):
+    owner, name = a.repo.split("/")
+    return read.json(["gh", "api", "graphql", "-f", "query=" + query, "-f", "o=" + owner, "-f", "n=" + name]
+                     + list(more))["data"]["repository"]
+
+
+def check_landed(read, a, counts, prs):
+    """Open pull requests whose last commit is part of a pull request that was merged into the default branch.
+
+    That is not yet "landed": the merge can have been reverted, or a later commit of the batch dropped the work.
+    And a release, main into production, has main's last commit, so it always looks like this. A member that is
+    stacked on another member aims at that one's branch, so a base that is itself an open pull request counts.
+    """
+    seen, main = prs(), counts()["branch"]
+    ask = "query($o:String!,$n:String!){repository(owner:$o,name:$n){%s}}"
+    one = ('p%d:object(oid:"%s"){... on Commit{associatedPullRequests(first:30){totalCount '
+           'nodes{number state baseRefName}}}}')
+
+    def look(group):
+        try:
+            return group, graphql(read, a, ask % " ".join(one % (p["number"], p["headRefOid"]) for p in group))
+        except Unread as e:
+            return group, str(e)
+
+    landed, elsewhere, unread, why = [], [], [], ""
+    stacked_on = {p["headRefName"] for p in seen} - {main}
+    with ThreadPoolExecutor(WORKERS) as pool:
+        for group, answer in pool.map(look, [seen[i:i + GROUP] for i in range(0, len(seen), GROUP)]):
+            for p in group:
+                about = None if isinstance(answer, str) else answer.get("p%d" % p["number"])
+                if not about:
+                    unread.append(p)
+                    why = answer if isinstance(answer, str) else "GitHub does not know its last commit"
+                    continue
+                about = about["associatedPullRequests"]
+                into = [x["number"] for x in about["nodes"]
+                        if x["state"] == "MERGED" and x["baseRefName"] == main and x["number"] != p["number"]]
+                stacked = p["baseRefName"] in stacked_on and p["headRefName"] != main     # from main: a release
+                if into and (stacked or p["baseRefName"] == main):
+                    landed.append("#%d (in #%d)" % (p["number"], into[0]))
+                elif into:
+                    elsewhere.append("#%d (in #%d, aims at %s)" % (p["number"], into[0], p["baseRefName"]))
+                elif about["totalCount"] > len(about["nodes"]):
+                    unread.append(p)
+                    why = "its last commit is in more pull requests than were read"
+    text = ["%d open whose last commit is inside a merged one%s" % (len(landed), ": " + names(landed, 60) if landed else "")]
+    if elsewhere:
+        text.append("not counted, because they aim at another branch, and closing a release would stop it: %s" % names(elsewhere, 10))
+    if unread:
+        text.append("not read for %s: %s" % (numbers(unread), why))
+    missing = not_all_read(counts, seen)
+    if missing:
+        text.append(missing)
+    text.append("one that was copied into a batch, not merged into it, is not found")
+    return ("ACT" if landed else "UNKNOWN" if unread or missing else "OK"), "; ".join(text)
 
 
 def check_conflicts(read, a, counts, prs):
@@ -265,11 +324,99 @@ def version(text):
     return tuple(int(x) for x in text.split("."))
 
 
-def check_plugin(read, a, counts, prs):
-    # The copy this file sits in is the copy that the session loaded.
-    root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+# The copy this file sits in is the copy that the session loaded.
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+
+
+def sessions_here(folder):
+    """The ids of the Claude Code sessions whose program runs on this computer."""
+    found = set()
     try:
-        with open(os.path.join(root, ".claude-plugin", "plugin.json"), encoding="utf-8") as fh:
+        files = [f for f in os.listdir(folder) if f.endswith(".json")]
+    except OSError:
+        return found
+    for f in files:
+        try:
+            with open(os.path.join(folder, f), encoding="utf-8") as fh:
+                data = json.load(fh)
+            os.kill(int(data["pid"]), 0)      # signal 0 changes nothing: it only asks whether the program is there
+            found.add(data["sessionId"])
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    return found
+
+
+def check_claims(read, a, counts, prs):
+    """Issues that a session claimed, where nothing has moved for a while and no pull request is linked."""
+    path = os.path.join(ROOT, "skills", "gh-issue-claim-coordination", "scripts", "claim.py")
+    try:
+        spec = importlib.util.spec_from_file_location("claim", path)
+        claim = importlib.util.module_from_spec(spec)
+        sys.dont_write_bytecode = True
+        spec.loader.exec_module(claim)
+    except OSError:
+        raise Unread("claim.py is missing from this plugin")
+    issues = graphql(read, a, """query($o:String!,$n:String!){repository(owner:$o,name:$n){
+      issues(states:OPEN,labels:["wip"],first:100){totalCount nodes{number updatedAt
+        closedByPullRequestsReferences(first:10){nodes{number state}}
+        comments(last:100){totalCount nodes{body createdAt authorAssociation viewerDidAuthor author{login}}}}}}}""")["issues"]
+    before, here, stale = stamp(a.now - dt.timedelta(hours=a.claim_hours)), sessions_here(a.sessions), []
+    for i in issues["nodes"]:
+        if i["updatedAt"] >= before or any(p["state"] == "OPEN" for p in i["closedByPullRequestsReferences"]["nodes"]):
+            continue
+        said = i["comments"]["nodes"]
+        try:
+            if i["comments"]["totalCount"] > len(said):         # the claim itself can be older than these
+                said = read.json(["gh", "issue", "view", str(i["number"]), "--repo", a.repo, "--json", "comments"])["comments"]
+            held, since = claim.holder([claim.Comment(c) for c in said])
+            who = "no session named" if not held else "session %s since %s, %s" % (
+                held, since[:10], "running on this computer" if held in here else "not seen on this computer")
+        except Unread as e:
+            who = "holder not read: %s" % e
+        stale.append("#%d (%s)" % (i["number"], who))
+    text = ["%d claimed" % issues["totalCount"], "%d without a sign for %d hours and without a linked open pull request%s" % (
+        len(stale), a.claim_hours, ": " + names(stale, 10) if stale else "")]
+    short = issues["totalCount"] > len(issues["nodes"])
+    if short:
+        text.append("only %d read" % len(issues["nodes"]))
+    return ("ACT" if stale else "UNKNOWN" if short else "OK"), "; ".join(text)
+
+
+def check_hooks(read, a, counts, prs):
+    """Each hook's own `install.py --check` compares what is installed with this plugin's copy."""
+    # the installers follow the same variable, so this is the file that they read
+    own = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "settings.json")
+    folder = os.path.join(ROOT, "hooks")
+    try:
+        hooks = [h for h in sorted(os.listdir(folder)) if os.path.isfile(os.path.join(folder, h, "install.py"))]
+    except OSError:
+        hooks = []
+    if not hooks:
+        raise Unread("no hooks in this plugin's folder")
+    text, states = [], set()
+    for h in hooks:
+        said = ""
+        try:
+            said = read.run([sys.executable, "-B", os.path.join(folder, h, "install.py"), "--check", "--settings", own])
+            word = said.split("  ")[0].splitlines()[0]
+        except Unread as e:
+            word = "not read (%s)" % str(e).split("failed: ")[-1][:120]
+        # off is fine, because every hook is off until somebody installs it
+        state = {"CURRENT": "OK", "NOT INSTALLED": "OK", "STALE": "ACT"}.get(word, "UNKNOWN")
+        if "the program is missing" in said:        # nobody means that, and it can block every call
+            state, word = "ACT", "STALE, its program is missing"
+        elif h in a.by_design and (state == "ACT" or "written another way" in said):       # a wrapper, on purpose
+            state, word = "OK", "different by design"
+        if "disableAllHooks is on" in said and state != "ACT" and word != "NOT INSTALLED":
+            state, word = "ACT", "switched off: disableAllHooks is on"
+        states.add(state)
+        text.append("%s %s" % (h, word.lower() if word in ("CURRENT", "NOT INSTALLED") else word))
+    return next(s for s in ("ACT", "UNKNOWN", "OK") if s in states), ", ".join(text) + " (in %s)" % own
+
+
+def check_plugin(read, a, counts, prs):
+    try:
+        with open(os.path.join(ROOT, ".claude-plugin", "plugin.json"), encoding="utf-8") as fh:
             here = json.load(fh)
         slug = re.search(r"github\.com/([^/]+/[^/]+?)(?:\.git)?/?$", here["repository"]).group(1)
         mine, name = here["version"], here["name"]
@@ -321,8 +468,10 @@ def check_memory(read, a, counts, prs):
 
 
 CHECKS = [("open pull requests", check_open), ("opened against closed", check_flow),
+          ("landed but still open", check_landed), ("claims", check_claims),
           ("conflicts and behind", check_conflicts), ("armed auto-merge", check_armed),
           ("GitHub Actions runs", check_runs), ("this plugin's version", check_plugin),
+          ("installed hooks", check_hooks),
           ("production", check_production), ("free disk", check_disk), ("free memory", check_memory)]
 
 
@@ -332,13 +481,16 @@ def arguments(argv):
     p.add_argument("--since", type=when, help="the last wake: a time ending in Z, or 45m, 3h, 2d (default 2h, and it says so)")
     p.add_argument("--production-cmd", help="a command of yours that prints the commit production runs; it is run in a shell")
     p.add_argument("--by-design", action="append", default=[], metavar="NAME",
-                   help="a check or workflow that is red on purpose (lesson 71); repeat it for more")
+                   help="a check or workflow that is red on purpose (lesson 71), or a hook that differs here on purpose; repeat it for more")
     p.add_argument("--days", type=int, default=7, help="window for opened against closed (default 7)")
     p.add_argument("--max-open", type=int, default=20, help="more open pull requests than this is ACT (default 20)")
+    p.add_argument("--claim-hours", type=int, default=24, help="a claim without a sign for this long is stale (default 24)")
     p.add_argument("--min-disk-gb", type=float, default=20, help="default 20")
     p.add_argument("--min-memory", type=int, default=30, help="percent (default 30)")
     p.add_argument("--disk-path", default="~", help="where to measure free disk (default: your home folder)")
     p.add_argument("--retry-wait", type=float, default=3, help=argparse.SUPPRESS)
+    p.add_argument("--sessions", help=argparse.SUPPRESS,
+                   default=os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "sessions"))
     a = p.parse_args(argv)
     if a.days < 1:
         p.error("--days must be 1 or more")
@@ -363,7 +515,7 @@ def main(argv=None):
         except Unread as e:
             no_repo = "%s; pass --repo owner/name" % e
     todo = [(n, f) for n, f in CHECKS if f is not check_production or a.production_cmd]
-    local = (check_plugin, check_disk, check_memory)
+    local = (check_plugin, check_hooks, check_disk, check_memory)
 
     def one(check, counts, prs):
         try:

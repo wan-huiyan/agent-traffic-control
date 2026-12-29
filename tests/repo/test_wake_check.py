@@ -1,5 +1,6 @@
 """control-tower's wake_check.py against a stand-in `gh`, and proof that each test can fail."""
 import contextlib
+import datetime as dt
 import importlib.util
 import io
 import json
@@ -20,18 +21,33 @@ HEAD, LIVE = "a" * 40, "b" * 40
 
 # Answers come from one JSON file. {"fail": text} fails (after printing
 # "half", as gh does when only part of an answer arrives), {"raw": text} prints text, a list under
-# "prs" is one answer per call.
+# "prs" is one answer per call. "landed" is {pull request: the ones its last commit is in}.
 FAKE_GH = """#!%s
 import json, os, sys
 a = sys.argv[1:]
 with open(os.environ["FAKE_GH_STATE"]) as fh:
     state = json.load(fh)
-key = {"pr list": "prs", "run list": "runs", "repo view": "repo"}.get(" ".join(a[:2]))
+key = {"pr list": "prs", "run list": "runs", "repo view": "repo", "issue view": "issue"}.get(" ".join(a[:2]))
 if a[:2] == ["pr", "checks"]:
     key = "checks " + a[2]
 elif a[0] == "api":
     key = "counts" if a[1] == "graphql" else "compare" if "/compare/" in a[-1] else "plugin"
+text = " ".join(a)
+if key == "counts" and "associatedPullRequests" in text:
+    key = "landed"
+elif key == "counts" and "wip" in text:
+    key = "claims"
 answer = state[key]
+if key == "landed" and "fail" not in answer and "raw" not in answer:
+    import re
+    found = {}
+    for number, oid in re.findall(r'p(\\d+):object\\(oid:"(\\w+)"\\)', text):
+        nodes = answer.get(number, [])
+        found["p" + number] = None if nodes is None else {"associatedPullRequests": {
+            "totalCount": 99 if "more" in nodes else len(nodes), "nodes": [n for n in nodes if n != "more"]}}
+    with open(os.environ["FAKE_GH_STATE"] + ".groups", "a") as fh:
+        fh.write(str(len(found)) + "\\n")
+    answer = {"data": {"repository": found}}
 if key == "prs":
     log = os.environ["FAKE_GH_STATE"] + ".calls"
     with open(log, "a") as fh:
@@ -53,7 +69,8 @@ def load(path):
 
 def pr(number, **change):
     row = {"number": number, "isDraft": False, "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN",
-           "autoMergeRequest": None}
+           "autoMergeRequest": None, "headRefOid": "%040x" % number,
+           "headRefName": "branch-%d" % number, "baseRefName": "main"}
     row.update(change)
     return row
 
@@ -72,6 +89,22 @@ def counts(opened=3, closed=4, still_open=1, total=50, found=50):
                      "found": {"issueCount": found}}}
 
 
+def inside(number, state="MERGED", base="main"):
+    return {"number": number, "state": state, "baseRefName": base}
+
+
+def claims(*issues, total=None):
+    return {"data": {"repository": {"issues": {"totalCount": len(issues) if total is None else total, "nodes": list(issues)}}}}
+
+
+def claimed(number, sid="sess-aaaa", days=3, pulls=(), role="OWNER"):
+    when = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    body = "<!-- atc-claim: %s -->" % sid if sid else "I take this"
+    return {"number": number, "updatedAt": when, "closedByPullRequestsReferences": {"nodes": [{"number": 5, "state": s} for s in pulls]},
+            "comments": {"totalCount": 1, "nodes": [{"body": body, "createdAt": when, "authorAssociation": role, "viewerDidAuthor": False,
+                                    "author": {"login": "mona"}}]}}
+
+
 class WakeCheck(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -83,12 +116,20 @@ class WakeCheck(unittest.TestCase):
         with open(os.path.join(plugin, ".claude-plugin/plugin.json"), "w") as fh:
             json.dump({"name": "toolkit", "version": "1.9.0", "repository": "https://github.com/octo/toolkit"}, fh)
         self.script = shutil.copy(SCRIPT, folder)
+        claim = os.path.join(plugin, "skills/gh-issue-claim-coordination/scripts")
+        os.makedirs(claim)
+        shutil.copy(os.path.join(ROOT, "plugins/agent-traffic-control/skills/gh-issue-claim-coordination/scripts/claim.py"), claim)
+        self.hooks = os.path.join(plugin, "hooks")
+        self.hook("one-hook", "CURRENT")
+        self.hook("other-hook", "NOT INSTALLED")
+        self.sessions = os.path.join(self.tmp, "sessions")
+        os.makedirs(self.sessions)
         self.bin = os.path.join(self.tmp, "bin")
         os.makedirs(self.bin)
         self.tool("gh", FAKE_GH)
         self.memory(80)
         self.state_file = os.path.join(self.tmp, "state.json")
-        self.state = {"repo": {"nameWithOwner": "octo/app"}, "counts": counts(), "prs": [[pr(1)]], "runs": [run(9)],
+        self.state = {"repo": {"nameWithOwner": "octo/app"}, "counts": counts(), "prs": [[pr(1)]], "runs": [run(9)], "landed": {}, "claims": claims(),
                       "plugin": {"version": "1.9.0"}, "compare": {"status": "identical", "behind_by": 0}}
         env = {"PATH": self.bin + os.pathsep + os.environ["PATH"], "FAKE_GH_STATE": self.state_file}
         patch = mock.patch.dict(os.environ, env)
@@ -101,6 +142,11 @@ class WakeCheck(unittest.TestCase):
             fh.write(text)
         os.chmod(path, 0o755)
 
+    def hook(self, name, word, note="a note"):
+        os.makedirs(os.path.join(self.hooks, name), exist_ok=True)
+        with open(os.path.join(self.hooks, name, "install.py"), "w") as fh:
+            fh.write("import sys\nassert sys.argv[1:3] == ['--check', '--settings']\nprint(%r + '  ' + sys.argv[3] + '\\n  ' + %r)\n" % (word, note))
+
     def memory(self, percent):
         self.tool("memory_pressure", "#!/bin/sh\necho 'System-wide memory free percentage: %d%%'\n" % percent)
         self.tool("sysctl", "#!/bin/sh\necho 'total = 2048.00M  used = 411.19M  free = 1636.81M'\n")
@@ -110,14 +156,15 @@ class WakeCheck(unittest.TestCase):
         self.state.update(change)
         with open(self.state_file, "w") as fh:
             json.dump(self.state, fh)
-        with contextlib.suppress(FileNotFoundError):
-            os.remove(self.state_file + ".calls")
+        for ending in (".calls", ".groups"):
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(self.state_file + ending)
         module, out = load(self.script), io.StringIO()
         module.CALL_SECONDS = getattr(self, "call_seconds", module.CALL_SECONDS)
         module.MEMINFO = os.path.join(self.tmp, "meminfo")
         with mock.patch.object(sys, "platform", getattr(self, "platform", "darwin")), contextlib.redirect_stdout(out):
             code = module.main(["--repo", "octo/app", "--since", "2026-01-01T09:00:00Z", "--retry-wait", "0",
-                                "--min-disk-gb", "0"] + list(args))
+                                "--min-disk-gb", "0", "--sessions", self.sessions] + list(args))
         lines = re.findall(r"(?m)^(OK|ACT|UNKNOWN) +([^:]+): (.*)$", out.getvalue())
         return code, {name: (state, text) for state, name, text in lines}, out.getvalue()
 
@@ -132,7 +179,7 @@ class WakeCheck(unittest.TestCase):
     def test_all_good_is_exit_0_with_a_line_for_every_check(self):
         code, lines, out = self.wake("--production-cmd", "echo " + LIVE)
         self.assertEqual(code, 0, out)
-        self.assertEqual(len(lines), 9)
+        self.assertEqual(len(lines), 12)
         self.assertIn("No program answered these", out)
         self.assertIn("finished outside GitHub Actions", out)
         self.assertRegex(out, r"Next wake: --since 20\d\d-\d\d-\d\dT\d\d:\d\d:\d\dZ\n$")
@@ -163,6 +210,101 @@ class WakeCheck(unittest.TestCase):
         code, lines, _ = self.wake(prs=[[]])
         self.assertEqual((code, lines["conflicts and behind"][0], lines["armed auto-merge"][0]), (4, "UNKNOWN", "UNKNOWN"))
         self.assertEqual(self.wake(prs=[[]], counts=counts(still_open=0))[0], 0)
+
+    def test_landed_members_that_are_still_open(self):
+        prs = [pr(n) for n in range(1, 31)]
+        name = "landed but still open"
+        state, text = self.one(name, prs=[prs], counts=counts(still_open=20), landed={
+            "3": [inside(3, "OPEN"), inside(9)], "29": [inside(9)],
+            "4": [inside(8, "OPEN")], "5": [inside(8, "CLOSED")]})
+        self.assertEqual(state, "ACT")
+        self.assertIn("2 open whose last commit is inside a merged one: #3 (in #9), #29 (in #9);", text)
+        with open(self.state_file + ".groups") as fh:
+            self.assertEqual(sorted(int(x) for x in fh), [6, 12, 12], "a hundred at once is more than GitHub answers")
+
+        self.assertEqual(self.one(name, landed={"3": [inside(3)]})[0], "OK")
+        # merged into somebody's branch is not on main yet
+        self.assertEqual(self.one(name, landed={"3": [inside(9, base="stack-1")]})[0], "OK")
+        # a release, main into production: its last commit is main's, and closing it stops the release
+        state, text = self.one(name, prs=[[pr(3, baseRefName="production")]], landed={"3": [inside(9)]})
+        self.assertEqual(state, "OK")
+        self.assertIn("0 open whose", text)
+        self.assertIn("not counted, because they aim at another branch, and closing a release would stop it: #3 (in #9, aims at production)", text)
+        # a member stacked on another member is no release: when the batch lands, both are to be closed
+        state, text = self.one(name, prs=[[pr(3), pr(4, baseRefName="branch-3")]], landed={"3": [inside(9)], "4": [inside(9)]})
+        self.assertEqual(state, "ACT", text)
+        self.assertIn("#3 (in #9), #4 (in #9)", text)
+        # ... and a release stays one while production itself is on its way back into main
+        both = [pr(3, headRefName="main", baseRefName="production"), pr(4, headRefName="production")]
+        self.assertEqual(self.one(name, prs=[both], landed={"3": [inside(9)]})[0], "OK")
+
+    def test_a_member_whose_commit_could_not_be_looked_up_is_unknown(self):
+        for landed in ({"1": None}, {"1": ["more"]}, {"fail": "HTTP 502"}):
+            state, text = self.one("landed but still open", prs=[[pr(1)]], landed=landed)
+            self.assertEqual(state, "UNKNOWN", text)
+            self.assertIn("not read for #1", text)
+
+    def test_stale_claims(self):
+        with open(os.path.join(self.sessions, "1.json"), "w") as fh:
+            json.dump({"pid": os.getpid(), "sessionId": "sess-here"}, fh)
+        state, text = self.one("claims", claims=claims(
+            claimed(1), claimed(2, days=0), claimed(3, pulls=["OPEN"]), claimed(4, pulls=["CLOSED"], sid="sess-here"),
+            claimed(5, sid=None), claimed(6, role="NONE")))
+        self.assertEqual(state, "ACT")
+        self.assertIn("6 claimed; 4 without a sign for 24 hours", text)
+        self.assertRegex(text, r"#1 \(session sess-aaaa since 20\d\d-\d\d-\d\d, not seen on this computer\)")
+        self.assertRegex(text, r"#4 \(session sess-here since [\d-]+, running on this computer\)")
+        self.assertIn("#5 (no session named), #6 (no session named)", text)
+
+        self.assertEqual(self.one("claims", "--claim-hours", "99", claims=claims(claimed(1)))[0], "OK")
+
+    def test_a_long_talk_after_the_claim_hides_nobody(self):
+        """Only the last 100 comments come with the list. The claim can be older than they are."""
+        talk = claimed(7, sid=None)
+        talk["comments"]["totalCount"] = 121
+        whole = claimed(7)["comments"]["nodes"] + talk["comments"]["nodes"] * 120
+        state, text = self.one("claims", claims=claims(talk), issue={"comments": whole})
+        self.assertEqual(state, "ACT")
+        self.assertIn("#7 (session sess-aaaa since ", text)
+        state, text = self.one("claims", claims=claims(talk), issue={"fail": "HTTP 502"})
+        self.assertIn("#7 (holder not read: gh issue view failed: HTTP 502)", text)
+
+    def test_more_claims_than_were_read_is_unknown(self):
+        self.assertEqual(self.one("claims", claims=claims(claimed(1, days=0), total=140))[0], "UNKNOWN")
+
+    def test_hooks_that_differ_from_this_plugin(self):
+        where = " (in %s)" % os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "settings.json")
+        self.assertEqual(self.wake()[1]["installed hooks"], ("OK", "one-hook current, other-hook not installed" + where))
+        self.hook("other-hook", "STALE")
+        self.assertEqual(self.one("installed hooks"), ("ACT", "one-hook current, other-hook STALE" + where))
+        self.assertEqual(self.one("installed hooks", "--by-design", "other-hook")[0], "OK")
+        self.hook("other-hook", "CANNOT COMPARE")
+        self.assertEqual(self.one("installed hooks", "--by-design", "other-hook")[0], "UNKNOWN")
+        self.hook("other-hook", "CANNOT COMPARE", "written another way than this installer does")
+        self.assertEqual(self.one("installed hooks")[0], "UNKNOWN")
+        self.assertEqual(self.one("installed hooks", "--by-design", "other-hook")[0], "OK")
+        with open(os.path.join(self.hooks, "other-hook", "install.py"), "w") as fh:
+            fh.write("raise SystemExit('refusing to touch it')")
+        state, text = self.one("installed hooks")
+        self.assertEqual(state, "UNKNOWN")
+        self.assertIn("other-hook not read (refusing to touch it)", text)
+        shutil.rmtree(self.hooks)
+        self.assertEqual(self.one("installed hooks")[0], "UNKNOWN")
+
+    def test_a_hook_that_blocks_everything_or_does_nothing_is_never_ok(self):
+        self.hook("other-hook", "STALE", "the program is missing: /gone/x.py")
+        state, text = self.one("installed hooks", "--by-design", "other-hook")
+        self.assertEqual(state, "ACT")
+        self.assertIn("other-hook STALE, its program is missing", text)
+        self.hook("other-hook", "NOT INSTALLED", "WARNING: disableAllHooks is on, so no hook runs at all")
+        self.assertEqual(self.one("installed hooks")[0], "OK")
+        self.hook("one-hook", "CURRENT", "WARNING: disableAllHooks is on, so no hook runs at all")
+        state, text = self.one("installed hooks")
+        self.assertEqual((state, text.split(",")[0]), ("ACT", "one-hook switched off: disableAllHooks is on"))
+
+    def test_the_hooks_are_looked_for_in_the_config_folder_that_claude_code_uses(self):
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": "/elsewhere/cfg"}):
+            self.assertIn("(in /elsewhere/cfg/settings.json)", self.one("installed hooks")[1])
 
     def test_armed_auto_merge(self):
         armed = [[pr(7, autoMergeRequest={"mergeMethod": "SQUASH"})]]
@@ -256,19 +398,20 @@ class WakeCheck(unittest.TestCase):
 
     def test_a_failed_or_silent_gh_is_never_ok(self):
         for broken in ({"fail": "HTTP 502"}, {"raw": ""}, {"raw": "<html>"}, {"raw": "null"}):
-            change = {k: broken for k in ("counts", "runs", "plugin")}
+            change = {k: broken for k in ("counts", "runs", "plugin", "landed", "claims")}
             code, lines, out = self.wake(prs=[broken], **change)
             self.assertEqual(code, 4, out)
-            self.assertEqual({s for n, (s, _) in lines.items() if not n.startswith("free")}, {"UNKNOWN"}, out)
+            self.assertEqual({s for n, (s, _) in lines.items() if not n.startswith(("free", "installed"))}, {"UNKNOWN"}, out)
 
         half = {"fail": "HTTP 502", "half": [run(9)]}
         self.assertEqual(self.one("GitHub Actions runs", plugin={"version": "1.9.0"}, counts=counts(), prs=[[pr(1)]],
+                                  landed={}, claims=claims(),
                                   runs=half)[0], "UNKNOWN")
 
     def test_act_wins_over_unknown_and_both_are_counted(self):
         code, _, out = self.wake(counts={"fail": "HTTP 502"}, prs=[[pr(1, mergeable="CONFLICTING")]])
         self.assertEqual(code, 3)
-        self.assertRegex(out, r"\d OK, 1 ACT, 2 UNKNOWN")
+        self.assertRegex(out, r"\d OK, 1 ACT, 3 UNKNOWN")
 
     def test_a_wrong_call_does_not_look_like_an_answer(self):
         for args in (["--since", "yesterday"], ["--since", "2026-01-01T09:00:00"],
@@ -298,6 +441,26 @@ MUTATIONS = [
     ("    a.runs_read = not short\n", "    a.runs_read = True\n", "runs_that_could_not"),
     ("    if not runs:\n", "    a.runs_read = True\n    if not runs:\n", "runs_that_could_not"),
     ("    if not runs:\n", "    if runs is None:\n", "a_repository_with_no_run"),
+    (' and x["number"] != p["number"]]', "]", "landed_members"),
+    (' and x["baseRefName"] == main', "", "landed_members"),
+    ("GROUP = 12 ", "GROUP = 100 ", "landed_members"),
+    ('if into and (stacked or p["baseRefName"] == main):', "if into:", "landed_members"),
+    ("(stacked or ", "(", "landed_members"),
+    (' and p["headRefName"] != main ', " ", "landed_members"),
+    ('state, word = "ACT", "switched off', 'state, word = "OK", "switched off', "a_hook_that_blocks"),
+    ('os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "settings.json")', 'os.path.expanduser("~/.claude"), "settings.json")', "the_hooks_are_looked_for"),
+    ('if i["comments"]["totalCount"] > len(said):', "if False:", "a_long_talk"),
+    ('if "the program is missing" in said:', "if False:", "a_hook_that_blocks"),
+    ('if "disableAllHooks is on" in said and', "if False and", "a_hook_that_blocks"),
+    (' and word != "NOT INSTALLED":', ":", "a_hook_that_blocks"),
+    ('elif about["totalCount"] > len(about["nodes"]):', "elif False:", "a_member_whose_commit"),
+    ('"ACT" if landed else "UNKNOWN" if unread or missing else "OK"', '"ACT" if landed else "OK"', "a_member_whose_commit"),
+    ('any(p["state"] == "OPEN" for p in i["closedByPullRequestsReferences"]["nodes"])', "False", "stale_claims"),
+    ('i["updatedAt"] >= before or', "", "stale_claims"),
+    ('issues["totalCount"] > len(issues["nodes"])', "False", "more_claims_than"),
+    ('"STALE": "ACT"}.get(word, "UNKNOWN")', '"STALE": "ACT"}.get(word, "OK")', "hooks_that_differ"),
+    ('elif h in a.by_design and (state == "ACT" or "written another way" in said):', "elif h in a.by_design:", "hooks_that_differ"),
+    (' or "written another way" in said):', "):", "hooks_that_differ"),
     ("tuple(int(x) for x in text.split(\".\"))", "text", "the_version_is_compared"),
     ('("behind", "diverged")', '("behind",)', "production"),
     ("if len(found) != 1", "if not found", "production"),
